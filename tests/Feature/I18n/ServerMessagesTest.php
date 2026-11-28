@@ -2,7 +2,8 @@
 
 /**
  * The API's own messages (sign-in, password reset, validation, emails) in the
- * session's language, Bangla by default (SetLocale).
+ * session's language, Bangla by default (SetLocale), and emails in the
+ * user's own language.
  */
 
 use App\Models\User;
@@ -99,6 +100,18 @@ function resetEmailSubject(): string
 }
 
 describe('emails', function () {
+    it('go out in the user\'s own language', function () {
+        // Arrange
+        User::factory()->locale('en')->create(['email' => 'rahim@example.com']);
+        useAppRole();
+
+        // Act
+        $subject = resetEmailSubject();
+
+        // Assert
+        expect($subject)->toBe('Reset your password');
+    });
+
     it('go out in the language of the request for a user without one', function () {
         // Arrange
         User::factory()->create(['email' => 'rahim@example.com', 'locale' => null]);

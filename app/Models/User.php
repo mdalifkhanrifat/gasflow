@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\HasLifecycle;
 use App\Models\Concerns\HasPublicId;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -41,7 +42,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable(['name', 'email', 'phone', 'password'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasLifecycle, HasPublicId, Notifiable, SoftDeletes;
@@ -56,6 +57,15 @@ class User extends Authenticatable
         return Attribute::make(
             set: fn (string $value): string => mb_strtolower(trim($value)),
         );
+    }
+
+    /**
+     * Emails and notifications go out in the user's own language; without
+     * one, in the language of the request that sends them.
+     */
+    public function preferredLocale(): ?string
+    {
+        return $this->locale;
     }
 
     /**
