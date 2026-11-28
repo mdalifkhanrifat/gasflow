@@ -24,6 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Correlation id first, so every response, log line and trail row carries it.
         $middleware->prepend(AssignRequestId::class);
 
+        // Links in emails use the app's address: in production a request for
+        // another Host is refused (Laravel skips this check locally and in tests).
+        $middleware->trustHosts();
+
         $middleware->web(append: [
             SetLocale::class,
             // Read-only lock without a valid license; refused writes never open a transaction.

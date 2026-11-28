@@ -2,14 +2,21 @@
 
 namespace App\Providers;
 
+use App\Actions\Identity\FinishPasswordReset;
+use App\Actions\Identity\ResetUserPassword;
+use App\Http\Responses\Identity\PasswordResetLinkResponse;
 use App\Models\User;
 use App\Services\Identity\RowLevelSecurityUserProvider;
 use App\Services\Lifecycle\DatabaseContext;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Fortify\Actions\CompletePasswordReset;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
 
 /**
@@ -20,6 +27,16 @@ use Laravel\Fortify\Fortify;
  */
 class FortifyServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // A reset link request answers the same for every email.
+        $this->app->singleton(SuccessfulPasswordResetLinkRequestResponse::class, PasswordResetLinkResponse::class);
+        $this->app->singleton(FailedPasswordResetLinkRequestResponse::class, PasswordResetLinkResponse::class);
+
+        // The reset's last write (remember token) runs as the user, like the password.
+        $this->app->bind(CompletePasswordReset::class, FinishPasswordReset::class);
+    }
+
     public function boot(): void
     {
         Auth::provider('rls', fn (Application $app, array $config) => new RowLevelSecurityUserProvider(
@@ -30,6 +47,12 @@ class FortifyServiceProvider extends ServiceProvider
         ));
 
         Fortify::authenticateUsing($this->authenticate(...));
+        Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
+
+        // The link opens the Vue app's page, always on the configured address,
+        // never on the Host header of the request that asked for it.
+        ResetPassword::createUrlUsing(fn (User $user, string $token): string => rtrim((string) config('app.url'), '/')
+            .'/reset-password/'.$token.'?'.http_build_query(['email' => $user->email]));
     }
 
     /**

@@ -58,7 +58,8 @@ app/
 │   ├── Controllers/<Domain>/    thin: authorize, validate, call an Action, respond
 │   ├── Middleware/              all HTTP middleware, in one place
 │   ├── Requests/<Domain>/       form requests (validation)
-│   └── Resources/<Domain>/      API resources for /api/v1
+│   ├── Resources/<Domain>/      API resources for /api/v1
+│   └── Responses/<Domain>/      responses that replace a package's own (Fortify)
 ├── Jobs/<Domain>/               queued work; Jobs/Middleware for job middleware
 ├── Logging/                     log channel taps and processors (redaction)
 ├── Mail/, Notifications/
@@ -77,7 +78,7 @@ and packages expect it there.
 
 | Domain           | Files                                                                                                                                                                                                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`PUT /api/v1/devices/{uuid}`), `Listeners/Identity` (database user and access session on sign-in and sign-out), `Http/Middleware/TrackAccessSession`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes `/api/v1/auth/login` and `logout`, active users only) |
+| `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`PUT /api/v1/devices/{uuid}`), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out), `Http/Middleware/TrackAccessSession`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes `/api/v1/auth/login` and `logout`, active users only) |
 | `Licensing`      | `Services/Licensing` (verifier, state, license, `Issuing/` signer and key file), `Enums/Licensing`, `Exceptions/Licensing`, `Console/Commands/Licensing`, `Http/Middleware/EnsureLicensed`, `Jobs/Middleware/LicensedJob`, `Providers/LicensingServiceProvider`                                              |
 | `Lifecycle`      | `Services/Lifecycle` (schema helper, status registry, database context, `RecycleBin/`), `Models/Concerns/HasLifecycle`, `Enums/Lifecycle`, `Exceptions/Lifecycle`, `Console/Commands/Lifecycle` (partitions, maintenance override), `Http/Middleware/LifecycleContext`, `Providers/LifecycleServiceProvider` |
 | `RequestContext` | `Services/RequestContext` (device detection, IP city lookup), `Console/Commands/RequestContext`, `Http/Middleware/RequestContext`, `Providers/RequestContextServiceProvider`                                                                                                                                 |
@@ -181,6 +182,14 @@ back (the app starts over with a new UUID). A sign-in that names a registered de
 in `X-Device-Id`, or registers one right after signing in, belongs to it
 (`access_sessions.user_device_id`), and every request of that sign-in sets
 `app.device_id`.
+
+A forgotten password goes through Fortify's JSON routes
+`/api/v1/auth/forgot-password` and `reset-password`: the answer is the same for
+every email, the link always opens the Vue page `/reset-password/{token}` on
+`APP_URL` (never the request's host; production also refuses a request for
+another host), and the new password and remember token are written as the user
+(`ResetUserPassword`, `FinishPasswordReset`). Both routes work while the
+license is locked.
 
 ### Logging
 

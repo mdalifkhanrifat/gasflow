@@ -1,5 +1,7 @@
 <?php
 
+use Laravel\Fortify\Features;
+
 /*
  * Fortify is the headless authentication backend of the Vue app (D58). It
  * renders no views: the routes answer JSON under /api/v1/auth, the paths nginx
@@ -40,6 +42,8 @@ return [
 
     'redirects' => [],
 
-    'features' => [],
+    'features' => [
+        Features::resetPasswords(),
+    ],
 
 ];
