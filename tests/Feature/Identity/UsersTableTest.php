@@ -63,6 +63,52 @@ describe('a new user', function () {
     });
 });
 
+describe('user factory states', function () {
+    it('makes an invited user with an unverified email', function () {
+        // Arrange
+        $factory = User::factory()->invited();
+
+        // Act
+        $user = $factory->create();
+
+        // Assert
+        expect([$user->status, $user->email_verified_at])->toBe(['invited', null]);
+    });
+
+    it('makes a suspended user that is inactive', function () {
+        // Arrange
+        $factory = User::factory()->suspended();
+
+        // Act
+        $user = $factory->create();
+
+        // Assert
+        expect([$user->status, $user->is_active])->toBe(['suspended', false]);
+    });
+
+    it('makes a closed user that is inactive', function () {
+        // Arrange
+        $factory = User::factory()->closed();
+
+        // Act
+        $user = $factory->create();
+
+        // Assert
+        expect([$user->fresh()->status, $user->fresh()->is_active])->toBe(['closed', false]);
+    });
+
+    it('makes a user with a preferred language', function () {
+        // Arrange
+        $factory = User::factory()->locale('en');
+
+        // Act
+        $user = $factory->create();
+
+        // Assert
+        expect($user->fresh()->locale)->toBe('en');
+    });
+});
+
 describe('status changes', function () {
     it('makes a suspended user inactive', function () {
         // Arrange

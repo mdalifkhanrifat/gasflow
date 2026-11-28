@@ -42,4 +42,45 @@ class UserFactory extends Factory
             'email_verified_at' => null,
         ]);
     }
+
+    /**
+     * A user an administrator has invited who has not signed in yet.
+     */
+    public function invited(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => 'invited',
+            'email_verified_at' => null,
+        ]);
+    }
+
+    /**
+     * A user who may not sign in until an administrator lifts the suspension.
+     */
+    public function suspended(): static
+    {
+        return $this->afterCreating(
+            fn (User $user) => $user->transitionTo('suspended', reason: 'Suspended by the test factory'),
+        );
+    }
+
+    /**
+     * A user whose account is closed for good.
+     */
+    public function closed(): static
+    {
+        return $this->afterCreating(
+            fn (User $user) => $user->transitionTo('closed', reason: 'Closed by the test factory'),
+        );
+    }
+
+    /**
+     * A user with a preferred language (`bn` or `en`).
+     */
+    public function locale(string $locale): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'locale' => $locale,
+        ]);
+    }
 }
