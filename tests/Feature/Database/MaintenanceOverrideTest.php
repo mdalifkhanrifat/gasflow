@@ -228,6 +228,7 @@ describe('applying', function () {
     it('records the reason, the operator role and the actor in the override log', function () {
         // Arrange
         $id = ledgerRow();
+        actAsPlatformAdmin(maintenance());
         $operator = (int) maintenance()->table('users')->insertGetId([
             'public_id' => strtolower((string) Str::ulid()),
             'name' => 'Operator',

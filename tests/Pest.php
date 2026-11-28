@@ -73,12 +73,32 @@ function useAppRole(): void
 }
 
 /**
- * An organization written on another connection (the operator's), and that
- * connection's transaction switched to its context: under row-level security
- * the operator, too, writes tenant rows only inside an organization.
+ * The committed platform super admin of the test database (fixture migration
+ * 9999_12_31_000004), found the way sign-in finds a user, so any role can ask.
+ */
+function fixturePlatformAdminId(): int
+{
+    return (int) DB::scalar('select auth_user_id_for_email(?)', ['platform-admin@fixture.test']);
+}
+
+/**
+ * Another connection (the operator's) acts as the fixture super admin: under
+ * row-level security only a super admin creates organizations and users (D59).
+ */
+function actAsPlatformAdmin(ConnectionInterface $connection): void
+{
+    setDatabaseContext(['user_id' => fixturePlatformAdminId()], $connection);
+}
+
+/**
+ * An organization written on another connection (the operator's) by the
+ * fixture super admin, and that connection's transaction switched to its
+ * context: under row-level security the operator, too, writes tenant rows only
+ * inside an organization.
  */
 function operatorOrganization(ConnectionInterface $connection): int
 {
+    actAsPlatformAdmin($connection);
     $organizationId = (int) $connection->table('organizations')->insertGetId([
         'public_id' => strtolower((string) Str::ulid()),
         'code' => 'OPS-'.strtoupper(Str::random(6)),

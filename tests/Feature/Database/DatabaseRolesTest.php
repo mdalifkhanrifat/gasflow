@@ -69,8 +69,9 @@ describe('runtime role', function () {
     });
 
     it('can read and write application tables', function () {
-        // Arrange
+        // Arrange: only an administrator creates users (D59)
         $email = 'role-check@example.test';
+        setDatabaseContext(['user_id' => fixturePlatformAdminId()]);
 
         // Act
         DB::table('users')->insert([

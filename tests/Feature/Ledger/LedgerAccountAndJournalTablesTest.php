@@ -300,6 +300,7 @@ describe('maintenance override', function () {
 
     it('may still correct a posted journal (design 44)', function () {
         // Arrange
+        actAsPlatformAdmin($this->operator);
         $organizationId = $this->operator->table('organizations')->insertGetId([
             'public_id' => strtolower((string) Str::ulid()), 'code' => 'L-OVR', 'name' => 'Ledger', 'organization_type' => 'management',
         ]);

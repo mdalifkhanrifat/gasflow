@@ -247,6 +247,7 @@ describe('reading periods under the maintenance override', function () {
 
     it('may jump an enforced transition (design 51)', function () {
         // Arrange
+        actAsPlatformAdmin($this->operator);
         $organizationId = $this->operator->table('organizations')->insertGetId([
             'public_id' => strtolower((string) Str::ulid()),
             'code' => 'ORG-OVB',

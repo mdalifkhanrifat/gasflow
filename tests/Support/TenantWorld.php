@@ -47,6 +47,8 @@ final class TenantWorld
         $membershipId = TestRecords::membership($organizationId, $userId);
         DB::table('membership_roles')->insert(['membership_id' => $membershipId, 'role_id' => TestRecords::role('organization')]);
         TestRecords::userDevice($userId);
+        TestRecords::membership($organizationId, TestRecords::user());
+        DB::table('platform_user_roles')->insert(['user_id' => $userId, 'role_id' => TestRecords::role('platform')]);
         TestRecords::accessSession($userId, ['organization_id' => $organizationId]);
 
         // Building, access and setup.

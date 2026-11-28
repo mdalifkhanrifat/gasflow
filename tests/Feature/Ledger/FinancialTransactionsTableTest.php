@@ -127,6 +127,7 @@ describe('the maintenance override (design 46–48, 50)', function () {
         $this->operator = DB::connection('pgsql_maintenance');
         $this->operator->beginTransaction();
         $op = $this->operator;
+        actAsPlatformAdmin($op);
         $organizationId = $op->table('organizations')->insertGetId([
             'public_id' => strtolower((string) Str::ulid()), 'code' => 'L-OVR', 'name' => 'Ledger', 'organization_type' => 'management',
         ]);

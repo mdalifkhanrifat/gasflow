@@ -6,6 +6,7 @@
  * rows; every test of a policy switches to gasflow_app with useAppRole().
  */
 
+use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -95,7 +96,7 @@ describe('the policies', function () {
 });
 
 describe('the tables', function () {
-    it('are exactly the design\'s and the ones D52 added', function () {
+    it('are exactly the design\'s and the ones D52 and D59 added', function () {
         // Act
         $tables = DB::table('pg_class')
             ->whereRaw("relnamespace = 'public'::regnamespace and relrowsecurity")
@@ -423,5 +424,238 @@ describe('user devices (D52)', function () {
             'user_id' => $this->userId, 'device_uuid' => (string) Str::uuid(), 'client_type' => 'pwa', 'platform' => 'android',
         ]))
             ->toThrow(QueryException::class, 'new row violates row-level security policy for table "user_devices"');
+    });
+});
+
+/**
+ * The runtime role as this user, inside this organization (or none).
+ */
+function actAs(?int $userId, ?int $organizationId = null): void
+{
+    setDatabaseContext(['organization_id' => $organizationId ?? '', 'user_id' => $userId ?? '']);
+    useAppRole();
+}
+
+describe('users (D59)', function () {
+    beforeEach(function () {
+        $this->organization = TestRecords::organization();
+        $this->admin = TestRecords::user();
+        $this->colleague = TestRecords::user();
+        $this->stranger = TestRecords::user();
+        TestRecords::membership($this->organization, $this->admin);
+        TestRecords::membership($this->organization, $this->colleague);
+        TestRecords::membership(TestRecords::organization(), $this->stranger);
+    });
+
+    it('see only their own row without an organization context', function () {
+        // Arrange
+        actAs($this->admin);
+
+        // Act
+        $visible = DB::table('users')->pluck('id')->all();
+
+        // Assert
+        expect($visible)->toBe([$this->admin]);
+    });
+
+    it('see the members of the context organization and nobody else', function () {
+        // Arrange
+        actAs($this->admin, $this->organization);
+
+        // Act
+        $visible = DB::table('users')->orderBy('id')->pluck('id')->all();
+
+        // Assert
+        expect($visible)->toBe([$this->admin, $this->colleague]);
+    });
+
+    it('change their own row without an organization context', function () {
+        // Arrange
+        actAs($this->admin);
+
+        // Act
+        $changed = DB::table('users')->where('id', $this->admin)->update(['name' => 'Rahim Uddin']);
+
+        // Assert
+        expect($changed)->toBe(1);
+    });
+
+    it('change nobody of another organization', function () {
+        // Arrange
+        actAs($this->admin, $this->organization);
+
+        // Act
+        $changed = DB::table('users')->where('id', $this->stranger)->update(['name' => 'Taken over']);
+
+        // Assert
+        expect($changed)->toBe(0);
+    });
+
+    it('invite a user in an organization context and see it before its membership', function () {
+        // Arrange
+        actAs($this->admin, $this->organization);
+
+        // Act
+        $invited = User::factory()->invited()->create();
+
+        // Assert
+        expect(DB::table('users')->where('id', $invited->id)->exists())->toBeTrue();
+    });
+
+    it('cannot create a user without an organization context', function () {
+        // Arrange
+        actAs($this->admin);
+
+        // Act & Assert
+        expect(fn () => User::factory()->create())
+            ->toThrow(QueryException::class, 'new row violates row-level security policy for table "users"');
+    });
+
+    it('cannot be created without anyone signed in', function () {
+        // Arrange
+        actAs(null, $this->organization);
+
+        // Act & Assert
+        expect(fn () => User::factory()->create())
+            ->toThrow(QueryException::class, 'new row violates row-level security policy for table "users"');
+    });
+
+    it('are created by a platform super admin without an organization context', function () {
+        // Arrange
+        actAs(fixturePlatformAdminId());
+
+        // Act
+        $created = User::factory()->create();
+
+        // Assert
+        expect(DB::table('users')->where('id', $created->id)->exists())->toBeTrue();
+    });
+});
+
+describe('organizations (D59)', function () {
+    beforeEach(function () {
+        $this->organization = TestRecords::organization();
+        $this->partner = TestRecords::organization();
+        $this->other = TestRecords::organization();
+        $this->user = TestRecords::user();
+        TestRecords::membership($this->organization, $this->user);
+        TestRecords::membership($this->partner, $this->user);
+    });
+
+    it('are visible as the context organization and where the user is a member', function () {
+        // Arrange
+        actAs($this->user, $this->organization);
+
+        // Act
+        $visible = DB::table('organizations')->orderBy('id')->pluck('id')->all();
+
+        // Assert
+        expect($visible)->toBe([$this->organization, $this->partner]);
+    });
+
+    it('are hidden without a context', function () {
+        // Arrange
+        actAs(null);
+
+        // Act
+        $visible = DB::table('organizations')->pluck('id')->all();
+
+        // Assert
+        expect($visible)->toBe([]);
+    });
+
+    it('change as the context organization', function () {
+        // Arrange
+        actAs($this->user, $this->organization);
+
+        // Act
+        $changed = DB::table('organizations')->where('id', $this->organization)->update(['name' => 'Northstar Gas Ltd']);
+
+        // Assert
+        expect($changed)->toBe(1);
+    });
+
+    it('do not change as another organization the user belongs to', function () {
+        // Arrange
+        actAs($this->user, $this->organization);
+
+        // Act & Assert
+        expect(fn () => DB::table('organizations')->where('id', $this->partner)->update(['name' => 'Taken over']))
+            ->toThrow(QueryException::class, 'new row violates row-level security policy for table "organizations"');
+    });
+
+    it('cannot be created by an organization user', function () {
+        // Arrange
+        actAs($this->user, $this->organization);
+
+        // Act & Assert
+        expect(fn () => TestRecords::organization())
+            ->toThrow(QueryException::class, 'new row violates row-level security policy for table "organizations"');
+    });
+
+    it('are created by a platform super admin, who then sees the new one', function () {
+        // Arrange
+        actAs(fixturePlatformAdminId());
+
+        // Act
+        $created = TestRecords::organization();
+
+        // Assert
+        expect(DB::table('organizations')->pluck('id')->all())->toBe([$created]);
+    });
+});
+
+describe('platform user roles (D59)', function () {
+    beforeEach(function () {
+        $this->user = TestRecords::user();
+        $this->stranger = TestRecords::user();
+        DB::table('platform_user_roles')->insert([
+            ['user_id' => $this->user, 'role_id' => TestRecords::role('platform')],
+            ['user_id' => $this->stranger, 'role_id' => TestRecords::role('platform')],
+        ]);
+    });
+
+    it('are visible to their own user only', function () {
+        // Arrange
+        actAs($this->user);
+
+        // Act
+        $visible = DB::table('platform_user_roles')->pluck('user_id')->all();
+
+        // Assert
+        expect($visible)->toBe([$this->user]);
+    });
+
+    it('are all visible to a platform super admin', function () {
+        // Arrange
+        actAs(fixturePlatformAdminId());
+
+        // Act
+        $visible = DB::table('platform_user_roles')->pluck('user_id')->all();
+
+        // Assert
+        expect($visible)->toContain($this->user, $this->stranger, fixturePlatformAdminId());
+    });
+
+    it('cannot be granted by their own user', function () {
+        // Arrange
+        $roleId = TestRecords::role('platform');
+        actAs($this->user);
+
+        // Act & Assert
+        expect(fn () => DB::table('platform_user_roles')->insert(['user_id' => $this->user, 'role_id' => $roleId]))
+            ->toThrow(QueryException::class, 'new row violates row-level security policy for table "platform_user_roles"');
+    });
+
+    it('are granted by a platform super admin', function () {
+        // Arrange
+        $roleId = TestRecords::role('platform');
+        actAs(fixturePlatformAdminId());
+
+        // Act
+        DB::table('platform_user_roles')->insert(['user_id' => $this->stranger, 'role_id' => $roleId]);
+
+        // Assert
+        expect(DB::table('platform_user_roles')->where('role_id', $roleId)->exists())->toBeTrue();
     });
 });

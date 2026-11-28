@@ -4,7 +4,8 @@ namespace Tests\Support;
 
 /**
  * The tables under row-level security and their one policy each: the
- * design's 55 (02 §15, final form in 02b) and the 8 decision D52 added.
+ * design's 55 (02 §15, final form in 02b), the 8 decision D52 added and the
+ * 3 identity tables of D59.
  */
 final class RowLevelSecurity
 {
@@ -88,13 +89,25 @@ final class RowLevelSecurity
     ];
 
     /**
+     * Decisions D58 and D59 (V7.27): the identity tables, once sign-in can
+     * find a user without a context.
+     *
+     * @var array<string, string>
+     */
+    public const array IDENTITY_POLICIES = [
+        'organizations' => 'organizations_scope',
+        'platform_user_roles' => 'platform_user_roles_scope',
+        'users' => 'users_scope',
+    ];
+
+    /**
      * Every table under row-level security: table => policy.
      *
      * @return array<string, string>
      */
     public static function policies(): array
     {
-        $policies = [...self::DESIGN_POLICIES, ...self::ADDED_POLICIES];
+        $policies = [...self::DESIGN_POLICIES, ...self::ADDED_POLICIES, ...self::IDENTITY_POLICIES];
         ksort($policies);
 
         return $policies;
