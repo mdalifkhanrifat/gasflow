@@ -7,6 +7,7 @@
 
 use App\Exceptions\Lifecycle\LifecycleViolation;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -60,6 +61,37 @@ describe('a new user', function () {
         expect($user->status)->toBe('active')
             ->and($user->is_active)->toBeTrue()
             ->and(Str::isUlid($user->public_id))->toBeTrue();
+    });
+});
+
+describe('user email (D59)', function () {
+    it('is stored trimmed and in lower case by the model', function () {
+        // Arrange
+        $user = User::factory()->make(['email' => '  Rahim@Example.COM ']);
+
+        // Act
+        $user->save();
+
+        // Assert
+        expect(DB::table('users')->where('id', $user->id)->value('email'))->toBe('rahim@example.com');
+    });
+
+    it('is refused by the database in any other case', function () {
+        // Arrange
+        $user = User::factory()->create();
+
+        // Act & Assert
+        expect(fn () => DB::table('users')->where('id', $user->id)->update(['email' => 'Rahim@example.com']))
+            ->toThrow(QueryException::class, 'ck_users_email_lower_case');
+    });
+
+    it('cannot open a second account in another spelling', function () {
+        // Arrange
+        User::factory()->create(['email' => 'rahim@example.com']);
+
+        // Act & Assert
+        expect(fn () => User::factory()->create(['email' => 'RAHIM@example.com']))
+            ->toThrow(QueryException::class, 'users_email_unique');
     });
 });
 
