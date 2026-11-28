@@ -77,7 +77,7 @@ and packages expect it there.
 
 | Domain           | Files                                                                                                                                                                                                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session), `Models/Identity` (access session), `Actions/Identity` (start and end an access session), `Listeners/Identity` (database user and access session on sign-in and sign-out), `Http/Middleware/TrackAccessSession`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes `/api/v1/auth/login` and `logout`, active users only) |
+| `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`PUT /api/v1/devices/{uuid}`), `Listeners/Identity` (database user and access session on sign-in and sign-out), `Http/Middleware/TrackAccessSession`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes `/api/v1/auth/login` and `logout`, active users only) |
 | `Licensing`      | `Services/Licensing` (verifier, state, license, `Issuing/` signer and key file), `Enums/Licensing`, `Exceptions/Licensing`, `Console/Commands/Licensing`, `Http/Middleware/EnsureLicensed`, `Jobs/Middleware/LicensedJob`, `Providers/LicensingServiceProvider`                                              |
 | `Lifecycle`      | `Services/Lifecycle` (schema helper, status registry, database context, `RecycleBin/`), `Models/Concerns/HasLifecycle`, `Enums/Lifecycle`, `Exceptions/Lifecycle`, `Console/Commands/Lifecycle` (partitions, maintenance override), `Http/Middleware/LifecycleContext`, `Providers/LifecycleServiceProvider` |
 | `RequestContext` | `Services/RequestContext` (device detection, IP city lookup), `Console/Commands/RequestContext`, `Http/Middleware/RequestContext`, `Providers/RequestContextServiceProvider`                                                                                                                                 |
@@ -173,6 +173,11 @@ Laravel session, set as `app.session_id` on every request of that sign-in (the
 change stamps and trail point at it), `last_seen_at` touched at most once a
 minute, ended by sign-out. A sign-in from the remember-me cookie is a new
 session with the login method `token`.
+
+The app registers each install once with `PUT /api/v1/devices/{uuid}` (the
+UUID it keeps and sends as `X-Device-Id`): one `user_devices` row per user and
+device, kind / OS / browser from the user agent, a revoked device never comes
+back (the app starts over with a new UUID).
 
 ### Logging
 
