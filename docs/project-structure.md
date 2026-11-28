@@ -144,6 +144,7 @@ Generators accept the subfolder: `php artisan make:model Billing/Invoice`,
 | a permission or system role            | a row in a migration (every environment needs it); demo data in a seeder (Phase 4/6)      |
 | a setting                              | a `config/` file; secrets only through `.env`                                             |
 | a UI translation                       | the same key in `frontend/src/locales/bn.json` and `en.json` (checked by `npm run check`) |
+| a server message (API, validation, email) | the same key in `lang/en/*.php` and `lang/bn/*.php` (checked by `ServerMessagesTest`); an English sentence used with `__()` gets its Bangla in `lang/bn.json` |
 | a test                                 | `tests/Feature/<Domain>/` or `tests/Unit/<Domain>/`                                       |
 
 ## Request flow
