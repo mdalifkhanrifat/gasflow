@@ -4,6 +4,8 @@ namespace App\Http\Middleware;
 
 use App\Services\Lifecycle\DatabaseContext;
 use Closure;
+use Illuminate\Auth\SessionGuard;
+use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,17 +23,22 @@ use Throwable;
  *
  * Organization, device and location values are added to DatabaseContext by
  * the tenancy and request-context middleware that run before this one.
+ *
+ * The user id comes from the session, not from loading the user: under
+ * row-level security the user row is only visible once app.user_id is set
+ * (D59). A sign-in or sign-out during the request updates it (SyncDatabaseUser).
  */
 final class LifecycleContext
 {
     public function __construct(
         private readonly DatabaseContext $context,
         private readonly ConnectionInterface $connection,
+        private readonly AuthFactory $auth,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
-        $this->context->set('user_id', $request->user()?->getAuthIdentifier());
+        $this->context->set('user_id', $this->signedInUserId($request));
 
         $this->connection->beginTransaction();
 
@@ -52,5 +59,24 @@ final class LifecycleContext
         }
 
         return $response;
+    }
+
+    /**
+     * The signed-in user's id without a query: the user already resolved, or
+     * the id the session guard keeps in the session.
+     */
+    private function signedInUserId(Request $request): int|string|null
+    {
+        $guard = $this->auth->guard();
+
+        if ($guard->hasUser()) {
+            $id = $guard->id();
+        } elseif ($guard instanceof SessionGuard && $request->hasSession()) {
+            $id = $request->session()->get($guard->getName());
+        } else {
+            $id = null;
+        }
+
+        return is_int($id) || is_string($id) ? $id : null;
     }
 }

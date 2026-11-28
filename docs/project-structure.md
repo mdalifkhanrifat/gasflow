@@ -77,6 +77,7 @@ and packages expect it there.
 
 | Domain           | Files                                                                                                                                                                                                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Identity`       | `Services/Identity` (row-level security user provider), `Listeners/Identity` (database user on sign-in and sign-out), `Providers/FortifyServiceProvider`                                                                                                                                                  |
 | `Licensing`      | `Services/Licensing` (verifier, state, license, `Issuing/` signer and key file), `Enums/Licensing`, `Exceptions/Licensing`, `Console/Commands/Licensing`, `Http/Middleware/EnsureLicensed`, `Jobs/Middleware/LicensedJob`, `Providers/LicensingServiceProvider`                                              |
 | `Lifecycle`      | `Services/Lifecycle` (schema helper, status registry, database context, `RecycleBin/`), `Models/Concerns/HasLifecycle`, `Enums/Lifecycle`, `Exceptions/Lifecycle`, `Console/Commands/Lifecycle` (partitions, maintenance override), `Http/Middleware/LifecycleContext`, `Providers/LifecycleServiceProvider` |
 | `RequestContext` | `Services/RequestContext` (device detection, IP city lookup), `Console/Commands/RequestContext`, `Http/Middleware/RequestContext`, `Providers/RequestContextServiceProvider`                                                                                                                                 |
@@ -341,7 +342,10 @@ and it never changes once saved.
   left open, memberships and their roles, and user devices. 16 seed data
   (V7.26, D53): `000088` the permissions the status transitions name and a
   foreign key to them, `000089` the actor roles, `000090` one Bangla label
-  per status code.
+  per status code. Identity under row-level security (V7.27, D59):
+  `000091` emails in lower case, `000092` the integrity lookups for sign-in
+  and platform staff, `000093` policies on users, organizations and platform
+  roles.
 - Data every environment needs (statuses, catalogues, permissions, system
   roles) is seeded by a migration. Laravel seeders are for development and
   demo data only, and they write tenant rows in each organization's context
@@ -416,6 +420,13 @@ and it never changes once saved.
   the app calling them sees only its own rows.
   `tests/Feature/Database/IntegrityChecksTest.php` finds every such function
   in `pg_proc` and fails until it is adopted (V7.25, D52).
+- A function that must answer one question across row-level security (which
+  user has this email, is the context user a platform super admin, later which
+  organization owns this webhook gateway) is an integrity lookup: declare it
+  `STABLE` (PostgreSQL then refuses any write in it), return only the answer,
+  grant `EXECUTE` to `gasflow_app`, and call
+  `SELECT adopt_integrity_lookup('lookup_x(text)')` in the same migration
+  (V7.27, D59). `IntegrityChecksTest` lists the lookups.
 
 - Row-level security (group 15, V7.25, D52). Every tenant table has one
   policy for all commands, with ENABLE and FORCE (the owner is filtered too):
@@ -424,9 +435,17 @@ and it never changes once saved.
   parent scope (the row's parent is visible). A new tenant table gets its
   policy in its own migration, joins `Tests\Support\RowLevelSecurity` and
   gets a row in `Tests\Support\TenantWorld`; the suite fails until it does.
-  Catalogues, plans and licensing are platform tables without a policy;
-  `users`, `organizations` and `platform_user_roles` get theirs in Phase 4.
-  Without an organization context the app sees nothing (fail-closed).
+  Catalogues, plans and licensing are platform tables without a policy.
+  `users`, `organizations` and `platform_user_roles` (V7.27, D59) show a user
+  their own row, the members of the context organization and what they
+  created; only a platform super admin creates organizations and grants
+  platform roles. Laravel loads users through the `rls` user provider
+  (`Services/Identity/RowLevelSecurityUserProvider`), which reads and writes
+  a user as that user before anyone is signed in; `LifecycleContext` takes the
+  user id from the session. Tests that create organizations or users on the
+  operator's connection call `actAsPlatformAdmin()` (a committed fixture
+  super admin). Without an organization context the app sees nothing
+  (fail-closed).
 - Work without a request context never bypasses row-level security (D52-4).
   `gasflow_app` has no `BYPASSRLS`, and no code path switches roles:
     - A scheduled or queued job that touches tenant data runs once per

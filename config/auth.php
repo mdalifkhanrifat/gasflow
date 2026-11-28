@@ -62,8 +62,9 @@ return [
     */
 
     'providers' => [
+        // Laravel's Eloquent provider, run under row-level security (D59).
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'rls',
             'model' => env('AUTH_MODEL', User::class),
         ],
 

@@ -36,9 +36,7 @@ final class DatabaseContext
 
     public function set(string $key, string|int|float|null $value): self
     {
-        if (! in_array($key, self::KEYS, true)) {
-            throw new InvalidArgumentException("The database context key [{$key}] cannot be set by the application.");
-        }
+        self::assertKey($key);
 
         $this->values[$key] = $value === null ? '' : (string) $value;
 
@@ -70,18 +68,66 @@ final class DatabaseContext
      */
     public function apply(): void
     {
-        if ($this->values === []) {
+        $this->write($this->values);
+    }
+
+    /**
+     * Run a callback with some values in place of the current ones, then put
+     * the current ones back (sign-in reads a user as that user before anyone
+     * is signed in). Runs in a transaction, or a savepoint inside one.
+     *
+     * @template TResult
+     *
+     * @param  array<string, string|int|float|null>  $values
+     * @param  Closure(): TResult  $callback
+     * @return TResult
+     */
+    public function temporarily(array $values, Closure $callback): mixed
+    {
+        array_map(self::assertKey(...), array_keys($values));
+
+        return $this->connection->transaction(function () use ($values, $callback) {
+            $current = [];
+            foreach (array_keys($values) as $key) {
+                $current[$key] = (string) $this->connection->scalar('select current_setting(?, true)', ["app.{$key}"]);
+            }
+
+            $this->write(array_map(fn ($value) => $value === null ? '' : (string) $value, $values));
+
+            try {
+                return $callback();
+            } finally {
+                $this->write($current);
+            }
+        });
+    }
+
+    /**
+     * Write the values with one statement, local to the current transaction.
+     *
+     * @param  array<string, string>  $values
+     */
+    private function write(array $values): void
+    {
+        if ($values === []) {
             return;
         }
 
-        $calls = implode(', ', array_fill(0, count($this->values), 'set_config(?, ?, true)'));
+        $calls = implode(', ', array_fill(0, count($values), 'set_config(?, ?, true)'));
         $bindings = [];
-        foreach ($this->values as $key => $value) {
+        foreach ($values as $key => $value) {
             $bindings[] = "app.{$key}";
             $bindings[] = $value;
         }
 
         $this->connection->select("select {$calls}", $bindings);
+    }
+
+    private static function assertKey(string $key): void
+    {
+        if (! in_array($key, self::KEYS, true)) {
+            throw new InvalidArgumentException("The database context key [{$key}] cannot be set by the application.");
+        }
     }
 
     /**
