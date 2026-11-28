@@ -3,16 +3,20 @@
 namespace App\Actions\Identity;
 
 use App\Models\Identity\AccessSession;
+use App\Models\Identity\UserDevice;
 use App\Models\User;
 use App\Services\Lifecycle\DatabaseContext;
 use App\Services\RequestContext\Device;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 
 /**
  * Records a sign-in in access_sessions with the device and user agent it came
  * from, and the client, IP place and consented GPS fix the request context
- * holds (the RequestContext middleware filled it).
+ * holds (the RequestContext middleware filled it). When the app names one of
+ * the user's registered devices (X-Device-Id) that is not revoked, the
+ * session belongs to it and the device is marked as seen.
  *
  * Written as the signing-in user: row-level security keeps a session to its
  * own user (V7.28), and nobody is signed in yet when Laravel fires its Login
@@ -22,7 +26,7 @@ final class StartAccessSession
 {
     public function __construct(private readonly DatabaseContext $context) {}
 
-    public function handle(User $user, string $loginMethod, ?Device $device, ?string $userAgent): AccessSession
+    public function handle(User $user, string $loginMethod, ?Device $device, ?string $userAgent, ?string $deviceUuid = null): AccessSession
     {
         $place = array_map(fn (string $value) => $value === '' ? null : $value, $this->context->values());
         $gps = ($place['geo_source'] ?? null) === 'gps';
@@ -30,6 +34,7 @@ final class StartAccessSession
 
         return $this->context->temporarily(['user_id' => $user->id], fn () => AccessSession::create([
             'user_id' => $user->id,
+            'user_device_id' => $deviceUuid === null ? null : $this->seenDevice($user, $deviceUuid, $place['ip'] ?? null, $now),
             'client_type' => $place['client_type'] ?? 'browser',
             'device_kind' => $place['device_kind'] ?? Device::UNKNOWN,
             'os_name' => $device?->os,
@@ -47,5 +52,21 @@ final class StartAccessSession
             'started_at' => $now,
             'last_seen_at' => $now,
         ]));
+    }
+
+    /**
+     * The id of the user's registered device with this UUID, marked as seen now.
+     */
+    private function seenDevice(User $user, string $deviceUuid, ?string $ip, CarbonInterface $now): ?int
+    {
+        $userDevice = UserDevice::query()
+            ->where('user_id', $user->id)
+            ->where('device_uuid', $deviceUuid)
+            ->whereNot('status', 'revoked')
+            ->first();
+
+        $userDevice?->update(['last_seen_at' => $now, 'last_ip' => $ip]);
+
+        return $userDevice?->id;
     }
 }

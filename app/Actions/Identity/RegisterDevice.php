@@ -2,6 +2,7 @@
 
 namespace App\Actions\Identity;
 
+use App\Models\Identity\AccessSession;
 use App\Models\Identity\UserDevice;
 use App\Models\User;
 use App\Services\RequestContext\Device;
@@ -13,13 +14,16 @@ use Illuminate\Validation\ValidationException;
  * the same UUID again (one row per user and device, design 11). The device
  * kind, OS and browser come from the user agent, never from the app. A
  * revoked device stays revoked: the app has to start over with a new UUID.
+ *
+ * An app registers right after its first sign-in, so the access session of
+ * that sign-in, not yet tied to a device, now belongs to this one.
  */
 final class RegisterDevice
 {
     /**
      * @param  array{client_type: string, platform: string, device_name?: string|null, app_version?: string|null, locale?: string|null}  $details
      */
-    public function handle(User $user, string $deviceUuid, array $details, ?Device $device, ?string $ip): UserDevice
+    public function handle(User $user, string $deviceUuid, array $details, ?Device $device, ?string $ip, ?int $accessSessionId = null): UserDevice
     {
         $existing = UserDevice::query()->where('user_id', $user->id)->where('device_uuid', $deviceUuid)->first();
 
@@ -41,6 +45,14 @@ final class RegisterDevice
             'last_ip' => $ip,
             'last_seen_at' => Date::now(),
         ])->save();
+
+        if ($accessSessionId !== null) {
+            AccessSession::query()
+                ->whereKey($accessSessionId)
+                ->where('user_id', $user->id)
+                ->whereNull('user_device_id')
+                ->update(['user_device_id' => $userDevice->id]);
+        }
 
         return $userDevice;
     }

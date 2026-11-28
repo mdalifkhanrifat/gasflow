@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Ties each request of a signed-in user to the access session of their
  * sign-in (RecordAccessSession keeps it in the Laravel session): app.session_id
- * for the change stamps and the trail, and last_seen_at at most once a minute
+ * and app.device_id for the change stamps and the trail, and last_seen_at at most once a minute
  * for the live user counts (design 04, RequestContext). Runs before
  * LifecycleContext, without a query on most requests.
  */
@@ -28,12 +28,12 @@ final class TrackAccessSession
         $tracked = $request->hasSession() ? TrackedAccessSession::from($request->session()) : null;
 
         if ($tracked !== null) {
-            $this->context->set('session_id', $tracked->id);
+            $this->context->merge(['session_id' => $tracked->id, 'device_id' => $tracked->deviceId]);
 
             $now = Date::now()->getTimestamp();
             if ($now - $tracked->seenAt >= self::TOUCH_EVERY_SECONDS) {
                 $this->touch($tracked);
-                new TrackedAccessSession($tracked->id, $tracked->userId, $now)->keepIn($request->session());
+                $tracked->seenAt($now)->keepIn($request->session());
             }
         }
 

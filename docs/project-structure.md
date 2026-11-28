@@ -177,7 +177,10 @@ session with the login method `token`.
 The app registers each install once with `PUT /api/v1/devices/{uuid}` (the
 UUID it keeps and sends as `X-Device-Id`): one `user_devices` row per user and
 device, kind / OS / browser from the user agent, a revoked device never comes
-back (the app starts over with a new UUID).
+back (the app starts over with a new UUID). A sign-in that names a registered device
+in `X-Device-Id`, or registers one right after signing in, belongs to it
+(`access_sessions.user_device_id`), and every request of that sign-in sets
+`app.device_id`.
 
 ### Logging
 

@@ -14,6 +14,7 @@ use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * Every sign-in starts an access session and every sign-out ends it (design
@@ -21,7 +22,7 @@ use Illuminate\Http\Request;
  * TrackAccessSession, and the rest of this request already runs in it.
  *
  * A sign-in from the remember-me cookie is a new session with the login
- * method "token".
+ * method "token". The app names its registered device in X-Device-Id.
  */
 final class RecordAccessSession
 {
@@ -60,10 +61,12 @@ final class RecordAccessSession
             $method,
             $device instanceof Device ? $device : null,
             $this->request->userAgent(),
+            $this->deviceUuid(),
         );
 
-        new TrackedAccessSession($session->id, $user->id, $session->started_at->getTimestamp())
+        new TrackedAccessSession($session->id, $user->id, $session->started_at->getTimestamp(), $session->user_device_id)
             ->keepIn($this->request->session());
+        $this->context->set('device_id', $session->user_device_id);
 
         return $session->id;
     }
@@ -77,7 +80,18 @@ final class RecordAccessSession
         }
 
         TrackedAccessSession::forget($this->request->session());
+        $this->context->set('device_id', null);
 
         return null;
+    }
+
+    /**
+     * The registered device the app names in X-Device-Id, if it is a UUID.
+     */
+    private function deviceUuid(): ?string
+    {
+        $header = $this->request->header('X-Device-Id');
+
+        return is_string($header) && Str::isUuid($header) ? $header : null;
     }
 }
