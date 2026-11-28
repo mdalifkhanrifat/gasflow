@@ -7,6 +7,9 @@ namespace App\Services\RequestContext;
  */
 final readonly class Device
 {
+    /** The request attribute that holds the parsed device of a web request. */
+    public const string REQUEST_ATTRIBUTE = 'request_context.device';
+
     public const string DESKTOP = 'desktop';
 
     public const string MOBILE = 'mobile';

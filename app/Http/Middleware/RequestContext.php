@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\Lifecycle\DatabaseContext;
+use App\Services\RequestContext\Device;
 use App\Services\RequestContext\DeviceDetection;
 use App\Services\RequestContext\GeoFix;
 use App\Services\RequestContext\IpLocator;
@@ -26,8 +27,6 @@ final class RequestContext
     /** X-Client values a request may claim. */
     public const array CLIENT_TYPES = ['browser', 'pwa', 'flutter'];
 
-    public const string DEVICE_ATTRIBUTE = 'request_context.device';
-
     public function __construct(
         private readonly DatabaseContext $context,
         private readonly DeviceDetection $deviceDetection,
@@ -37,7 +36,7 @@ final class RequestContext
     public function handle(Request $request, Closure $next): Response
     {
         $device = $this->deviceDetection->detect((string) $request->userAgent(), $request->server->all());
-        $request->attributes->set(self::DEVICE_ATTRIBUTE, $device);
+        $request->attributes->set(Device::REQUEST_ATTRIBUTE, $device);
 
         $ip = $request->ip();
         $location = $ip === null ? null : $this->ipLocator->locate($ip);

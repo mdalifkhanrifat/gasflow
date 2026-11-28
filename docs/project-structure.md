@@ -77,7 +77,7 @@ and packages expect it there.
 
 | Domain           | Files                                                                                                                                                                                                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Identity`       | `Services/Identity` (row-level security user provider), `Listeners/Identity` (database user on sign-in and sign-out), `Providers/FortifyServiceProvider` (sign-in rules: JSON routes `/api/v1/auth/login` and `logout`, active users only)                                                                                                                                                  |
+| `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session), `Models/Identity` (access session), `Actions/Identity` (start and end an access session), `Listeners/Identity` (database user and access session on sign-in and sign-out), `Http/Middleware/TrackAccessSession`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes `/api/v1/auth/login` and `logout`, active users only) |
 | `Licensing`      | `Services/Licensing` (verifier, state, license, `Issuing/` signer and key file), `Enums/Licensing`, `Exceptions/Licensing`, `Console/Commands/Licensing`, `Http/Middleware/EnsureLicensed`, `Jobs/Middleware/LicensedJob`, `Providers/LicensingServiceProvider`                                              |
 | `Lifecycle`      | `Services/Lifecycle` (schema helper, status registry, database context, `RecycleBin/`), `Models/Concerns/HasLifecycle`, `Enums/Lifecycle`, `Exceptions/Lifecycle`, `Console/Commands/Lifecycle` (partitions, maintenance override), `Http/Middleware/LifecycleContext`, `Providers/LifecycleServiceProvider` |
 | `RequestContext` | `Services/RequestContext` (device detection, IP city lookup), `Console/Commands/RequestContext`, `Http/Middleware/RequestContext`, `Providers/RequestContextServiceProvider`                                                                                                                                 |
@@ -164,7 +164,15 @@ the `X-Request-Id` response header, in Laravel's `Context` (so in every log line
 and queued job) and in `data_change_logs.request_id`. The web middleware group
 then runs, in order: Laravel's defaults,
 `SetLocale`, `EnsureLicensed`,
-`RequestContext`, `LifecycleContext` (one database transaction per request).
+`RequestContext`, `TrackAccessSession`, `LifecycleContext` (one database
+transaction per request).
+
+Each sign-in is an access session (`access_sessions`): started by the Login
+event with the device, IP place and consented GPS fix, its id kept in the
+Laravel session, set as `app.session_id` on every request of that sign-in (the
+change stamps and trail point at it), `last_seen_at` touched at most once a
+minute, ended by sign-out. A sign-in from the remember-me cookie is a new
+session with the login method `token`.
 
 ### Logging
 
