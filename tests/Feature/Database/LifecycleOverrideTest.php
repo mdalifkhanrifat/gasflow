@@ -92,7 +92,8 @@ describe('maintenance override', function () {
         // Act
         $this->operator->table('lifecycle_test_ledgers')->where('id', $id)->delete();
 
-        // Assert
+        // Assert (a trail row without an organization: a platform super admin reads it, D60)
+        actAsPlatformAdmin($this->operator);
         $hide = $this->operator->table('data_change_logs')
             ->where('entity_name', 'lifecycle_test_ledgers')
             ->where('record_key', (string) $id)

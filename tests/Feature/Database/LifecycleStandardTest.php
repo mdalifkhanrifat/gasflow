@@ -618,7 +618,8 @@ describe('database guarantees', function () {
     });
 
     it('keep every trail append-only, even for the owner', function (string $trail) {
-        // Arrange
+        // Arrange (trail rows without an organization are visible to a platform super admin, D60)
+        actAsPlatformAdmin($this->owner);
         $id = $this->owner->table('lifecycle_test_items')->insertGetId(['name' => 'Item']);
         $this->owner->table('lifecycle_test_items')->where('id', $id)->update(['status' => 'inactive']);
         $this->owner->table('maintenance_override_logs')->insert([

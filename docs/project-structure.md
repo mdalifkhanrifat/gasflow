@@ -445,7 +445,10 @@ and it never changes once saved.
   user id from the session. Tests that create organizations or users on the
   operator's connection call `actAsPlatformAdmin()` (a committed fixture
   super admin). Without an organization context the app sees nothing
-  (fail-closed).
+  (fail-closed). A policy never compares a nullable `organization_id` with
+  `IS NOT DISTINCT FROM`: without a context both sides are NULL. A row without
+  an organization belongs to its user (`access_sessions`: own sessions; the
+  trails: their actor or a platform super admin; V7.28, D60).
 - Work without a request context never bypasses row-level security (D52-4).
   `gasflow_app` has no `BYPASSRLS`, and no code path switches roles:
     - A scheduled or queued job that touches tenant data runs once per
