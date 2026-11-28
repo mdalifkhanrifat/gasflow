@@ -31,6 +31,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $phone_verified_at
  * @property bool $mfa_enabled
  * @property Carbon|null $location_consent_at
+ * @property string $status active / invited / suspended / closed (status_definitions)
+ * @property bool $is_active
+ * @property bool $is_deleted
  * @property string $password
  * @property string|null $remember_token
  * @property Carbon|null $created_at

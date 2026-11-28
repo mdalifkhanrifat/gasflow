@@ -34,9 +34,9 @@ return [
     /*
     | Route names that may still write while the license is locked (design 09
     | §3: read-only mode). Everything else that is not GET/HEAD/OPTIONS gets 423.
-    | Login, logout (Phase 4) and installing a new license (Phase 3) go here.
+    | Sign-in and sign-out are here; installing a new license joins them.
     */
 
-    'locked_write_routes' => [],
+    'locked_write_routes' => ['login.store', 'logout'],
 
 ];
