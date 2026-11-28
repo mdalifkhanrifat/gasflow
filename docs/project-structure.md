@@ -191,6 +191,13 @@ another host), and the new password and remember token are written as the user
 (`ResetUserPassword`, `FinishPasswordReset`). Both routes work while the
 license is locked.
 
+A signed-in user asks for the verification email with
+`POST /api/v1/auth/email/verification-notification` (also while locked); its
+signed link (`/api/v1/auth/email/verify/{id}/{hash}`) is opened in a browser,
+so it redirects: to `/?verified=1`, or a guest to the sign-in page `/login`.
+Nothing requires a verified email yet; the `verified` middleware would need
+`User` to implement `MustVerifyEmail`.
+
 ### Logging
 
 - Every log channel has the `RedactSensitiveData` tap (`app/Logging`). Values

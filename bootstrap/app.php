@@ -28,6 +28,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // another Host is refused (Laravel skips this check locally and in tests).
         $middleware->trustHosts();
 
+        // A guest following a link that needs a signed-in user lands on the Vue sign-in page.
+        $middleware->redirectGuestsTo('/login');
+
         $middleware->web(append: [
             SetLocale::class,
             // Read-only lock without a valid license; refused writes never open a transaction.
@@ -46,7 +49,10 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (QueryException $exception) => LifecycleViolation::fromQueryException($exception) ?? $exception,
         );
 
+        // The API answers in JSON, except the email verification link, which a
+        // browser opens from the email (a guest is sent to the sign-in page).
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+            fn (Request $request) => $request->expectsJson()
+                || ($request->is('api/*') && ! $request->routeIs('verification.verify')),
         );
     })->create();
