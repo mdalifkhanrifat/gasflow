@@ -39,14 +39,17 @@ describe('integrity checks', function () {
             ->not->toContain('lifecycle_guard', 'lifecycle_log_change', 'lifecycle_guard_frozen_columns');
     });
 
-    it('gives the integrity role nothing but read-only checks', function () {
+    it('gives the integrity role nothing but read-only checks and lookups', function () {
         // Arrange
         $checks = IntegrityChecks::readingTriggerFunctions();
 
-        // Act
+        // Act: a lookup is a STABLE function that is not a trigger (D59)
         $others = DB::table('pg_proc')
             ->whereRaw("proowner = 'gasflow_integrity'::regrole")
             ->whereNotIn('proname', $checks)
+            ->where(fn ($query) => $query
+                ->whereRaw("prorettype = 'trigger'::regtype")
+                ->orWhere('provolatile', 'v'))
             ->pluck('proname');
 
         // Assert
@@ -135,6 +138,74 @@ describe('adopting a check', function () {
     ]);
 });
 
+describe('integrity lookups (D59)', function () {
+    it('run as definers with a fixed search path', function () {
+        // Act
+        $wrong = DB::table('pg_proc')
+            ->whereRaw("proowner = 'gasflow_integrity'::regrole and prorettype <> 'trigger'::regtype")
+            ->where(fn ($query) => $query
+                ->where('prosecdef', false)
+                ->orWhereRaw("proconfig is distinct from array['search_path=public, pg_temp']"))
+            ->pluck('proname');
+
+        // Assert
+        expect($wrong->all())->toBe([]);
+    });
+
+    it('are the sign-in and platform staff lookups', function () {
+        // Act
+        $lookups = DB::table('pg_proc')
+            ->whereRaw("proowner = 'gasflow_integrity'::regrole and prorettype <> 'trigger'::regtype")
+            ->orderBy('proname')
+            ->pluck('proname');
+
+        // Assert
+        expect($lookups->all())->toBe(['app_current_user_is_platform_admin', 'auth_user_id_for_email']);
+    });
+});
+
+describe('adopting a lookup', function () {
+    beforeEach(function () {
+        $this->owner = DB::connection('pgsql_migrations');
+        $this->owner->beginTransaction();
+    });
+
+    afterEach(function () {
+        $this->owner->rollBack();
+    });
+
+    it('hands a stable function to the integrity role', function () {
+        // Arrange
+        $this->owner->unprepared('CREATE FUNCTION integrity_test_lookup() RETURNS BIGINT LANGUAGE sql STABLE AS $$ SELECT 1::bigint $$');
+
+        // Act
+        $this->owner->select("select adopt_integrity_lookup('integrity_test_lookup()')");
+
+        // Assert
+        $function = $this->owner->selectOne(
+            "select proowner::regrole::text as owner, prosecdef, proconfig from pg_proc where proname = 'integrity_test_lookup'",
+        );
+        expect($function->owner)->toBe('gasflow_integrity')
+            ->and($function->prosecdef)->toBeTrue()
+            ->and($function->proconfig)->toBe('{"search_path=public, pg_temp"}');
+    });
+
+    it('refuses a function that may write', function () {
+        // Arrange
+        $this->owner->unprepared('CREATE FUNCTION integrity_test_writer() RETURNS BIGINT LANGUAGE sql AS $$ SELECT 1::bigint $$');
+
+        // Act & Assert
+        expect(fn () => $this->owner->select("select adopt_integrity_lookup('integrity_test_writer()')"))
+            ->toThrow(QueryException::class, 'integrity_test_writer() is VOLATILE');
+    });
+
+    it('refuses a trigger function', function () {
+        // Act & Assert
+        expect(fn () => $this->owner->select("select adopt_integrity_lookup('lifecycle_guard()')"))
+            ->toThrow(QueryException::class, 'lifecycle_guard() is a trigger function');
+    });
+});
+
 describe('integrity helpers', function () {
     it('cannot be called by the runtime role', function (string $call) {
         // Act & Assert
@@ -142,5 +213,6 @@ describe('integrity helpers', function () {
     })->with([
         "select adopt_integrity_check('lifecycle_guard()')",
         "select lifecycle_allow_integrity_lock('invoices')",
+        "select adopt_integrity_lookup('app_current_user_id()')",
     ]);
 });
