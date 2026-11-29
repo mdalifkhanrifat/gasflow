@@ -450,6 +450,101 @@ describe('audit actors (D61)', function () {
     });
 });
 
+describe('audit entries without an organization (D63)', function () {
+    it('are written by a user as their own', function () {
+        // Arrange
+        $userId = TestRecords::user();
+        setDatabaseContext(['user_id' => $userId, 'organization_id' => '']);
+        useAppRole();
+
+        // Act
+        DB::table('audit_logs')->insert(['action' => 'mfa.enabled', 'subject_type' => 'users', 'subject_id' => $userId]);
+
+        // Assert
+        expect(DB::table('audit_logs')->where('action', 'mfa.enabled')->value('actor_user_id'))->toBe($userId);
+    });
+
+    it('are written by a user who works in an organization', function () {
+        // Arrange
+        $userId = TestRecords::user();
+        setDatabaseContext(['user_id' => $userId, 'organization_id' => TestRecords::organization()]);
+        useAppRole();
+
+        // Act
+        DB::table('audit_logs')->insert(['action' => 'mfa.enabled', 'subject_type' => 'users', 'subject_id' => $userId]);
+
+        // Assert
+        expect(DB::table('audit_logs')->where('action', 'mfa.enabled')->whereNull('organization_id')->count())->toBe(1);
+    });
+
+    it('are refused without a user', function () {
+        // Arrange
+        setDatabaseContext(['user_id' => '', 'organization_id' => '']);
+        useAppRole();
+
+        // Act & Assert
+        expect(fn () => DB::table('audit_logs')->insert(['action' => 'mfa.enabled', 'subject_type' => 'users', 'subject_id' => 1]))
+            ->toThrow(QueryException::class, 'row-level security policy for table "audit_logs"');
+    });
+
+    it('are shown to their actor', function () {
+        // Arrange
+        $userId = TestRecords::user();
+        setDatabaseContext(['user_id' => $userId, 'organization_id' => '']);
+        $id = auditLog(['action' => 'mfa.enabled']);
+        useAppRole();
+
+        // Act
+        $visible = DB::table('audit_logs')->where('id', $id)->exists();
+
+        // Assert
+        expect($visible)->toBeTrue();
+    });
+
+    it('are hidden from other users, also inside an organization', function (bool $withOrganization) {
+        // Arrange
+        setDatabaseContext(['user_id' => TestRecords::user(), 'organization_id' => '']);
+        $id = auditLog(['action' => 'mfa.enabled']);
+        setDatabaseContext(['user_id' => TestRecords::user(), 'organization_id' => $withOrganization ? TestRecords::organization() : '']);
+        useAppRole();
+
+        // Act
+        $visible = DB::table('audit_logs')->where('id', $id)->exists();
+
+        // Assert
+        expect($visible)->toBeFalse();
+    })->with(['without an organization' => false, 'inside an organization' => true]);
+
+    it('are shown to the platform super admin', function () {
+        // Arrange
+        setDatabaseContext(['user_id' => TestRecords::user(), 'organization_id' => '']);
+        $id = auditLog(['action' => 'mfa.enabled']);
+        setDatabaseContext(['user_id' => fixturePlatformAdminId(), 'organization_id' => '']);
+        useAppRole();
+
+        // Act
+        $visible = DB::table('audit_logs')->where('id', $id)->exists();
+
+        // Assert
+        expect($visible)->toBeTrue();
+    });
+
+    it('leave an organization\'s entries inside it, even for their actor', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        setDatabaseContext(['user_id' => TestRecords::user(), 'organization_id' => $organizationId]);
+        $id = auditLog(['organization_id' => $organizationId]);
+        setDatabaseContext(['organization_id' => '']);
+        useAppRole();
+
+        // Act
+        $visible = DB::table('audit_logs')->where('id', $id)->exists();
+
+        // Assert
+        expect($visible)->toBeFalse();
+    });
+});
+
 describe('notification templates keep what was sent (D51)', function () {
     it('refuse a change of the text once written', function () {
         // Arrange
