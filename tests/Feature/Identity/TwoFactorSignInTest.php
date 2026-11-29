@@ -9,6 +9,7 @@
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Fortify;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Support\TestLicense;
@@ -404,5 +405,82 @@ describe('turning two-factor on', function () {
         // Assert
         DB::statement('reset role');
         expect(DB::table('users')->where('id', $user->id)->value('two_factor_secret'))->toBeNull();
+    });
+});
+
+describe('limits on two-factor codes', function () {
+    it('stop the challenge after five attempts a minute, even with the right code', function () {
+        // Arrange
+        twoFactorUser();
+        passwordStep();
+        foreach (range(1, 5) as $attempt) {
+            $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => '000000']);
+        }
+
+        // Act
+        $response = $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => currentTotp()]);
+
+        // Assert
+        $response->assertTooManyRequests()->assertJson(['message' => 'অনেকবার চেষ্টা হয়েছে। 60 সেকেন্ড পরে আবার চেষ্টা করুন।']);
+        expect(Auth::check())->toBeFalse();
+    });
+
+    it('count the attempts of each pending sign-in apart', function () {
+        // Arrange
+        twoFactorUser();
+        passwordStep();
+        foreach (range(1, 5) as $attempt) {
+            $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => '000000']);
+        }
+        DB::statement('reset role');
+        $other = User::factory()->create([
+            'email' => 'karim@example.com',
+            'password' => TWO_FACTOR_PASSWORD,
+            'two_factor_secret' => Fortify::currentEncrypter()->encrypt(TWO_FACTOR_SECRET),
+            'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt('[]'),
+            'two_factor_confirmed_at' => now(),
+        ]);
+        useAppRole();
+        $this->postJson('/api/v1/auth/login', ['email' => 'karim@example.com', 'password' => TWO_FACTOR_PASSWORD]);
+        nextRequest();
+
+        // Act
+        $response = $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => currentTotp()]);
+
+        // Assert
+        $response->assertNoContent();
+        expect(Auth::id())->toBe($other->id);
+    });
+
+    it('stop the enrolment confirmation after five wrong codes a minute', function () {
+        // Arrange
+        confirmedUser();
+        $this->postJson('/api/v1/auth/user/two-factor-authentication');
+        $secret = $this->getJson('/api/v1/auth/user/two-factor-secret-key')->json('secretKey');
+        foreach (range(1, 5) as $attempt) {
+            $this->postJson('/api/v1/auth/user/confirmed-two-factor-authentication', ['code' => '000000']);
+        }
+
+        // Act
+        $response = $this->postJson('/api/v1/auth/user/confirmed-two-factor-authentication', ['code' => currentTotp($secret)]);
+
+        // Assert
+        $response->assertTooManyRequests()->assertJsonValidationErrors(['code']);
+    });
+
+    it('let a right enrolment code clear the wrong ones', function () {
+        // Arrange
+        $user = confirmedUser();
+        $this->postJson('/api/v1/auth/user/two-factor-authentication');
+        $secret = $this->getJson('/api/v1/auth/user/two-factor-secret-key')->json('secretKey');
+        foreach (range(1, 4) as $attempt) {
+            $this->postJson('/api/v1/auth/user/confirmed-two-factor-authentication', ['code' => '000000']);
+        }
+
+        // Act
+        $this->postJson('/api/v1/auth/user/confirmed-two-factor-authentication', ['code' => currentTotp($secret)])->assertOk();
+
+        // Assert
+        expect(RateLimiter::attempts("two-factor-confirm:{$user->id}"))->toBe(0);
     });
 });

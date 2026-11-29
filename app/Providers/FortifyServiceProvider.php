@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Actions\Identity\ConfirmTwoFactorEnrolment;
 use App\Actions\Identity\FinishPasswordReset;
 use App\Actions\Identity\ResetUserPassword;
 use App\Http\Requests\Identity\TwoFactorChallengeRequest;
@@ -10,12 +11,15 @@ use App\Models\User;
 use App\Services\Identity\RowLevelSecurityUserProvider;
 use App\Services\Lifecycle\DatabaseContext;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Actions\CompletePasswordReset;
+use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
@@ -40,6 +44,9 @@ class FortifyServiceProvider extends ServiceProvider
 
         // The sign-in challenge reads its pending user as that user (D63).
         $this->app->bind(TwoFactorLoginRequest::class, TwoFactorChallengeRequest::class);
+
+        // The enrolment confirmation is limited like the challenge.
+        $this->app->bind(ConfirmTwoFactorAuthentication::class, ConfirmTwoFactorEnrolment::class);
     }
 
     public function boot(): void
@@ -50,6 +57,15 @@ class FortifyServiceProvider extends ServiceProvider
             $app->make(DatabaseContext::class),
             $app->make(ConnectionInterface::class),
         ));
+
+        // Five codes a minute per pending sign-in (the user from the password step).
+        RateLimiter::for('two-factor', fn (Request $request) => Limit::perMinute(5)
+            ->by('two-factor:'.$request->session()->get('login.id', $request->ip()))
+            ->response(fn (Request $request, array $headers) => response()->json(
+                ['message' => trans('auth.throttle', ['seconds' => $headers['Retry-After'] ?? 60])],
+                429,
+                $headers,
+            )));
 
         Fortify::authenticateUsing($this->authenticate(...));
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
