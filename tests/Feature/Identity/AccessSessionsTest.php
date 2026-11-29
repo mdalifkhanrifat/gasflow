@@ -73,6 +73,49 @@ describe('access sessions', function () {
     });
 });
 
+describe('the second factor of a session (D63)', function () {
+    it('is none until one is passed', function () {
+        // Arrange
+        $session = TestRecords::accessSession();
+
+        // Act
+        $method = DB::table('access_sessions')->where('id', $session)->value('mfa_method');
+
+        // Assert
+        expect($method)->toBeNull();
+    });
+
+    it('records the method that was passed', function (string $method) {
+        // Arrange
+        $session = TestRecords::accessSession();
+
+        // Act
+        DB::table('access_sessions')->where('id', $session)->update(['mfa_method' => $method]);
+
+        // Assert
+        expect(DB::table('access_sessions')->where('id', $session)->value('mfa_method'))->toBe($method);
+    })->with(['totp', 'recovery_code']);
+
+    it('refuses another method', function () {
+        // Arrange
+        $session = TestRecords::accessSession();
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $session)->update(['mfa_method' => 'sms']))
+            ->toThrow(QueryException::class, 'ck_access_sessions_mfa_method');
+    });
+
+    it('is written once', function () {
+        // Arrange
+        $session = TestRecords::accessSession();
+        DB::table('access_sessions')->where('id', $session)->update(['mfa_method' => 'recovery_code']);
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $session)->update(['mfa_method' => 'totp']))
+            ->toThrow(QueryException::class, 'mfa_method is written once');
+    });
+});
+
 describe('the organization of a session (V7.29)', function () {
     it('may be one the user is an active member of', function () {
         // Arrange
