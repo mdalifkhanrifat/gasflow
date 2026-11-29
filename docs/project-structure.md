@@ -78,7 +78,7 @@ and packages expect it there.
 
 | Domain           | Files                                                                                                                                                                                                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`GET /api/v1/me`, `PUT /api/v1/devices/{uuid}`), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out), `Http/Middleware/TrackAccessSession`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes `/api/v1/auth/login` and `logout`, active users only) |
+| `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session, who must use two-factor), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password; Fortify's two-factor steps: new secret, confirmation with its limit, turning off, a used recovery code), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`GET /api/v1/me`, `PUT /api/v1/devices/{uuid}`, the two-factor challenge request), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out; second factor, remember token and audit entries of two-factor), `Http/Middleware/TrackAccessSession`, `RequireRecentPassword`, `RequireTwoFactorEnrolment`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes under `/api/v1/auth`, active users only, two-factor limits and bindings) |
 | `Tenancy`        | `Services/Tenancy` (the request's organization and building, the choice kept in the Laravel session), `Models/Tenancy` (organization membership), `Policies/Tenancy`, `Actions/Tenancy` (choose an organization or building, platform staff switch in and out), `Http/Middleware/ResolveOrganizationContext` + `SetPostgresTenantContext` + `ResolveBuildingContext`, `Http/Controllers/Tenancy` + `Requests/Tenancy` + `Resources/Tenancy` (`/api/v1/tenancy/...`) |
 | `Authorization`  | `Services/Authorization/Permissions` (the request user's permission codes from the database lookup), the Gate for every code (`Providers/AppServiceProvider`), `Policies/<Domain>/` (organization, membership, building)                                                                                       |
 | `Organizations`  | `Models/Organizations` (organization), `Resources/Organizations`, `Policies/Organizations`                                                                                                                                                                                                                    |
@@ -248,6 +248,36 @@ signed link (`/api/v1/auth/email/verify/{id}/{hash}`) is opened in a browser,
 so it redirects: to `/?verified=1`, or a guest to the sign-in page `/login`.
 Nothing requires a verified email yet; the `verified` middleware would need
 `User` to implement `MustVerifyEmail`.
+
+Two-factor sign-in (D63, V7.31) is Fortify's TOTP with recovery codes. A user
+turns it on with a recent password confirmation
+(`POST /api/v1/auth/user/confirm-password`; without it the settings answer 423
+with the reason `password_confirmation_required`, `RequireRecentPassword`):
+`POST user/two-factor-authentication` makes the secret and eight recovery
+codes, `GET user/two-factor-qr-code` / `user/two-factor-secret-key` show it,
+and `POST user/confirmed-two-factor-authentication` with a first code switches
+it on (five wrong codes a minute, `ConfirmTwoFactorEnrolment`). A new secret
+on request (`force`) waits for its own first code. Signing in with two-factor
+answers `{"two_factor": true}` after the password and the user sends
+`POST /api/v1/auth/two-factor-challenge` with a `code` or a `recovery_code`
+(five a minute per pending sign-in). Between the two steps nobody is signed
+in, so the challenge reads its pending user through the row-level security
+provider (`TwoFactorChallengeRequest`) and removes a used recovery code as the
+user (`UseRecoveryCode`): it never works again and the count stays true. The
+access session records the second factor (`mfa_method`); switching two-factor
+on or off renews the remember-me token; its events (on, off, new recovery
+codes, a recovery code used, a failed challenge) are audit entries of the user
+without an organization (`RecordTwoFactorAudit`; a wrong code is answered,
+not thrown, so the entry is kept). Roles marked `roles.requires_mfa` (platform
+super admin, organization admin) require it (`Services/Identity/TwoFactorRequirement`
+asks `app_current_user_requires_mfa()`): until it is on, such a user reaches
+only the routes in `RequireTwoFactorEnrolment::OPEN_ROUTES` (setup, current
+user, sign-out, language, statuses, device, email verification) and every
+other API route answers 403 with the reason `two_factor_required`; such a user
+cannot turn it off. `GET /api/v1/me` says `mfa_enabled`, `mfa_required` and
+`recovery_codes_left`. The challenge, password confirmation and enrolment work
+while the license is locked. A test acting over HTTP as an admin uses
+`User::factory()->withTwoFactor()`.
 
 ### Logging
 
@@ -785,6 +815,14 @@ tests/
   and may write with and without an organization context; and the
   cross-tenant sweep of the API (under row-level security and by the
   application alone) with the list of reviewed routes.
+- A package action that saves the user before anyone is signed in (Fortify's
+  recovery code, password reset) runs as that user, else row-level security
+  silently changes no row; check in the test that the row really changed.
+- Laravel runs rate-limit middleware ahead of the web group's own (middleware
+  priority), so anything a limit's answer needs (the language) is set before
+  it (`prependToPriorityList()` in `bootstrap/app.php`). Tests share one
+  application across requests: reset such state (`app()->setLocale('en')`,
+  `nextRequest()`) before the request under test.
 - `tests/Feature/Authorization` holds the RBAC matrix (each role × each policy
   check) and the IDOR cases. The runtime cannot write roles: tests take the
   seeded ones (`TestRecords::roleId('organization.admin')`, `membershipRole()`,
