@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The tenant: a gas vendor, a building owner or a management company (design
@@ -52,5 +53,18 @@ class Organization extends Model
             ->where('user_id', $userId)
             ->where('status', 'active')
             ->active());
+    }
+
+    /**
+     * The id of the organization platform staff may switch into: the context
+     * user holds an active platform role and the organization is not deleted
+     * (any status). Asked through the integrity lookup, because without a
+     * context staff cannot see the organization (V7.29).
+     */
+    public static function idForPlatformSwitch(string $publicId): ?int
+    {
+        $id = DB::scalar('select platform_switch_organization_id(?)', [$publicId]);
+
+        return is_int($id) ? $id : null;
     }
 }

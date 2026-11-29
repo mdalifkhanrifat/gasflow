@@ -10,6 +10,9 @@ use Illuminate\Contracts\Session\Session;
  * again against the user's memberships (ResolveOrganizationContext) and the
  * organization's buildings (ResolveBuildingContext), so a revoked membership or
  * grant ends it at once. A client never names its organization per request.
+ *
+ * A platform staff switch also keeps the organization's public id
+ * ($switchedInto), checked on every request through the switch lookup.
  */
 final readonly class TenantChoice
 {
@@ -18,7 +21,13 @@ final readonly class TenantChoice
     public function __construct(
         public ?int $organizationId = null,
         public ?int $buildingId = null,
+        public ?string $switchedInto = null,
     ) {}
+
+    public static function platformSwitch(int $organizationId, string $publicId): self
+    {
+        return new self($organizationId, null, $publicId);
+    }
 
     public static function from(Session $session): self
     {
@@ -30,28 +39,38 @@ final readonly class TenantChoice
 
         $organizationId = $value['organization_id'] ?? null;
         $buildingId = $value['building_id'] ?? null;
+        $switchedInto = $value['switched_into'] ?? null;
 
-        return new self(
-            is_int($organizationId) ? $organizationId : null,
-            is_int($organizationId) && is_int($buildingId) ? $buildingId : null,
-        );
+        return is_int($organizationId)
+            ? new self($organizationId, is_int($buildingId) ? $buildingId : null, is_string($switchedInto) ? $switchedInto : null)
+            : new self;
     }
 
     public function keepIn(Session $session): void
     {
-        $session->put(self::SESSION_KEY, ['organization_id' => $this->organizationId, 'building_id' => $this->buildingId]);
+        $session->put(self::SESSION_KEY, [
+            'organization_id' => $this->organizationId,
+            'building_id' => $this->buildingId,
+            'switched_into' => $this->switchedInto,
+        ]);
+    }
+
+    public function isPlatformSwitch(): bool
+    {
+        return $this->switchedInto !== null;
     }
 
     /**
-     * Another organization; its building choice does not carry over.
+     * Another organization through a membership; its building choice does not
+     * carry over, and a staff switch ends.
      */
     public function inOrganization(?int $organizationId): self
     {
-        return $organizationId === $this->organizationId ? $this : new self($organizationId);
+        return $organizationId === $this->organizationId && ! $this->isPlatformSwitch() ? $this : new self($organizationId);
     }
 
     public function inBuilding(?int $buildingId): self
     {
-        return new self($this->organizationId, $buildingId);
+        return new self($this->organizationId, $buildingId, $this->switchedInto);
     }
 }

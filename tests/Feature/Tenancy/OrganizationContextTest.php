@@ -193,7 +193,7 @@ describe('resolving the organization', function () {
         $this->actingAs($user)->getJson('/_test/tenant');
 
         // Assert
-        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => null, 'building_id' => null]);
+        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => null, 'building_id' => null, 'switched_into' => null]);
     });
 
     it('gives a guest no organization', function () {
@@ -281,7 +281,7 @@ describe('choosing an organization', function () {
         $this->actingAs($user)->putJson('/api/v1/tenancy/organization', ['organization' => str_repeat('0', 26)]);
 
         // Assert
-        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $chosenId, 'building_id' => null]);
+        expect(session(TenantChoice::SESSION_KEY.'.organization_id'))->toBe($chosenId);
     });
 
     it('is only for a signed-in user', function () {

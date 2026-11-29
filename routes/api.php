@@ -5,6 +5,7 @@ use App\Http\Controllers\Identity\UserDeviceController;
 use App\Http\Controllers\Lifecycle\StatusCatalogueController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
 use App\Http\Controllers\Tenancy\OrganizationContextController;
+use App\Http\Controllers\Tenancy\PlatformSwitchController;
 use App\Http\Controllers\Tenancy\TenantContextController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,5 +22,7 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
         Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');
         Route::put('tenancy/building', [BuildingContextController::class, 'update'])->name('api.tenancy.building.update');
+        Route::put('tenancy/platform-switch', [PlatformSwitchController::class, 'update'])->name('api.tenancy.platform-switch.update');
+        Route::delete('tenancy/platform-switch', [PlatformSwitchController::class, 'destroy'])->name('api.tenancy.platform-switch.destroy');
     });
 });

@@ -18,7 +18,13 @@ class OrganizationContextController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $choose->handle($user->id, $request->string('organization')->toString(), $request->session());
+        $choose->handle(
+            $user->id,
+            $request->string('organization')->toString(),
+            $request->ip(),
+            $request->userAgent(),
+            $request->session(),
+        );
 
         return response()->noContent();
     }

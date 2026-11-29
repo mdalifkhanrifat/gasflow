@@ -142,7 +142,7 @@ describe('resolving the building', function () {
         contextBuildingOf($user);
 
         // Assert
-        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $organizationId, 'building_id' => null]);
+        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $organizationId, 'building_id' => null, 'switched_into' => null]);
     });
 
     it('does not carry a building into another organization', function () {
@@ -160,7 +160,7 @@ describe('resolving the building', function () {
         $this->actingAs($user)->putJson('/api/v1/tenancy/organization', ['organization' => $otherPublicId])->assertNoContent();
 
         // Assert
-        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $otherId, 'building_id' => null]);
+        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $otherId, 'building_id' => null, 'switched_into' => null]);
     });
 });
 
@@ -176,7 +176,7 @@ describe('choosing a building', function () {
         $this->actingAs($user)->putJson('/api/v1/tenancy/building', ['building' => $publicId])->assertNoContent();
 
         // Assert
-        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $organizationId, 'building_id' => $buildingId]);
+        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $organizationId, 'building_id' => $buildingId, 'switched_into' => null]);
     });
 
     it('refuses a building of another organization', function () {
@@ -228,7 +228,7 @@ describe('choosing a building', function () {
         $this->actingAs($user)->putJson('/api/v1/tenancy/building', ['building' => null])->assertNoContent();
 
         // Assert
-        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $organizationId, 'building_id' => null]);
+        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $organizationId, 'building_id' => null, 'switched_into' => null]);
     });
 });
 

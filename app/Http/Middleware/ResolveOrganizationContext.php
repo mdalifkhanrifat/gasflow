@@ -17,6 +17,10 @@ use Symfony\Component\HttpFoundation\Response;
  * none (row-level security then shows no tenant rows). Never an id the client
  * sends: a choice is kept in the server session and checked on every request.
  *
+ * Platform staff who switched into an organization work in it while the
+ * switch lookup still allows it (a platform role, the organization not
+ * deleted); otherwise the switch ends and their own memberships apply.
+ *
  * Runs inside the request's transaction (after LifecycleContext), where
  * app.user_id lets the user read their own memberships.
  */
@@ -33,6 +37,20 @@ final class ResolveOrganizationContext
 
         if ($userId !== null && $request->hasSession()) {
             $choice = TenantChoice::from($request->session());
+
+            if ($choice->switchedInto !== null) {
+                $switched = $this->switchedInto($choice->switchedInto);
+
+                if ($switched !== null) {
+                    $this->tenant->enterOrganization($switched, platformSwitch: true);
+
+                    return $next($request);
+                }
+
+                $choice = new TenantChoice;
+                $choice->keepIn($request->session());
+            }
+
             $organization = $this->resolve((int) $userId, $choice->organizationId);
 
             $this->tenant->enterOrganization($organization);
@@ -43,6 +61,23 @@ final class ResolveOrganizationContext
         }
 
         return $next($request);
+    }
+
+    /**
+     * The organization of a staff switch, read inside its context (staff see
+     * it only there).
+     */
+    private function switchedInto(string $publicId): ?Organization
+    {
+        $organizationId = Organization::idForPlatformSwitch($publicId);
+
+        if ($organizationId === null) {
+            return null;
+        }
+
+        $this->database->put('organization_id', $organizationId);
+
+        return Organization::query()->find($organizationId);
     }
 
     private function resolve(int $userId, ?int $chosenId): ?Organization
