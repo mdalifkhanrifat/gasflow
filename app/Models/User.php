@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\DB;
  * A person who signs in: platform staff, vendor and building staff,
  * caretakers (design 02 §1, identity group). Lives in the lifecycle standard
  * as a master record: statuses active / invited / suspended / closed, soft
- * delete only, and password / remember_token never reach the activity trail.
+ * delete only, and the password, remember token and two-factor secrets never
+ * reach the activity trail.
  * URLs and the API use public_id, never id.
  *
  * @property int $id
@@ -31,7 +32,10 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $locale preferred language (supported_locales), else the organization's
  * @property Carbon|null $email_verified_at
  * @property Carbon|null $phone_verified_at
- * @property bool $mfa_enabled
+ * @property bool $mfa_enabled generated: the two-factor secret is confirmed
+ * @property string|null $two_factor_secret encrypted TOTP secret (Fortify)
+ * @property string|null $two_factor_recovery_codes encrypted JSON list of recovery codes (Fortify)
+ * @property Carbon|null $two_factor_confirmed_at when the user confirmed the secret with a first code
  * @property Carbon|null $location_consent_at
  * @property string $status active / invited / suspended / closed (status_definitions)
  * @property bool $is_active
@@ -42,7 +46,7 @@ use Illuminate\Support\Facades\DB;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'phone', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
@@ -99,6 +103,7 @@ class User extends Authenticatable implements HasLocalePreference
             'phone_verified_at' => 'datetime',
             'location_consent_at' => 'datetime',
             'mfa_enabled' => 'boolean',
+            'two_factor_confirmed_at' => 'datetime',
             'password' => 'hashed',
         ];
     }

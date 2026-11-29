@@ -203,4 +203,79 @@ describe('activity trail', function () {
         expect([$values['password'], $values['remember_token'], $values['email']])
             ->toBe(['[redacted]', '[redacted]', $user->email]);
     });
+
+    it('never records the two-factor secret or the recovery codes', function () {
+        // Arrange
+        $user = User::factory()->create();
+
+        // Act
+        DB::table('users')->where('id', $user->id)->update(['two_factor_secret' => 'secret', 'two_factor_recovery_codes' => 'codes']);
+
+        // Assert
+        $values = json_decode((string) DB::table('data_change_logs')
+            ->where(['entity_name' => 'users', 'record_key' => (string) $user->id, 'operation' => 'update'])
+            ->value('new_values'), true);
+        expect([$values['two_factor_secret'], $values['two_factor_recovery_codes']])->toBe(['[redacted]', '[redacted]']);
+    });
+});
+
+describe('two-factor columns (D63)', function () {
+    it('shows two-factor as off until the secret is confirmed', function () {
+        // Arrange
+        $user = User::factory()->create();
+
+        // Act
+        DB::table('users')->where('id', $user->id)->update(['two_factor_secret' => 'secret', 'two_factor_recovery_codes' => 'codes']);
+
+        // Assert
+        expect(DB::table('users')->where('id', $user->id)->value('mfa_enabled'))->toBeFalse();
+    });
+
+    it('shows two-factor as on once the secret is confirmed', function () {
+        // Arrange
+        $user = User::factory()->create();
+
+        // Act
+        DB::table('users')->where('id', $user->id)
+            ->update(['two_factor_secret' => 'secret', 'two_factor_recovery_codes' => 'codes', 'two_factor_confirmed_at' => now()]);
+
+        // Assert
+        expect(DB::table('users')->where('id', $user->id)->value('mfa_enabled'))->toBeTrue();
+    });
+
+    it('cannot be switched on by writing the flag itself', function () {
+        // Arrange
+        $user = User::factory()->create();
+
+        // Act & Assert
+        expect(fn () => DB::table('users')->where('id', $user->id)->update(['mfa_enabled' => true]))
+            ->toThrow(QueryException::class, 'can only be updated to DEFAULT');
+    });
+
+    it('refuses a confirmation without a secret', function () {
+        // Arrange
+        $user = User::factory()->create();
+
+        // Act & Assert
+        expect(fn () => DB::table('users')->where('id', $user->id)->update(['two_factor_confirmed_at' => now()]))
+            ->toThrow(QueryException::class, 'ck_users_two_factor_confirmed_secret');
+    });
+
+    it('refuses a secret without recovery codes', function () {
+        // Arrange
+        $user = User::factory()->create();
+
+        // Act & Assert
+        expect(fn () => DB::table('users')->where('id', $user->id)->update(['two_factor_secret' => 'secret']))
+            ->toThrow(QueryException::class, 'ck_users_two_factor_recovery_codes');
+    });
+
+    it('refuses recovery codes without a secret', function () {
+        // Arrange
+        $user = User::factory()->create();
+
+        // Act & Assert
+        expect(fn () => DB::table('users')->where('id', $user->id)->update(['two_factor_recovery_codes' => 'codes']))
+            ->toThrow(QueryException::class, 'ck_users_two_factor_recovery_codes');
+    });
 });
