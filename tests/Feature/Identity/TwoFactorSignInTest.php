@@ -83,6 +83,16 @@ function confirmedUser(): User
     return $user;
 }
 
+/**
+ * The second factor of the user's latest access session, read past row-level security.
+ */
+function latestSecondFactor(User $user): ?string
+{
+    DB::statement('reset role');
+
+    return DB::table('access_sessions')->where('user_id', $user->id)->orderByDesc('id')->value('mfa_method');
+}
+
 describe('signing in with two-factor', function () {
     it('asks for a code after the right password', function () {
         // Arrange
@@ -482,5 +492,79 @@ describe('limits on two-factor codes', function () {
 
         // Assert
         expect(RateLimiter::attempts("two-factor-confirm:{$user->id}"))->toBe(0);
+    });
+});
+
+describe('the access session of a sign-in (D63)', function () {
+    it('records a TOTP code', function () {
+        // Arrange
+        $user = twoFactorUser();
+        passwordStep();
+
+        // Act
+        $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => currentTotp()])->assertNoContent();
+
+        // Assert
+        expect(latestSecondFactor($user))->toBe('totp');
+    });
+
+    it('records a recovery code', function () {
+        // Arrange
+        $user = twoFactorUser();
+        passwordStep();
+
+        // Act
+        $this->postJson(TWO_FACTOR_CHALLENGE, ['recovery_code' => 'first-code'])->assertNoContent();
+
+        // Assert
+        expect(latestSecondFactor($user))->toBe('recovery_code');
+    });
+
+    it('records none for a sign-in with the password alone', function () {
+        // Arrange
+        $user = User::factory()->create(['email' => 'rahim@example.com', 'password' => TWO_FACTOR_PASSWORD]);
+        useAppRole();
+
+        // Act
+        $this->postJson('/api/v1/auth/login', ['email' => 'rahim@example.com', 'password' => TWO_FACTOR_PASSWORD])->assertOk();
+
+        // Assert
+        expect(latestSecondFactor($user))->toBeNull();
+    });
+
+    it('records TOTP once two-factor is confirmed during the session', function () {
+        // Arrange
+        $user = User::factory()->create(['email' => 'rahim@example.com', 'password' => TWO_FACTOR_PASSWORD]);
+        useAppRole();
+        $this->postJson('/api/v1/auth/login', ['email' => 'rahim@example.com', 'password' => TWO_FACTOR_PASSWORD])->assertOk();
+        nextRequest();
+        $this->postJson('/api/v1/auth/user/confirm-password', ['password' => TWO_FACTOR_PASSWORD])->assertCreated();
+        $this->postJson('/api/v1/auth/user/two-factor-authentication')->assertOk();
+        $secret = $this->getJson('/api/v1/auth/user/two-factor-secret-key')->json('secretKey');
+
+        // Act
+        $this->postJson('/api/v1/auth/user/confirmed-two-factor-authentication', ['code' => currentTotp($secret)])->assertOk();
+
+        // Assert
+        expect(latestSecondFactor($user))->toBe('totp');
+    });
+
+    it('keeps the first record when two-factor is set up again in the session', function () {
+        // Arrange
+        $user = twoFactorUser();
+        passwordStep();
+        $this->postJson(TWO_FACTOR_CHALLENGE, ['recovery_code' => 'first-code'])->assertNoContent();
+        nextRequest();
+        $this->withSession(['auth.password_confirmed_at' => time()]);
+        $this->deleteJson('/api/v1/auth/user/two-factor-authentication')->assertOk();
+        $this->postJson('/api/v1/auth/user/two-factor-authentication')->assertOk();
+        $secret = $this->getJson('/api/v1/auth/user/two-factor-secret-key')->json('secretKey');
+
+        // Act
+        $response = $this->postJson('/api/v1/auth/user/confirmed-two-factor-authentication', ['code' => currentTotp($secret)]);
+
+        // Assert
+        $response->assertOk();
+        expect(latestSecondFactor($user))->toBe('recovery_code');
     });
 });

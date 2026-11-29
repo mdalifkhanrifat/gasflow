@@ -26,7 +26,7 @@ final class StartAccessSession
 {
     public function __construct(private readonly DatabaseContext $context) {}
 
-    public function handle(User $user, string $loginMethod, ?Device $device, ?string $userAgent, ?string $deviceUuid = null): AccessSession
+    public function handle(User $user, string $loginMethod, ?Device $device, ?string $userAgent, ?string $deviceUuid = null, ?string $mfaMethod = null): AccessSession
     {
         $place = array_map(fn (string $value) => $value === '' ? null : $value, $this->context->values());
         $gps = ($place['geo_source'] ?? null) === 'gps';
@@ -40,6 +40,7 @@ final class StartAccessSession
             'os_name' => $device?->os,
             'browser_name' => $device?->browser,
             'login_method' => $loginMethod,
+            'mfa_method' => $mfaMethod,
             'ip_address' => $place['ip'] ?? null,
             'user_agent' => $userAgent === null ? null : Str::limit($userAgent, 500, ''),
             'ip_country' => $place['ip_country'] ?? null,

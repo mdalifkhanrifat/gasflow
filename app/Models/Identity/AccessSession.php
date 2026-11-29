@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $os_name
  * @property string|null $browser_name
  * @property string $login_method password / otp / magic_link / token / sso / maintenance
+ * @property string|null $mfa_method second factor passed: totp / recovery_code (written once)
  * @property string|null $ip_address
  * @property string|null $user_agent
  * @property string|null $ip_country
@@ -40,7 +41,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'user_id', 'organization_id', 'user_device_id', 'client_type', 'device_kind', 'os_name', 'browser_name',
-    'app_version', 'login_method', 'ip_address', 'user_agent', 'ip_country', 'ip_city',
+    'app_version', 'login_method', 'mfa_method', 'ip_address', 'user_agent', 'ip_country', 'ip_city',
     'geo_lat', 'geo_lon', 'geo_accuracy_m', 'geo_source', 'geo_captured_at', 'started_at', 'last_seen_at',
 ])]
 class AccessSession extends Model

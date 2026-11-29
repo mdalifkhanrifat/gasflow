@@ -62,6 +62,7 @@ final class RecordAccessSession
             $device instanceof Device ? $device : null,
             $this->request->userAgent(),
             $this->deviceUuid(),
+            $this->secondFactor(),
         );
 
         new TrackedAccessSession($session->id, $user->id, $session->started_at->getTimestamp(), $session->user_device_id)
@@ -88,6 +89,13 @@ final class RecordAccessSession
     /**
      * The registered device the app names in X-Device-Id, if it is a UUID.
      */
+    private function secondFactor(): ?string
+    {
+        $method = $this->request->attributes->get(RecordSecondFactor::REQUEST_ATTRIBUTE);
+
+        return is_string($method) ? $method : null;
+    }
+
     private function deviceUuid(): ?string
     {
         $header = $this->request->header('X-Device-Id');
