@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Identity\FinishPasswordReset;
 use App\Actions\Identity\ResetUserPassword;
+use App\Http\Requests\Identity\TwoFactorChallengeRequest;
 use App\Http\Responses\Identity\PasswordResetLinkResponse;
 use App\Models\User;
 use App\Services\Identity\RowLevelSecurityUserProvider;
@@ -18,6 +19,7 @@ use Laravel\Fortify\Actions\CompletePasswordReset;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
 
 /**
  * Authentication with Laravel Fortify (D58): JSON routes under /api/v1/auth for
@@ -35,6 +37,9 @@ class FortifyServiceProvider extends ServiceProvider
 
         // The reset's last write (remember token) runs as the user, like the password.
         $this->app->bind(CompletePasswordReset::class, FinishPasswordReset::class);
+
+        // The sign-in challenge reads its pending user as that user (D63).
+        $this->app->bind(TwoFactorLoginRequest::class, TwoFactorChallengeRequest::class);
     }
 
     public function boot(): void

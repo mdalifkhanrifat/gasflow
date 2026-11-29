@@ -1,0 +1,408 @@
+<?php
+
+/**
+ * TOTP two-factor sign-in and recovery codes through Fortify's JSON routes
+ * (D58 Q1, D63), under row-level security: the challenge runs before anyone
+ * is signed in.
+ */
+
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Laravel\Fortify\Fortify;
+use PragmaRX\Google2FA\Google2FA;
+use Tests\Support\TestLicense;
+
+const TWO_FACTOR_PASSWORD = 'correct horse battery staple';
+const TWO_FACTOR_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+const TWO_FACTOR_CHALLENGE = '/api/v1/auth/two-factor-challenge';
+
+/**
+ * A user with confirmed two-factor and the given recovery codes, then the
+ * runtime role for the requests.
+ *
+ * @param  list<string>  $recoveryCodes
+ */
+function twoFactorUser(array $recoveryCodes = ['first-code', 'second-code'], ?string $state = null): User
+{
+    $factory = User::factory()->state([
+        'email' => 'rahim@example.com',
+        'password' => TWO_FACTOR_PASSWORD,
+        'two_factor_secret' => Fortify::currentEncrypter()->encrypt(TWO_FACTOR_SECRET),
+        'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode($recoveryCodes, JSON_THROW_ON_ERROR)),
+        'two_factor_confirmed_at' => now(),
+    ]);
+    $user = ($state ? $factory->{$state}() : $factory)->create();
+    useAppRole();
+
+    return $user;
+}
+
+/**
+ * The code an authenticator app shows now for the given secret.
+ */
+function currentTotp(string $secret = TWO_FACTOR_SECRET): string
+{
+    return app(Google2FA::class)->getCurrentOtp($secret);
+}
+
+/**
+ * The password step of the sign-in, then a fresh request (production starts
+ * the next request without the previous one's database context).
+ */
+function passwordStep(): void
+{
+    test()->postJson('/api/v1/auth/login', ['email' => 'rahim@example.com', 'password' => TWO_FACTOR_PASSWORD])
+        ->assertExactJson(['two_factor' => true]);
+    nextRequest();
+}
+
+/**
+ * The user's recovery codes as stored, read past row-level security.
+ *
+ * @return list<string>
+ */
+function storedRecoveryCodes(User $user): array
+{
+    DB::statement('reset role');
+    $codes = DB::table('users')->where('id', $user->id)->value('two_factor_recovery_codes');
+
+    return json_decode(Fortify::currentEncrypter()->decrypt($codes), true);
+}
+
+/**
+ * A signed-in user who confirmed their password a moment ago.
+ */
+function confirmedUser(): User
+{
+    $user = User::factory()->create();
+    useAppRole();
+    test()->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+
+    return $user;
+}
+
+describe('signing in with two-factor', function () {
+    it('asks for a code after the right password', function () {
+        // Arrange
+        twoFactorUser();
+
+        // Act
+        $response = $this->postJson('/api/v1/auth/login', ['email' => 'rahim@example.com', 'password' => TWO_FACTOR_PASSWORD]);
+
+        // Assert
+        $response->assertOk()->assertExactJson(['two_factor' => true]);
+        expect(Auth::check())->toBeFalse();
+    });
+
+    it('does not ask for a code before the secret is confirmed', function () {
+        // Arrange
+        $user = twoFactorUser();
+        DB::statement('reset role');
+        DB::table('users')->where('id', $user->id)->update(['two_factor_confirmed_at' => null]);
+        useAppRole();
+
+        // Act
+        $response = $this->postJson('/api/v1/auth/login', ['email' => 'rahim@example.com', 'password' => TWO_FACTOR_PASSWORD]);
+
+        // Assert
+        $response->assertOk()->assertExactJson(['two_factor' => false]);
+        expect(Auth::id())->toBe($user->id);
+    });
+
+    it('signs the user in with the current code', function () {
+        // Arrange
+        $user = twoFactorUser();
+        passwordStep();
+
+        // Act
+        $response = $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => currentTotp()]);
+
+        // Assert
+        $response->assertNoContent();
+        expect(Auth::id())->toBe($user->id);
+    });
+
+    it('refuses a wrong code in Bangla', function () {
+        // Arrange
+        twoFactorUser();
+        passwordStep();
+
+        // Act
+        $response = $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => '000000']);
+
+        // Assert
+        $response->assertUnprocessable()->assertJsonValidationErrors(['code' => 'যাচাই কোডটি ঠিক নয়।']);
+        expect(Auth::check())->toBeFalse();
+    });
+
+    it('refuses a code that was already used', function () {
+        // Arrange
+        twoFactorUser();
+        passwordStep();
+        $code = currentTotp();
+        $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => $code])->assertNoContent();
+        $this->postJson('/api/v1/auth/logout')->assertNoContent();
+        nextRequest();
+        passwordStep();
+
+        // Act
+        $response = $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => $code]);
+
+        // Assert
+        $response->assertUnprocessable();
+        expect(Auth::check())->toBeFalse();
+    });
+
+    it('refuses a code without the password step', function () {
+        // Arrange
+        twoFactorUser();
+
+        // Act
+        $response = $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => currentTotp()]);
+
+        // Assert
+        $response->assertUnprocessable();
+        expect(Auth::check())->toBeFalse();
+    });
+
+    it('refuses a user who was suspended after the password step', function () {
+        // Arrange
+        $user = twoFactorUser();
+        passwordStep();
+        DB::statement('reset role');
+        $user->transitionTo('suspended', reason: 'Suspended between the two steps');
+        useAppRole();
+
+        // Act
+        $response = $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => currentTotp()]);
+
+        // Assert
+        $response->assertUnprocessable();
+        expect(Auth::check())->toBeFalse();
+    });
+
+    it('still works while the license is locked', function () {
+        // Arrange
+        twoFactorUser();
+        passwordStep();
+        TestLicense::remove($this->app);
+
+        // Act
+        $response = $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => currentTotp()]);
+
+        // Assert
+        $response->assertNoContent();
+    });
+});
+
+describe('signing in with a recovery code', function () {
+    it('signs the user in', function () {
+        // Arrange
+        $user = twoFactorUser();
+        passwordStep();
+
+        // Act
+        $response = $this->postJson(TWO_FACTOR_CHALLENGE, ['recovery_code' => 'second-code']);
+
+        // Assert
+        $response->assertNoContent();
+        expect(Auth::id())->toBe($user->id);
+    });
+
+    it('uses the code up and keeps the others', function () {
+        // Arrange
+        $user = twoFactorUser(['first-code', 'second-code', 'third-code']);
+        passwordStep();
+
+        // Act
+        $this->postJson(TWO_FACTOR_CHALLENGE, ['recovery_code' => 'second-code']);
+
+        // Assert
+        expect(storedRecoveryCodes($user))->toBe(['first-code', 'third-code']);
+    });
+
+    it('does not let the same code in again', function () {
+        // Arrange
+        twoFactorUser();
+        passwordStep();
+        $this->postJson(TWO_FACTOR_CHALLENGE, ['recovery_code' => 'second-code'])->assertNoContent();
+        $this->postJson('/api/v1/auth/logout')->assertNoContent();
+        nextRequest();
+        passwordStep();
+
+        // Act
+        $response = $this->postJson(TWO_FACTOR_CHALLENGE, ['recovery_code' => 'second-code']);
+
+        // Assert
+        $response->assertUnprocessable()->assertJsonValidationErrors(['recovery_code' => 'রিকভারি কোডটি ঠিক নয়।']);
+        expect(Auth::check())->toBeFalse();
+    });
+
+    it('refuses a wrong code and keeps every code', function () {
+        // Arrange
+        $user = twoFactorUser();
+        passwordStep();
+
+        // Act
+        $response = $this->postJson(TWO_FACTOR_CHALLENGE, ['recovery_code' => 'other-code']);
+
+        // Assert
+        $response->assertUnprocessable();
+        expect(storedRecoveryCodes($user))->toBe(['first-code', 'second-code']);
+    });
+});
+
+describe('a two-factor setting', function () {
+    it('needs a recent password confirmation', function () {
+        // Arrange
+        $user = User::factory()->create();
+        useAppRole();
+        $this->actingAs($user);
+
+        // Act
+        $response = $this->postJson('/api/v1/auth/user/two-factor-authentication');
+
+        // Assert
+        $response->assertStatus(423)->assertExactJson([
+            'message' => 'চালিয়ে যেতে আপনার পাসওয়ার্ড আবার দিন।',
+            'reason' => 'password_confirmation_required',
+        ]);
+    });
+
+    it('accepts the password as confirmation', function () {
+        // Arrange
+        $user = User::factory()->create(['password' => TWO_FACTOR_PASSWORD]);
+        useAppRole();
+        $this->actingAs($user);
+
+        // Act
+        $this->postJson('/api/v1/auth/user/confirm-password', ['password' => TWO_FACTOR_PASSWORD])->assertCreated();
+
+        // Assert
+        $this->postJson('/api/v1/auth/user/two-factor-authentication')->assertOk();
+    });
+
+    it('refuses a wrong password as confirmation in Bangla', function () {
+        // Arrange
+        $user = User::factory()->create(['password' => TWO_FACTOR_PASSWORD]);
+        useAppRole();
+        $this->actingAs($user);
+
+        // Act
+        $response = $this->postJson('/api/v1/auth/user/confirm-password', ['password' => 'wrong password']);
+
+        // Assert
+        $response->assertJsonValidationErrors(['password' => 'পাসওয়ার্ড ঠিক নয়।']);
+    });
+});
+
+describe('turning two-factor on', function () {
+    it('still works while the license is locked', function () {
+        // Arrange
+        $user = User::factory()->create(['password' => TWO_FACTOR_PASSWORD]);
+        useAppRole();
+        $this->actingAs($user);
+        TestLicense::remove($this->app);
+        $this->postJson('/api/v1/auth/user/confirm-password', ['password' => TWO_FACTOR_PASSWORD])->assertCreated();
+        $this->postJson('/api/v1/auth/user/two-factor-authentication')->assertOk();
+        $secret = $this->getJson('/api/v1/auth/user/two-factor-secret-key')->json('secretKey');
+
+        // Act
+        $response = $this->postJson('/api/v1/auth/user/confirmed-two-factor-authentication', ['code' => currentTotp($secret)]);
+
+        // Assert
+        $response->assertOk();
+    });
+
+    it('makes a secret and eight recovery codes, not yet confirmed', function () {
+        // Arrange
+        $user = confirmedUser();
+
+        // Act
+        $this->postJson('/api/v1/auth/user/two-factor-authentication')->assertOk();
+
+        // Assert
+        expect(storedRecoveryCodes($user))->toHaveCount(8)
+            ->and(DB::table('users')->where('id', $user->id)->value('mfa_enabled'))->toBeFalse();
+    });
+
+    it('shows the QR code and the secret for the authenticator app', function () {
+        // Arrange
+        confirmedUser();
+        $this->postJson('/api/v1/auth/user/two-factor-authentication');
+
+        // Act
+        $qr = $this->getJson('/api/v1/auth/user/two-factor-qr-code');
+        $secret = $this->getJson('/api/v1/auth/user/two-factor-secret-key');
+
+        // Assert
+        $qr->assertOk()->assertJsonStructure(['svg', 'url']);
+        $secret->assertOk()->assertJsonStructure(['secretKey']);
+    });
+
+    it('switches it on with the current code', function () {
+        // Arrange
+        $user = confirmedUser();
+        $this->postJson('/api/v1/auth/user/two-factor-authentication');
+        $secret = $this->getJson('/api/v1/auth/user/two-factor-secret-key')->json('secretKey');
+
+        // Act
+        $response = $this->postJson('/api/v1/auth/user/confirmed-two-factor-authentication', ['code' => currentTotp($secret)]);
+
+        // Assert
+        $response->assertOk();
+        DB::statement('reset role');
+        expect(DB::table('users')->where('id', $user->id)->value('mfa_enabled'))->toBeTrue();
+    });
+
+    it('refuses a wrong code in Bangla', function () {
+        // Arrange
+        confirmedUser();
+        $this->postJson('/api/v1/auth/user/two-factor-authentication');
+
+        // Act
+        $response = $this->postJson('/api/v1/auth/user/confirmed-two-factor-authentication', ['code' => '000000']);
+
+        // Assert
+        $response->assertJsonValidationErrors(['code' => 'যাচাই কোডটি ঠিক নয়।']);
+    });
+
+    it('lists the recovery codes', function () {
+        // Arrange
+        confirmedUser();
+        $this->postJson('/api/v1/auth/user/two-factor-authentication');
+
+        // Act
+        $response = $this->getJson('/api/v1/auth/user/two-factor-recovery-codes');
+
+        // Assert
+        $response->assertOk()->assertJsonCount(8);
+    });
+
+    it('makes new recovery codes on request', function () {
+        // Arrange
+        $user = confirmedUser();
+        $this->postJson('/api/v1/auth/user/two-factor-authentication');
+        $before = $this->getJson('/api/v1/auth/user/two-factor-recovery-codes')->json();
+
+        // Act
+        $this->postJson('/api/v1/auth/user/two-factor-recovery-codes')->assertOk();
+
+        // Assert
+        expect(array_intersect(storedRecoveryCodes($user), $before))->toBe([]);
+    });
+
+    it('can be turned off again', function () {
+        // Arrange
+        $user = confirmedUser();
+        $this->postJson('/api/v1/auth/user/two-factor-authentication');
+
+        // Act
+        $this->deleteJson('/api/v1/auth/user/two-factor-authentication')->assertOk();
+
+        // Assert
+        DB::statement('reset role');
+        expect(DB::table('users')->where('id', $user->id)->value('two_factor_secret'))->toBeNull();
+    });
+});

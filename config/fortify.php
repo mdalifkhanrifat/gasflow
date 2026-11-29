@@ -35,6 +35,7 @@ return [
 
     'limiters' => [
         'login' => null,
+        'two-factor' => null,
         'passkeys' => null,
     ],
 
@@ -45,6 +46,10 @@ return [
     'features' => [
         Features::resetPasswords(),
         Features::emailVerification(),
+        Features::twoFactorAuthentication([
+            'confirm' => true,
+            'confirmPassword' => true,
+        ]),
     ],
 
 ];

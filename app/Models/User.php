@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\Identity\UseRecoveryCode;
 use App\Models\Concerns\HasLifecycle;
 use App\Models\Concerns\HasPublicId;
 use Database\Factories\UserFactory;
@@ -15,6 +16,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
  * A person who signs in: platform staff, vendor and building staff,
@@ -50,7 +52,7 @@ use Illuminate\Support\Facades\DB;
 class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasLifecycle, HasPublicId, Notifiable, SoftDeletes;
+    use HasFactory, HasLifecycle, HasPublicId, Notifiable, SoftDeletes, TwoFactorAuthenticatable;
 
     /**
      * Emails are stored trimmed and in lower case: one account per address (D59).
@@ -62,6 +64,17 @@ class User extends Authenticatable implements HasLocalePreference
         return Attribute::make(
             set: fn (string $value): string => mb_strtolower(trim($value)),
         );
+    }
+
+    /**
+     * Fortify's hook after a recovery code let the user in: the code is
+     * removed, not replaced (D63).
+     *
+     * @param  string  $code
+     */
+    public function replaceRecoveryCode($code): void
+    {
+        app(UseRecoveryCode::class)->handle($this, $code);
     }
 
     /**

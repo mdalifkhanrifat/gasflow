@@ -62,6 +62,17 @@ function setDatabaseContext(array $values, ?ConnectionInterface $connection = nu
 }
 
 /**
+ * The state a new request starts with in production (a fresh PHP process and
+ * transaction): the test keeps one application and one database transaction,
+ * so the previous request's context would otherwise still be there.
+ */
+function nextRequest(): void
+{
+    app()->forgetScopedInstances();
+    setDatabaseContext(['user_id' => '', 'session_id' => '']);
+}
+
+/**
  * Switch the current test transaction to the real runtime role, gasflow_app:
  * no BYPASSRLS, so row-level security and its organization context apply.
  * The suite itself connects as gasflow_test, which bypasses the policies to

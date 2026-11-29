@@ -70,17 +70,6 @@ function signInFromLaptop(array $headers = [], string $ip = '103.4.145.2', array
 }
 
 /**
- * The state a new request starts with in production (a fresh PHP process and
- * transaction): the test keeps one application and one database transaction,
- * so the previous request's context would otherwise still be there.
- */
-function nextRequest(): void
-{
-    app()->forgetScopedInstances();
-    setDatabaseContext(['user_id' => '', 'session_id' => '']);
-}
-
-/**
  * The access sessions of a user, read past row-level security.
  *
  * @return list<object>

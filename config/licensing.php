@@ -34,10 +34,15 @@ return [
     /*
     | Route names that may still write while the license is locked (design 09
     | §3: read-only mode). Everything else that is not GET/HEAD/OPTIONS gets 423.
-    | Signing in and out and getting back into an account (reset link, new
-    | password, verification email) are here; installing a new license joins them.
+    | Signing in and out (with the two-factor challenge), getting back into an
+    | account (reset link, new password, verification email) and setting up
+    | two-factor (password confirmation, enrolment) are here; installing a new
+    | license joins them.
     */
 
-    'locked_write_routes' => ['login.store', 'logout', 'password.email', 'password.update', 'verification.send'],
+    'locked_write_routes' => [
+        'login.store', 'two-factor.login.store', 'logout', 'password.email', 'password.update', 'verification.send',
+        'password.confirm.store', 'two-factor.enable', 'two-factor.confirm',
+    ],
 
 ];

@@ -5,6 +5,7 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureLicensed;
 use App\Http\Middleware\LifecycleContext;
 use App\Http\Middleware\RequestContext;
+use App\Http\Middleware\RequireRecentPassword;
 use App\Http\Middleware\ResolveBuildingContext;
 use App\Http\Middleware\ResolveOrganizationContext;
 use App\Http\Middleware\SetLocale;
@@ -33,6 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // A guest following a link that needs a signed-in user lands on the Vue sign-in page.
         $middleware->redirectGuestsTo('/login');
+
+        $middleware->alias(['password.confirm' => RequireRecentPassword::class]);
 
         $middleware->web(append: [
             SetLocale::class,
