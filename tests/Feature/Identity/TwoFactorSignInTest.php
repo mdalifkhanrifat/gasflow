@@ -414,6 +414,34 @@ describe('turning two-factor on', function () {
         expect(array_intersect(storedRecoveryCodes($user), $before))->toBe([]);
     });
 
+    it('asks for a first code again after a new secret', function () {
+        // Arrange
+        $user = twoFactorUser();
+        $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+
+        // Act
+        $this->postJson('/api/v1/auth/user/two-factor-authentication', ['force' => true])->assertOk();
+
+        // Assert
+        DB::statement('reset role');
+        $row = DB::table('users')->where('id', $user->id)->first();
+        expect($row->mfa_enabled)->toBeFalse()
+            ->and(Fortify::currentEncrypter()->decrypt($row->two_factor_secret))->not->toBe(TWO_FACTOR_SECRET);
+    });
+
+    it('keeps a confirmed secret when asked again without force', function () {
+        // Arrange
+        $user = twoFactorUser();
+        $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+
+        // Act
+        $this->postJson('/api/v1/auth/user/two-factor-authentication')->assertOk();
+
+        // Assert
+        DB::statement('reset role');
+        expect(DB::table('users')->where('id', $user->id)->value('mfa_enabled'))->toBeTrue();
+    });
+
     it('can be turned off again', function () {
         // Arrange
         $user = confirmedUser();
