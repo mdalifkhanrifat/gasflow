@@ -78,10 +78,11 @@ and packages expect it there.
 
 | Domain           | Files                                                                                                                                                                                                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`PUT /api/v1/devices/{uuid}`), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out), `Http/Middleware/TrackAccessSession`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes `/api/v1/auth/login` and `logout`, active users only) |
-| `Tenancy`        | `Services/Tenancy` (the request's organization and building, the choice kept in the Laravel session), `Models/Tenancy` (organization membership), `Actions/Tenancy` (choose an organization or building, platform staff switch in and out), `Http/Middleware/ResolveOrganizationContext` + `SetPostgresTenantContext` + `ResolveBuildingContext`, `Http/Controllers/Tenancy` + `Requests/Tenancy` + `Resources/Tenancy` (`/api/v1/tenancy/...`) |
-| `Organizations`  | `Models/Organizations` (organization), `Resources/Organizations`                                                                                                                                                                                                                                              |
-| `Buildings`      | `Models/Buildings` (building), `Resources/Buildings`                                                                                                                                                                                                                                                         |
+| `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`GET /api/v1/me`, `PUT /api/v1/devices/{uuid}`), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out), `Http/Middleware/TrackAccessSession`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes `/api/v1/auth/login` and `logout`, active users only) |
+| `Tenancy`        | `Services/Tenancy` (the request's organization and building, the choice kept in the Laravel session), `Models/Tenancy` (organization membership), `Policies/Tenancy`, `Actions/Tenancy` (choose an organization or building, platform staff switch in and out), `Http/Middleware/ResolveOrganizationContext` + `SetPostgresTenantContext` + `ResolveBuildingContext`, `Http/Controllers/Tenancy` + `Requests/Tenancy` + `Resources/Tenancy` (`/api/v1/tenancy/...`) |
+| `Authorization`  | `Services/Authorization/Permissions` (the request user's permission codes from the database lookup), the Gate for every code (`Providers/AppServiceProvider`), `Policies/<Domain>/` (organization, membership, building)                                                                                       |
+| `Organizations`  | `Models/Organizations` (organization), `Resources/Organizations`, `Policies/Organizations`                                                                                                                                                                                                                    |
+| `Buildings`      | `Models/Buildings` (building), `Resources/Buildings`, `Policies/Buildings`                                                                                                                                                                                                                                   |
 | `Audit`          | `Models/Audit` (audit log), `Actions/Audit` (record an entry within its organization)                                                                                                                                                                                                                        |
 | `Licensing`      | `Services/Licensing` (verifier, state, license, `Issuing/` signer and key file), `Enums/Licensing`, `Exceptions/Licensing`, `Console/Commands/Licensing`, `Http/Middleware/EnsureLicensed`, `Jobs/Middleware/LicensedJob`, `Providers/LicensingServiceProvider`                                              |
 | `Lifecycle`      | `Services/Lifecycle` (schema helper, status registry, database context, `RecycleBin/`), `Models/Concerns/HasLifecycle`, `Enums/Lifecycle`, `Exceptions/Lifecycle`, `Console/Commands/Lifecycle` (partitions, maintenance override), `Http/Middleware/LifecycleContext`, `Providers/LifecycleServiceProvider` |
@@ -185,17 +186,38 @@ the choice again, so a revoked membership ends it at once.
 `SetPostgresTenantContext` sets `app.organization_id` and moves the access
 session into the organization. A building chosen with
 `PUT /api/v1/tenancy/building` stays only while the organization may access it
-(its own, or an active grant in force today); without one the request covers
-all of the organization's buildings. `GET /api/v1/tenancy/context` shows both
+(its own, or an active grant in force today) and the user holds a permission
+there (an organization role, or a building role in that building;
+`BuildingPolicy`); without one the request covers all of the organization's
+buildings. `GET /api/v1/tenancy/context` shows both
 (`Services/Tenancy/TenantContext`, the request's checked context).
 
-Platform staff (any active platform-scope role) switch into one organization
-with `PUT /api/v1/tenancy/platform-switch` and leave with `DELETE`: the
-database lookup `platform_switch_organization_id()` allows it, entering and
+Platform staff holding `platform.organization_switch` switch into one
+organization with `PUT /api/v1/tenancy/platform-switch` and leave with
+`DELETE`: the database lookup `platform_switch_organization_id()` allows it, entering and
 leaving are written to that organization's `audit_logs` (with IP and user
 agent), and every request checks the switch again; a switch the lookup no
 longer allows ends and is forgotten. Choosing an own organization ends a
-switch. Still one organization at a time, never a cross-tenant read.
+switch. Still one organization at a time, never a cross-tenant read, and
+inside staff only read (only view codes and the platform's own count).
+
+Authorization (design 01 §12.2, V7.30, D62): `permissions.code` is the
+capability key and `role_permissions` (seeded by migration, read-only at
+runtime) maps roles to codes. A user holds the union of their roles: active
+platform roles, roles in the context organization and, in a building, their
+building roles there (no inheritance). `Services/Authorization/Permissions`
+reads these codes once per request from `app_current_user_permissions()`, the
+lookup the database's permission rule asks too, so both agree. Every code is a
+Gate ability (`$user->can('membership.invite')`,
+`$user->can('building_membership.assign', $building)`), answered for the
+request's user only. A policy per model adds the record check: the record
+belongs to the request's organization, so another organization's record is out
+of reach whatever the user holds there. `GET /api/v1/me` gives the user, the
+organizations they may work in, their platform roles, the codes of the
+request's context and that context, for the app shell's navigation; the server
+checks every action again. Every API route is listed with its access in
+`tests/Feature/Security/CrossTenantAccessTest.php`; a new route is added there
+once reviewed.
 
 Each sign-in is an access session (`access_sessions`): started by the Login
 event with the device, IP place and consented GPS fix, its id kept in the
@@ -411,7 +433,11 @@ and it never changes once saved.
   organization its user works in, `000096` the generic done-by rule,
   `000097` audit actors from the request, `000098` the staff switch lookup,
   `000099` organizations visible to invited and active members only,
-  `000100` the free-text membership role dropped.
+  `000100` the free-text membership role dropped. Role-based access (V7.30,
+  D62): `000101` the RBAC catalogue read-only at runtime, `000102` the Phase 4
+  permissions and the role matrix, `000103` the permission lookup and the
+  generic permission rule, `000104` permissions for membership and building
+  access writes.
 - Data every environment needs (statuses, catalogues, permissions, system
   roles) is seeded by a migration. Laravel seeders are for development and
   demo data only, and they write tenant rows in each organization's context
@@ -460,6 +486,17 @@ and it never changes once saved.
   or any value without a user context, is refused; clearing it stays possible.
   It creates `trg_<table>_actor_<column>`; only the maintenance override may
   name another user (V7.29).
+- Writes that need a permission (who may change who works where; later
+  approvals and postings) get one call per code:
+  `LifecycleSchema::requirePermission('membership_roles', 'membership.assign_role', ['INSERT', 'UPDATE', 'DELETE'])`,
+  with `buildingColumn` (and `parentTable` when the building is on the parent
+  row) for a permission in the row's building. The write is refused unless the
+  context user holds the code (`app_current_user_permissions()`); only the
+  maintenance override passes, and like row-level security it binds neither
+  the table owner nor BYPASSRLS roles. It creates `trg_<table>_perm_<code>` and
+  refuses a name longer than PostgreSQL's 63 characters (V7.30).
+- Migrations run as the owner: `make migrate` (`--database=pgsql_migrations`).
+  As another role a `REVOKE` or `GRANT` only warns and does nothing.
 - Status rules between a parent and its children are declared, not
   hand-written, with one call each (calling it again with the same name
   replaces the rule, so a later migration can change the statuses):
@@ -745,7 +782,16 @@ tests/
   (`operatorOrganization()`).
 - `tests/Feature/Security` holds the row-level security suite: which tables
   have which policy (`Tests\Support\RowLevelSecurity`), and what each role sees
-  and may write with and without an organization context.
+  and may write with and without an organization context; and the
+  cross-tenant sweep of the API (under row-level security and by the
+  application alone) with the list of reviewed routes.
+- `tests/Feature/Authorization` holds the RBAC matrix (each role × each policy
+  check) and the IDOR cases. The runtime cannot write roles: tests take the
+  seeded ones (`TestRecords::roleId('organization.admin')`, `membershipRole()`,
+  `buildingRole()`) or the permission-free test role of a scope
+  (`TestRecords::role('platform')`, fixture `9999_12_31_000006`). A write to
+  memberships, their roles or access grants under `useAppRole()` needs a
+  context user holding the permission.
 - Database behaviour is tested on the test-only tables in
   `tests/Fixtures/migrations`, so a test does not depend on a business table.
 - Architecture tests (`tests/Architecture`) fail the suite when code breaks a
