@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\I18n\LocaleController;
+use App\Http\Controllers\Identity\CurrentUserController;
 use App\Http\Controllers\Identity\UserDeviceController;
 use App\Http\Controllers\Lifecycle\StatusCatalogueController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
@@ -15,6 +16,8 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
     Route::get('statuses', StatusCatalogueController::class)->name('api.statuses.index');
 
     Route::middleware('auth')->group(function (): void {
+        Route::get('me', [CurrentUserController::class, 'show'])->name('api.me.show');
+
         Route::put('devices/{deviceUuid}', [UserDeviceController::class, 'update'])
             ->whereUuid('deviceUuid')
             ->name('api.devices.update');

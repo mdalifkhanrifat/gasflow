@@ -1,0 +1,166 @@
+<?php
+
+/**
+ * GET /api/v1/me: the signed-in user, the organizations they may work in,
+ * their platform roles, the permission codes of the request's context and
+ * that context (D62). Navigation only: the server checks every action again.
+ */
+
+use App\Models\User;
+use App\Services\Tenancy\TenantChoice;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\TestRecords;
+
+function currentUserOf(User $user): TestResponse
+{
+    return test()->actingAs($user)->getJson('/api/v1/me')->assertOk();
+}
+
+function organizationPublicId(int $organizationId): string
+{
+    return (string) DB::table('organizations')->where('id', $organizationId)->value('public_id');
+}
+
+describe('the current user', function () {
+    it('is who signed in, without secrets', function () {
+        // Arrange
+        $user = User::factory()->create(['name' => 'Rahima Akter', 'email' => 'rahima@example.com']);
+        useAppRole();
+
+        // Act
+        $response = currentUserOf($user);
+
+        // Assert
+        expect($response->json('data.user'))->toBe([
+            'id' => $user->public_id, 'name' => 'Rahima Akter', 'email' => 'rahima@example.com', 'phone' => null,
+            'locale' => null, 'email_verified' => true, 'mfa_enabled' => false,
+        ]);
+    });
+
+    it('tells whether the email is verified', function () {
+        // Arrange
+        $user = User::factory()->unverified()->create();
+        useAppRole();
+
+        // Act
+        $verified = currentUserOf($user)->json('data.user.email_verified');
+
+        // Assert
+        expect($verified)->toBeFalse();
+    });
+
+    it('lists the organizations they may work in, not those they are only invited to', function () {
+        // Arrange
+        $user = User::factory()->create();
+        $firstId = TestRecords::organization(['name' => 'Alpha Gas']);
+        $secondId = TestRecords::organization(['name' => 'Beta Towers']);
+        TestRecords::membership($secondId, $user->id);
+        TestRecords::membership($firstId, $user->id);
+        $suspendedId = TestRecords::organization();
+        TestRecords::membership($suspendedId, $user->id);
+        DB::table('organization_memberships')->where('organization_id', $suspendedId)->update(['status' => 'suspended']);
+        $invitedId = TestRecords::organization();
+        TestRecords::membership($invitedId, $user->id);
+        DB::table('organization_memberships')->where('organization_id', $invitedId)->update(['status' => 'invited']);
+        TestRecords::organization();
+        $expected = [organizationPublicId($firstId), organizationPublicId($secondId)];
+        useAppRole();
+
+        // Act
+        $organizations = array_column(currentUserOf($user)->json('data.organizations'), 'id');
+
+        // Assert
+        expect($organizations)->toBe($expected);
+    });
+
+    it('shows what they may do in their organization', function () {
+        // Arrange
+        $user = User::factory()->create();
+        $organizationId = TestRecords::organization();
+        TestRecords::membershipRole(TestRecords::membership($organizationId, $user->id), 'organization.vendor_staff');
+        useAppRole();
+
+        // Act
+        $response = currentUserOf($user);
+
+        // Assert
+        expect([$response->json('data.permissions'), $response->json('data.tenancy.organization.id')])->toBe([
+            ['building_access.view', 'building_membership.view', 'membership.view', 'organization.view', 'role.view'],
+            organizationPublicId($organizationId),
+        ]);
+    });
+
+    it('adds what they may do in the chosen building', function () {
+        // Arrange
+        $user = User::factory()->create();
+        $organizationId = TestRecords::organization();
+        $buildingId = TestRecords::building($organizationId);
+        TestRecords::buildingRole(TestRecords::membership($organizationId, $user->id), $buildingId, 'building.manager');
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $organizationId, 'building_id' => $buildingId]]);
+        useAppRole();
+
+        // Act
+        $permissions = currentUserOf($user)->json('data.permissions');
+
+        // Assert
+        expect($permissions)->toBe(['building_membership.assign', 'building_membership.view', 'organization.view']);
+    });
+
+    it('may do nothing without an organization context', function () {
+        // Arrange
+        $user = User::factory()->create();
+        foreach ([TestRecords::organization(), TestRecords::organization()] as $organizationId) {
+            TestRecords::membershipRole(TestRecords::membership($organizationId, $user->id), 'organization.admin');
+        }
+        useAppRole();
+
+        // Act
+        $response = currentUserOf($user);
+
+        // Assert
+        expect([$response->json('data.permissions'), $response->json('data.tenancy.organization')])->toBe([[], null]);
+    });
+
+    it('shows platform staff their roles, and only reads while switched in', function () {
+        // Arrange
+        $user = User::factory()->create();
+        DB::table('platform_user_roles')->insert(['user_id' => $user->id, 'role_id' => TestRecords::roleId('platform.super_admin')]);
+        $organizationId = TestRecords::organization();
+        $publicId = organizationPublicId($organizationId);
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $organizationId, 'building_id' => null, 'switched_into' => $publicId]]);
+        useAppRole();
+
+        // Act
+        $response = currentUserOf($user);
+
+        // Assert
+        expect([$response->json('data.platform_roles'), $response->json('data.permissions'), $response->json('data.tenancy.platform_switch')])
+            ->toBe([['platform.super_admin'], ['organization.view', 'platform.organization_switch', 'role.view'], true]);
+    });
+
+    it('leaves out a platform role that is switched off', function () {
+        // Arrange
+        $user = User::factory()->create();
+        DB::table('platform_user_roles')->insert(['user_id' => $user->id, 'role_id' => TestRecords::roleId('platform.super_admin')]);
+        DB::table('platform_user_roles')->where('user_id', $user->id)->update(['is_active' => false]);
+        useAppRole();
+
+        // Act
+        $roles = currentUserOf($user)->json('data.platform_roles');
+
+        // Assert
+        expect($roles)->toBe([]);
+    });
+
+    it('is only for a signed-in user', function () {
+        // Arrange
+        useAppRole();
+
+        // Act
+        $response = $this->getJson('/api/v1/me');
+
+        // Assert
+        $response->assertUnauthorized();
+    });
+});

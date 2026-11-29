@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A person who signs in: platform staff, vendor and building staff,
@@ -66,6 +67,24 @@ class User extends Authenticatable implements HasLocalePreference
     public function preferredLocale(): ?string
     {
         return $this->locale;
+    }
+
+    /**
+     * The codes of the user's active platform roles.
+     *
+     * @return list<string>
+     */
+    public function platformRoleCodes(): array
+    {
+        /** @var list<string> */
+        return DB::table('platform_user_roles')
+            ->join('roles', 'roles.id', '=', 'platform_user_roles.role_id')
+            ->where('platform_user_roles.user_id', $this->id)
+            ->where('platform_user_roles.is_active', true)->where('platform_user_roles.is_deleted', false)
+            ->where('roles.is_active', true)->where('roles.is_deleted', false)
+            ->orderBy('roles.code')
+            ->pluck('roles.code')
+            ->all();
     }
 
     /**
