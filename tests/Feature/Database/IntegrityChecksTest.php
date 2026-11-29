@@ -138,7 +138,7 @@ describe('adopting a check', function () {
     ]);
 });
 
-describe('integrity lookups (D59, D61)', function () {
+describe('integrity lookups (D59, D61, D62)', function () {
     it('run as definers with a fixed search path', function () {
         // Act
         $wrong = DB::table('pg_proc')
@@ -152,7 +152,7 @@ describe('integrity lookups (D59, D61)', function () {
         expect($wrong->all())->toBe([]);
     });
 
-    it('are the sign-in, platform staff and staff switch lookups', function () {
+    it('are the sign-in, platform staff, staff switch and permission lookups', function () {
         // Act
         $lookups = DB::table('pg_proc')
             ->whereRaw("proowner = 'gasflow_integrity'::regrole and prorettype <> 'trigger'::regtype")
@@ -161,7 +161,7 @@ describe('integrity lookups (D59, D61)', function () {
 
         // Assert
         expect($lookups->all())->toBe([
-            'app_current_user_has_platform_role', 'app_current_user_is_platform_admin',
+            'app_current_user_has_platform_role', 'app_current_user_is_platform_admin', 'app_current_user_permissions',
             'auth_user_id_for_email', 'platform_switch_organization_id',
         ]);
     });

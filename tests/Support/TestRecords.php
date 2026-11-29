@@ -43,6 +43,37 @@ final class TestRecords
         return (int) DB::table('roles')->where('code', "{$scope}.test_role")->value('id');
     }
 
+    /**
+     * The id of a role by its code.
+     */
+    public static function roleId(string $code): int
+    {
+        return (int) DB::table('roles')->where('code', $code)->value('id');
+    }
+
+    /**
+     * Gives an organization membership a role by its code.
+     */
+    public static function membershipRole(int $membershipId, string $roleCode): void
+    {
+        DB::table('membership_roles')->insert(['membership_id' => $membershipId, 'role_id' => self::roleId($roleCode)]);
+    }
+
+    /**
+     * Places an organization membership in a building with a building role,
+     * as a building membership id.
+     */
+    public static function buildingRole(int $membershipId, int $buildingId, string $roleCode): int
+    {
+        $buildingMembershipId = (int) DB::table('building_memberships')->insertGetId([
+            'building_id' => $buildingId,
+            'organization_membership_id' => $membershipId,
+        ]);
+        DB::table('building_membership_roles')->insert(['building_membership_id' => $buildingMembershipId, 'role_id' => self::roleId($roleCode)]);
+
+        return $buildingMembershipId;
+    }
+
     public static function membership(int $organizationId, int $userId): int
     {
         return (int) DB::table('organization_memberships')->insertGetId([

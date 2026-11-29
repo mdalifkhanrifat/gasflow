@@ -267,4 +267,34 @@ final class LifecycleSchema
     {
         DB::connection($connection)->statement('select lifecycle_actor_from_context(?::text, ?::text)', [$table, $column]);
     }
+
+    /**
+     * Makes a write need a permission of the context user: an operation in
+     * $operations is refused unless app_current_user_has_permission($code)
+     * holds, for the row's building when $buildingColumn names one (or, with
+     * $parentTable, for the building_id of the parent row the column points
+     * to). Only the maintenance override passes without it; the table owner
+     * and BYPASSRLS roles are not bound, as by row-level security.
+     *
+     *     LifecycleSchema::requirePermission('membership_roles', 'membership.assign_role', ['INSERT', 'UPDATE', 'DELETE']);
+     *
+     * Calls the PostgreSQL function lifecycle_require_permission(), which
+     * checks its arguments and creates the trigger trg_<table>_perm_<code>.
+     * Calling it again replaces the rule (V7.30).
+     *
+     * @param  list<'INSERT'|'UPDATE'|'DELETE'>  $operations
+     */
+    public static function requirePermission(
+        string $table,
+        string $code,
+        array $operations,
+        ?string $buildingColumn = null,
+        ?string $parentTable = null,
+        ?string $connection = null,
+    ): void {
+        DB::connection($connection)->statement(
+            'select lifecycle_require_permission(?::text, ?::text, ?::text[], ?::text, ?::text)',
+            [$table, $code, '{'.implode(',', $operations).'}', $buildingColumn, $parentTable],
+        );
+    }
 }
