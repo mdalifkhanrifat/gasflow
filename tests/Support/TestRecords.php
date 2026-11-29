@@ -35,13 +35,12 @@ final class TestRecords
         return User::factory()->create()->id;
     }
 
+    /**
+     * The test role of the scope, holding no permission (tests/Fixtures).
+     */
     public static function role(string $scope): int
     {
-        return (int) DB::table('roles')->insertGetId([
-            'code' => "{$scope}.role.".Str::lower(Str::random(8)),
-            'name' => ucfirst($scope).' role',
-            'scope' => $scope,
-        ]);
+        return (int) DB::table('roles')->where('code', "{$scope}.test_role")->value('id');
     }
 
     public static function membership(int $organizationId, int $userId): int

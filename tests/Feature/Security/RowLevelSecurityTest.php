@@ -673,13 +673,13 @@ describe('platform user roles (D59)', function () {
 
     it('are granted by a platform super admin', function () {
         // Arrange
-        $roleId = TestRecords::role('platform');
+        $roleId = (int) DB::table('roles')->where('code', 'platform.super_admin')->value('id');
         actAs(fixturePlatformAdminId());
 
         // Act
         DB::table('platform_user_roles')->insert(['user_id' => $this->stranger, 'role_id' => $roleId]);
 
         // Assert
-        expect(DB::table('platform_user_roles')->where('role_id', $roleId)->exists())->toBeTrue();
+        expect(DB::table('platform_user_roles')->where(['user_id' => $this->stranger, 'role_id' => $roleId])->exists())->toBeTrue();
     });
 });

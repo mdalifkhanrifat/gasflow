@@ -54,10 +54,10 @@ describe('permission catalogue', function () {
 
 describe('system roles', function () {
     it('holds one role per actor and the scope it works in', function () {
-        // Arrange: the roles are seeded
+        // Arrange: the roles are seeded (the tests add one per scope)
 
         // Act
-        $roles = DB::table('roles')->orderBy('code')->pluck('scope', 'code')->all();
+        $roles = DB::table('roles')->whereNotLike('code', '%.test_role')->orderBy('code')->pluck('scope', 'code')->all();
 
         // Assert
         expect($roles)->toBe([

@@ -165,22 +165,70 @@ describe('platform roles', function () {
 describe('roles', function () {
     it('refuse an unknown scope', function () {
         // Arrange
+        $owner = DB::connection('pgsql_migrations');
+        $owner->beginTransaction();
         $row = ['code' => 'odd.role', 'name' => 'Odd', 'scope' => 'global'];
 
         // Act & Assert
-        expect(fn () => DB::table('roles')->insert($row))->toThrow(QueryException::class, 'ck_roles_scope');
+        try {
+            expect(fn () => $owner->table('roles')->insert($row))->toThrow(QueryException::class, 'ck_roles_scope');
+        } finally {
+            $owner->rollBack();
+        }
     });
 
     it('lose a permission for good when it is taken away', function () {
         // Arrange
+        $owner = DB::connection('pgsql_migrations');
+        $owner->beginTransaction();
         $roleId = TestRecords::role('organization');
-        $permissionId = (int) DB::table('permissions')->insertGetId(['code' => 'test.permission']);
-        DB::table('role_permissions')->insert(['role_id' => $roleId, 'permission_id' => $permissionId]);
+        $permissionId = (int) $owner->table('permissions')->insertGetId(['code' => 'test.permission']);
+        $owner->table('role_permissions')->insert(['role_id' => $roleId, 'permission_id' => $permissionId]);
 
         // Act
-        DB::table('role_permissions')->where(['role_id' => $roleId, 'permission_id' => $permissionId])->delete();
+        $owner->table('role_permissions')->where(['role_id' => $roleId, 'permission_id' => $permissionId])->delete();
 
         // Assert
-        expect(DB::table('role_permissions')->where('role_id', $roleId)->exists())->toBeFalse();
+        try {
+            expect($owner->table('role_permissions')->where('role_id', $roleId)->exists())->toBeFalse();
+        } finally {
+            $owner->rollBack();
+        }
+    });
+});
+
+describe('the RBAC catalogue (D62)', function () {
+    it('is read at runtime', function (string $table) {
+        // Arrange
+        useAppRole();
+
+        // Act
+        $count = DB::table($table)->count();
+
+        // Assert
+        expect($count)->toBeGreaterThan(0);
+    })->with(['roles', 'permissions']);
+
+    it('is not written at runtime', function (string $connection, string $statement) {
+        // Arrange
+        $database = DB::connection($connection);
+
+        // Act & Assert
+        expect(fn () => $database->statement($statement))->toThrow(QueryException::class, 'permission denied for table');
+    })->with(function () {
+        $statements = [
+            'add a role' => "insert into roles(code, name, scope) values ('organization.x', 'X', 'organization')",
+            'rename a role' => "update roles set name = 'X' where code = 'organization.admin'",
+            'remove a role' => "delete from roles where code = 'organization.admin'",
+            'add a permission' => "insert into permissions(code) values ('x.y')",
+            'reword a permission' => "update permissions set description = 'X' where code = 'ledger.post'",
+            'grant a permission' => "insert into role_permissions(role_id, permission_id) select r.id, p.id from roles r, permissions p where r.code = 'organization.admin' and p.code = 'ledger.post'",
+            'take a permission' => 'delete from role_permissions',
+        ];
+        foreach (['app' => 'pgsql', 'maintenance' => 'pgsql_maintenance'] as $role => $connection) {
+            foreach ($statements as $name => $statement) {
+                yield "{$role}: {$name}" => [$connection, $statement];
+            }
+        }
     });
 });
