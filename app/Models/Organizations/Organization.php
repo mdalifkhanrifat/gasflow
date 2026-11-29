@@ -40,7 +40,8 @@ class Organization extends Model
 
     /**
      * Organizations the user may work in: available (not suspended, closed or
-     * deleted) and holding an active membership of the user.
+     * deleted) and holding an active, switched-on membership of the user (the
+     * same rule the database applies to an access session's organization).
      *
      * @param  Builder<static>  $query
      */
@@ -50,6 +51,6 @@ class Organization extends Model
         $query->active()->whereHas('memberships', fn (Builder $membership) => $membership
             ->where('user_id', $userId)
             ->where('status', 'active')
-            ->live());
+            ->active());
     }
 }

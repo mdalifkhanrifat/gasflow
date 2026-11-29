@@ -954,13 +954,19 @@ final class TestRecords
     /**
      * A login of the given user (a new user when none is given). Row-level
      * security lets a session be written by its own user, so app.user_id is
-     * set for this transaction.
+     * set for this transaction. A session in an organization needs its user to
+     * work there (V7.29), so the user gets an active membership of it first.
      *
      * @param  array<string, mixed>  $overrides
      */
     public static function accessSession(?int $userId = null, array $overrides = []): int
     {
         $userId ??= User::factory()->create()->id;
+        $organizationId = $overrides['organization_id'] ?? null;
+        if (is_int($organizationId)
+            && ! DB::table('organization_memberships')->where(['organization_id' => $organizationId, 'user_id' => $userId])->exists()) {
+            self::membership($organizationId, $userId);
+        }
         DB::select("select set_config('app.user_id', ?, true)", [(string) $userId]);
 
         return (int) DB::table('access_sessions')->insertGetId([

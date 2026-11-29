@@ -140,6 +140,21 @@ describe('resolving the organization', function () {
         expect($postgres)->toBe('');
     })->with(['invited', 'suspended', 'revoked']);
 
+    it('drops a choice once the membership is switched off', function () {
+        // Arrange
+        $chosenId = TestRecords::organization();
+        $user = tenancyMember($chosenId);
+        DB::table('organization_memberships')->where('user_id', $user->id)->update(['is_active' => false]);
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $chosenId, 'building_id' => null]]);
+        useAppRole();
+
+        // Act
+        $postgres = postgresOrganizationOf($user);
+
+        // Assert
+        expect($postgres)->toBe('');
+    });
+
     it('gives no context in an organization that is not available', function (string $status) {
         // Arrange
         $organizationId = TestRecords::organization();

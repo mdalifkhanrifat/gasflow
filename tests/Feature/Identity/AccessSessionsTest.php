@@ -73,6 +73,149 @@ describe('access sessions', function () {
     });
 });
 
+describe('the organization of a session (V7.29)', function () {
+    it('may be one the user is an active member of', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        $userId = User::factory()->create()->id;
+        TestRecords::membership($organizationId, $userId);
+
+        // Act
+        $sessionId = TestRecords::accessSession($userId, ['organization_id' => $organizationId]);
+
+        // Assert
+        expect(DB::table('access_sessions')->where('id', $sessionId)->value('organization_id'))->toBe($organizationId);
+    });
+
+    it('refuses an organization the user is not a member of', function () {
+        // Arrange
+        $userId = User::factory()->create()->id;
+        $organizationId = TestRecords::organization();
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->insert(['user_id' => $userId, 'client_type' => 'browser', 'organization_id' => $organizationId]))
+            ->toThrow(QueryException::class, "User {$userId} does not work in organization {$organizationId}");
+    });
+
+    it('refuses a move into an organization the user is not a member of', function () {
+        // Arrange
+        $userId = User::factory()->create()->id;
+        $sessionId = TestRecords::accessSession($userId);
+        $organizationId = TestRecords::organization();
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $sessionId)->update(['organization_id' => $organizationId]))
+            ->toThrow(QueryException::class, 'does not work in organization');
+    });
+
+    it('refuses an organization whose membership is not active', function (string $change) {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        $userId = User::factory()->create()->id;
+        $membershipId = TestRecords::membership($organizationId, $userId);
+        DB::table('organization_memberships')->where('id', $membershipId)
+            ->update($change === 'switched off' ? ['is_active' => false] : ['status' => $change]);
+        $sessionId = TestRecords::accessSession($userId);
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $sessionId)->update(['organization_id' => $organizationId]))
+            ->toThrow(QueryException::class, 'does not work in organization');
+    })->with(['invited', 'suspended', 'revoked', 'switched off']);
+
+    it('refuses an organization next to the one the user is a member of', function () {
+        // Arrange
+        $userId = User::factory()->create()->id;
+        TestRecords::membership(TestRecords::organization(), $userId);
+        $sessionId = TestRecords::accessSession($userId);
+        $organizationId = TestRecords::organization();
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $sessionId)->update(['organization_id' => $organizationId]))
+            ->toThrow(QueryException::class, 'does not work in organization');
+    });
+
+    it('refuses a membership of another user in the organization', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        TestRecords::member($organizationId);
+        $sessionId = TestRecords::accessSession();
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $sessionId)->update(['organization_id' => $organizationId]))
+            ->toThrow(QueryException::class, 'does not work in organization');
+    });
+
+    it('refuses handing a session in an organization to another user', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        $sessionId = TestRecords::accessSession(overrides: ['organization_id' => $organizationId]);
+        $otherId = User::factory()->create()->id;
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $sessionId)->update(['user_id' => $otherId]))
+            ->toThrow(QueryException::class, 'does not work in organization');
+    });
+
+    it('may be any organization for platform staff (a switch)', function () {
+        // Arrange
+        $userId = User::factory()->create()->id;
+        DB::table('platform_user_roles')->insert(['user_id' => $userId, 'role_id' => TestRecords::role('platform')]);
+        $sessionId = TestRecords::accessSession($userId);
+        $organizationId = TestRecords::organization();
+
+        // Act
+        $updated = DB::table('access_sessions')->where('id', $sessionId)->update(['organization_id' => $organizationId]);
+
+        // Assert
+        expect($updated)->toBe(1);
+    });
+
+    it('is not open to a platform role that was switched off', function () {
+        // Arrange
+        $userId = User::factory()->create()->id;
+        DB::table('platform_user_roles')->insert(['user_id' => $userId, 'role_id' => TestRecords::role('platform')]);
+        DB::table('platform_user_roles')->where('user_id', $userId)->update(['is_active' => false]);
+        $sessionId = TestRecords::accessSession($userId);
+        $organizationId = TestRecords::organization();
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $sessionId)->update(['organization_id' => $organizationId]))
+            ->toThrow(QueryException::class, 'does not work in organization');
+    });
+
+    it('keeps an earlier organization after the membership ends', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        $userId = User::factory()->create()->id;
+        $membershipId = TestRecords::membership($organizationId, $userId);
+        $sessionId = TestRecords::accessSession($userId, ['organization_id' => $organizationId]);
+        DB::table('organization_memberships')->where('id', $membershipId)->update(['status' => 'revoked']);
+
+        // Act
+        $updated = DB::table('access_sessions')->where('id', $sessionId)
+            ->update(['organization_id' => $organizationId, 'last_seen_at' => now()->addMinute()]);
+
+        // Assert
+        expect($updated)->toBe(1);
+    });
+
+    it('lets the runtime role move its own session into its organization', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        $userId = User::factory()->create()->id;
+        TestRecords::membership($organizationId, $userId);
+        $sessionId = TestRecords::accessSession($userId);
+        setDatabaseContext(['user_id' => $userId, 'organization_id' => '']);
+        useAppRole();
+
+        // Act
+        $updated = DB::table('access_sessions')->where('id', $sessionId)->update(['organization_id' => $organizationId]);
+
+        // Assert
+        expect($updated)->toBe(1);
+    });
+});
+
 describe('row-level security', function () {
     it('shows a user their own sessions', function () {
         // Arrange
