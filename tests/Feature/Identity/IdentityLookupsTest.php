@@ -1,9 +1,11 @@
 <?php
 
 /**
- * The two integrity lookups of V7.27 (owner decision D59): the user id for an
- * email at sign-in, and whether the context user is a platform super admin.
- * Called by the runtime role, like the app does.
+ * The integrity lookups of V7.27 (owner decision D59): the user id for an
+ * email at sign-in, and whether the context user is a platform super admin;
+ * and of V7.29 (D61): whether the context user holds any platform role, and
+ * the organization platform staff switch into. Called by the runtime role,
+ * like the app does.
  */
 
 use App\Models\User;
@@ -120,5 +122,133 @@ describe('the platform admin check', function () {
 
         // Act & Assert
         expect(isPlatformAdmin(null))->toBeFalse();
+    });
+});
+
+/**
+ * The organization the context user may switch into, asked by the runtime role.
+ */
+function switchOrganizationFor(int $userId, string $publicId): ?int
+{
+    setDatabaseContext(['user_id' => $userId, 'organization_id' => '']);
+    useAppRole();
+
+    $id = DB::scalar('select platform_switch_organization_id(?)', [$publicId]);
+
+    return $id === null ? null : (int) $id;
+}
+
+describe('the organization platform staff switch into (D61)', function () {
+    it('is found for a user with any platform role, without a context', function () {
+        // Arrange
+        $userId = User::factory()->create()->id;
+        grantPlatformRole($userId, 'platform.support');
+        TestRecords::organization();
+        $organizationId = TestRecords::organization();
+        $publicId = (string) DB::table('organizations')->where('id', $organizationId)->value('public_id');
+
+        // Act
+        $found = switchOrganizationFor($userId, $publicId);
+
+        // Assert
+        expect($found)->toBe($organizationId);
+    });
+
+    it('is found whatever the organization status', function (string $status) {
+        // Arrange
+        $userId = User::factory()->create()->id;
+        grantPlatformRole($userId);
+        $organizationId = TestRecords::organization(['status' => $status]);
+        $publicId = (string) DB::table('organizations')->where('id', $organizationId)->value('public_id');
+
+        // Act
+        $found = switchOrganizationFor($userId, $publicId);
+
+        // Assert
+        expect($found)->toBe($organizationId);
+    })->with(['pending', 'active', 'suspended', 'closed']);
+
+    it('is not found for a user without a platform role', function () {
+        // Arrange
+        $userId = User::factory()->create()->id;
+        $organizationId = TestRecords::organization();
+        TestRecords::membership($organizationId, $userId);
+        $publicId = (string) DB::table('organizations')->where('id', $organizationId)->value('public_id');
+
+        // Act
+        $found = switchOrganizationFor($userId, $publicId);
+
+        // Assert
+        expect($found)->toBeNull();
+    });
+
+    it('is not found once the platform role is switched off', function () {
+        // Arrange
+        $userId = User::factory()->create()->id;
+        grantPlatformRole($userId);
+        DB::table('platform_user_roles')->where('user_id', $userId)->update(['is_active' => false]);
+        $publicId = (string) DB::table('organizations')->where('id', TestRecords::organization())->value('public_id');
+
+        // Act
+        $found = switchOrganizationFor($userId, $publicId);
+
+        // Assert
+        expect($found)->toBeNull();
+    });
+
+    it('is not found for a deleted organization', function () {
+        // Arrange
+        $userId = User::factory()->create()->id;
+        grantPlatformRole($userId);
+        $organizationId = TestRecords::organization();
+        $publicId = (string) DB::table('organizations')->where('id', $organizationId)->value('public_id');
+        DB::table('organizations')->where('id', $organizationId)->delete();
+
+        // Act
+        $found = switchOrganizationFor($userId, $publicId);
+
+        // Assert
+        expect($found)->toBeNull();
+    });
+
+    it('is not found for an unknown public id', function () {
+        // Arrange
+        $userId = User::factory()->create()->id;
+        grantPlatformRole($userId);
+        TestRecords::organization();
+
+        // Act
+        $found = switchOrganizationFor($userId, str_repeat('0', 26));
+
+        // Assert
+        expect($found)->toBeNull();
+    });
+});
+
+describe('whether the context user holds a platform role (D61)', function () {
+    it('is true for any active platform role', function () {
+        // Arrange
+        $userId = User::factory()->create()->id;
+        grantPlatformRole($userId, 'platform.support');
+        setDatabaseContext(['user_id' => $userId]);
+        useAppRole();
+
+        // Act
+        $has = DB::scalar('select app_current_user_has_platform_role()');
+
+        // Assert
+        expect($has)->toBeTrue();
+    });
+
+    it('is false without one', function () {
+        // Arrange
+        setDatabaseContext(['user_id' => User::factory()->create()->id]);
+        useAppRole();
+
+        // Act
+        $has = DB::scalar('select app_current_user_has_platform_role()');
+
+        // Assert
+        expect($has)->toBeFalse();
     });
 });
