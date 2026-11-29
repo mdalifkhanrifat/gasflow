@@ -93,6 +93,16 @@ function latestSecondFactor(User $user): ?string
     return DB::table('access_sessions')->where('user_id', $user->id)->orderByDesc('id')->value('mfa_method');
 }
 
+/**
+ * The user's remember token as stored, read past row-level security.
+ */
+function storedRememberToken(User $user): ?string
+{
+    DB::statement('reset role');
+
+    return DB::table('users')->where('id', $user->id)->value('remember_token');
+}
+
 describe('signing in with two-factor', function () {
     it('asks for a code after the right password', function () {
         // Arrange
@@ -566,5 +576,52 @@ describe('the access session of a sign-in (D63)', function () {
         // Assert
         $response->assertOk();
         expect(latestSecondFactor($user))->toBe('recovery_code');
+    });
+});
+
+describe('the remember-me token (D63)', function () {
+    it('is renewed when two-factor is switched on', function () {
+        // Arrange
+        $user = confirmedUser();
+        DB::statement('reset role');
+        DB::table('users')->where('id', $user->id)->update(['remember_token' => 'from-before']);
+        useAppRole();
+        $this->postJson('/api/v1/auth/user/two-factor-authentication');
+        $secret = $this->getJson('/api/v1/auth/user/two-factor-secret-key')->json('secretKey');
+
+        // Act
+        $this->postJson('/api/v1/auth/user/confirmed-two-factor-authentication', ['code' => currentTotp($secret)])->assertOk();
+
+        // Assert
+        expect(storedRememberToken($user))->not->toBe('from-before')->toHaveLength(60);
+    });
+
+    it('is renewed when two-factor is switched off', function () {
+        // Arrange
+        $user = confirmedUser();
+        $this->postJson('/api/v1/auth/user/two-factor-authentication');
+        DB::statement('reset role');
+        DB::table('users')->where('id', $user->id)->update(['remember_token' => 'from-before']);
+        useAppRole();
+
+        // Act
+        $this->deleteJson('/api/v1/auth/user/two-factor-authentication')->assertOk();
+
+        // Assert
+        expect(storedRememberToken($user))->not->toBe('from-before')->toHaveLength(60);
+    });
+
+    it('stays when only a secret is made', function () {
+        // Arrange
+        $user = confirmedUser();
+        DB::statement('reset role');
+        DB::table('users')->where('id', $user->id)->update(['remember_token' => 'from-before']);
+        useAppRole();
+
+        // Act
+        $this->postJson('/api/v1/auth/user/two-factor-authentication')->assertOk();
+
+        // Assert
+        expect(storedRememberToken($user))->toBe('from-before');
     });
 });
