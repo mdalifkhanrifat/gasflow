@@ -553,6 +553,30 @@ describe('organizations (D59)', function () {
         expect($visible)->toBe([$this->organization, $this->partner]);
     });
 
+    it('are visible to an invited member (D61)', function () {
+        // Arrange
+        DB::table('organization_memberships')->where(['organization_id' => $this->partner, 'user_id' => $this->user])->update(['status' => 'invited']);
+        actAs($this->user);
+
+        // Act
+        $visible = DB::table('organizations')->orderBy('id')->pluck('id')->all();
+
+        // Assert
+        expect($visible)->toBe([$this->organization, $this->partner]);
+    });
+
+    it('are hidden from a suspended or revoked member (D61)', function (string $status) {
+        // Arrange
+        DB::table('organization_memberships')->where(['organization_id' => $this->partner, 'user_id' => $this->user])->update(['status' => $status]);
+        actAs($this->user);
+
+        // Act
+        $visible = DB::table('organizations')->pluck('id')->all();
+
+        // Assert
+        expect($visible)->toBe([$this->organization]);
+    })->with(['suspended', 'revoked']);
+
     it('are hidden without a context', function () {
         // Arrange
         actAs(null);
