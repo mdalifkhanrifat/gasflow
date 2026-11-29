@@ -325,7 +325,8 @@ describe('organization memberships (D52)', function () {
     });
 
     it('are written only by their organization, not by their user elsewhere', function () {
-        // Arrange
+        // Arrange: an admin elsewhere, so the permission rule lets the write reach the policy
+        TestRecords::membershipRole(TestRecords::membership($this->other, $this->userId), 'organization.admin');
         setDatabaseContext(['organization_id' => $this->other, 'user_id' => $this->userId]);
         useAppRole();
 
@@ -335,8 +336,9 @@ describe('organization memberships (D52)', function () {
     });
 
     it('get roles only from their organization, not from their user elsewhere', function () {
-        // Arrange
+        // Arrange: an admin elsewhere, so the permission rule lets the write reach the policy
         $roleId = TestRecords::role('organization');
+        TestRecords::membershipRole(TestRecords::membership($this->other, $this->userId), 'organization.admin');
         setDatabaseContext(['organization_id' => $this->other, 'user_id' => $this->userId]);
         useAppRole();
 
@@ -358,7 +360,9 @@ describe('building membership roles (D52)', function () {
 
     it('are written by the organization of the membership', function () {
         // Arrange
-        setDatabaseContext(['organization_id' => $this->membership->organization_id]);
+        $adminId = TestRecords::user();
+        TestRecords::membershipRole(TestRecords::membership($this->membership->organization_id, $adminId), 'organization.admin');
+        setDatabaseContext(['organization_id' => $this->membership->organization_id, 'user_id' => $adminId]);
         useAppRole();
 
         // Act
@@ -373,6 +377,7 @@ describe('building membership roles (D52)', function () {
         $buildingId = DB::table('building_memberships')->where('id', $this->buildingMembershipId)->value('building_id');
         $grantee = TestRecords::organization();
         TestRecords::accessGrant($buildingId, $grantee);
+        TestRecords::membershipRole(TestRecords::membership($grantee, $this->membership->user_id), 'organization.admin');
         setDatabaseContext(['organization_id' => $grantee, 'user_id' => $this->membership->user_id]);
         useAppRole();
 
