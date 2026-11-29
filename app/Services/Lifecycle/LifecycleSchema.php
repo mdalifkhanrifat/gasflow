@@ -249,4 +249,22 @@ final class LifecycleSchema
             [$table, $name, json_encode($columns, JSON_THROW_ON_ERROR)],
         );
     }
+
+    /**
+     * Makes a "done by" column come from the request context: left empty on
+     * insert it is filled with app.user_id, and a value naming anyone else
+     * (or any value without a user context) is refused; clearing it on an
+     * update stays possible (only the maintenance override may name another
+     * user).
+     *
+     *     LifecycleSchema::actorFromContext('audit_logs', 'actor_user_id');
+     *
+     * Calls the PostgreSQL function lifecycle_actor_from_context(), which
+     * checks the table and column and creates the trigger
+     * trg_<table>_actor_<column>. Calling it again replaces the rule (V7.29).
+     */
+    public static function actorFromContext(string $table, string $column, ?string $connection = null): void
+    {
+        DB::connection($connection)->statement('select lifecycle_actor_from_context(?::text, ?::text)', [$table, $column]);
+    }
 }
