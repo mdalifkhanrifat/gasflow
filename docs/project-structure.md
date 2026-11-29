@@ -79,6 +79,10 @@ and packages expect it there.
 | Domain           | Files                                                                                                                                                                                                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`PUT /api/v1/devices/{uuid}`), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out), `Http/Middleware/TrackAccessSession`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes `/api/v1/auth/login` and `logout`, active users only) |
+| `Tenancy`        | `Services/Tenancy` (the request's organization and building, the choice kept in the Laravel session), `Models/Tenancy` (organization membership), `Actions/Tenancy` (choose an organization or building, platform staff switch in and out), `Http/Middleware/ResolveOrganizationContext` + `SetPostgresTenantContext` + `ResolveBuildingContext`, `Http/Controllers/Tenancy` + `Requests/Tenancy` + `Resources/Tenancy` (`/api/v1/tenancy/...`) |
+| `Organizations`  | `Models/Organizations` (organization), `Resources/Organizations`                                                                                                                                                                                                                                              |
+| `Buildings`      | `Models/Buildings` (building), `Resources/Buildings`                                                                                                                                                                                                                                                         |
+| `Audit`          | `Models/Audit` (audit log), `Actions/Audit` (record an entry within its organization)                                                                                                                                                                                                                        |
 | `Licensing`      | `Services/Licensing` (verifier, state, license, `Issuing/` signer and key file), `Enums/Licensing`, `Exceptions/Licensing`, `Console/Commands/Licensing`, `Http/Middleware/EnsureLicensed`, `Jobs/Middleware/LicensedJob`, `Providers/LicensingServiceProvider`                                              |
 | `Lifecycle`      | `Services/Lifecycle` (schema helper, status registry, database context, `RecycleBin/`), `Models/Concerns/HasLifecycle`, `Enums/Lifecycle`, `Exceptions/Lifecycle`, `Console/Commands/Lifecycle` (partitions, maintenance override), `Http/Middleware/LifecycleContext`, `Providers/LifecycleServiceProvider` |
 | `RequestContext` | `Services/RequestContext` (device detection, IP city lookup), `Console/Commands/RequestContext`, `Http/Middleware/RequestContext`, `Providers/RequestContextServiceProvider`                                                                                                                                 |
@@ -167,7 +171,31 @@ and queued job) and in `data_change_logs.request_id`. The web middleware group
 then runs, in order: Laravel's defaults,
 `SetLocale`, `EnsureLicensed`,
 `RequestContext`, `TrackAccessSession`, `LifecycleContext` (one database
-transaction per request).
+transaction per request), then inside that transaction
+`ResolveOrganizationContext`, `SetPostgresTenantContext` and
+`ResolveBuildingContext`.
+
+Each signed-in request works in one organization (design 01 §12.4, V7.29):
+the one the user chose with `PUT /api/v1/tenancy/organization` (kept in the
+Laravel session, `Services/Tenancy/TenantChoice`) while they hold an active,
+switched-on membership of it and it is available; otherwise their only such
+organization; otherwise none (row-level security then shows no tenant rows).
+A client never names its organization per request, and every request checks
+the choice again, so a revoked membership ends it at once.
+`SetPostgresTenantContext` sets `app.organization_id` and moves the access
+session into the organization. A building chosen with
+`PUT /api/v1/tenancy/building` stays only while the organization may access it
+(its own, or an active grant in force today); without one the request covers
+all of the organization's buildings. `GET /api/v1/tenancy/context` shows both
+(`Services/Tenancy/TenantContext`, the request's checked context).
+
+Platform staff (any active platform-scope role) switch into one organization
+with `PUT /api/v1/tenancy/platform-switch` and leave with `DELETE`: the
+database lookup `platform_switch_organization_id()` allows it, entering and
+leaving are written to that organization's `audit_logs` (with IP and user
+agent), and every request checks the switch again; a switch the lookup no
+longer allows ends and is forgotten. Choosing an own organization ends a
+switch. Still one organization at a time, never a cross-tenant read.
 
 Each sign-in is an access session (`access_sessions`): started by the Login
 event with the device, IP place and consented GPS fix, its id kept in the
@@ -378,7 +406,12 @@ and it never changes once saved.
   per status code. Identity under row-level security (V7.27, D59):
   `000091` emails in lower case, `000092` the integrity lookups for sign-in
   and platform staff, `000093` policies on users, organizations and platform
-  roles.
+  roles, `000094` rows without an organization belong to their user (V7.28,
+  D60). Tenancy (V7.29, D61): `000095` an access session only in an
+  organization its user works in, `000096` the generic done-by rule,
+  `000097` audit actors from the request, `000098` the staff switch lookup,
+  `000099` organizations visible to invited and active members only,
+  `000100` the free-text membership role dropped.
 - Data every environment needs (statuses, catalogues, permissions, system
   roles) is seeded by a migration. Laravel seeders are for development and
   demo data only, and they write tenant rows in each organization's context
@@ -420,6 +453,13 @@ and it never changes once saved.
   `LifecycleSchema::writeOnce('idempotency_keys', ['response_code', 'response_body'])`.
   It creates `trg_<table>_write_once_<name>`; only the maintenance override
   may still correct them (V7.24).
+- "Done by" columns (an audit actor, later an approver or the person who
+  invited or granted) come from the request:
+  `LifecycleSchema::actorFromContext('audit_logs', 'actor_user_id')`. Left
+  empty on insert the column gets `app.user_id`; a value naming anyone else,
+  or any value without a user context, is refused; clearing it stays possible.
+  It creates `trg_<table>_actor_<column>`; only the maintenance override may
+  name another user (V7.29).
 - Status rules between a parent and its children are declared, not
   hand-written, with one call each (calling it again with the same name
   replaces the rule, so a later migration can change the statuses):
@@ -495,8 +535,9 @@ and it never changes once saved.
       that context; the signature is checked with that gateway's credentials
       (Phase 10).
     - Platform staff do not read across tenants: they switch into one
-      organization (validated on the server, audited) and work in its context
-      (Phase 4).
+      organization (validated on the server through
+      `platform_switch_organization_id()`, audited) and work in its context
+      (V7.29).
     - The operator's maintenance override works inside an organization too.
 
 - Gas is priced only through the tariff timeline: `tariff_rate_segments()`
