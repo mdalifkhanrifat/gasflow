@@ -8,6 +8,7 @@ use App\Actions\Identity\ResetUserPassword;
 use App\Actions\Identity\StartTwoFactorEnrolment;
 use App\Actions\Identity\TurnOffTwoFactor;
 use App\Http\Requests\Identity\TwoFactorChallengeRequest;
+use App\Http\Responses\Identity\FailedTwoFactorChallengeResponse;
 use App\Http\Responses\Identity\PasswordResetLinkResponse;
 use App\Models\User;
 use App\Services\Identity\RowLevelSecurityUserProvider;
@@ -25,6 +26,7 @@ use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\FailedTwoFactorLoginResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
@@ -45,6 +47,9 @@ class FortifyServiceProvider extends ServiceProvider
 
         // The reset's last write (remember token) runs as the user, like the password.
         $this->app->bind(CompletePasswordReset::class, FinishPasswordReset::class);
+
+        // A wrong sign-in code is answered, not thrown, so its audit entry is kept.
+        $this->app->singleton(FailedTwoFactorLoginResponse::class, FailedTwoFactorChallengeResponse::class);
 
         // The sign-in challenge reads its pending user as that user (D63).
         $this->app->bind(TwoFactorLoginRequest::class, TwoFactorChallengeRequest::class);

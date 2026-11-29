@@ -459,6 +459,7 @@ describe('turning two-factor on', function () {
 describe('limits on two-factor codes', function () {
     it('stop the challenge after five attempts a minute, even with the right code', function () {
         // Arrange
+        $this->freezeTime();
         twoFactorUser();
         passwordStep();
         foreach (range(1, 5) as $attempt) {
@@ -651,5 +652,58 @@ describe('the remember-me token (D63)', function () {
 
         // Assert
         expect(storedRememberToken($user))->toBe('from-before');
+    });
+});
+
+describe('the audit log of two-factor (D63)', function () {
+    it('records each step without an organization', function (Closure $steps, string $action) {
+        // Arrange
+        $user = twoFactorUser();
+
+        // Act
+        $steps->call($this, $user);
+
+        // Assert
+        DB::statement('reset role');
+        $entry = DB::table('audit_logs')->where(['subject_type' => 'users', 'subject_id' => $user->id, 'action' => $action])->first();
+        expect($entry)->not->toBeNull()
+            ->and([$entry->organization_id, $entry->actor_user_id])->toBe([null, $user->id])
+            ->and($entry->ip_address)->toBe('127.0.0.1');
+    })->with([
+        'a failed challenge' => [function () {
+            passwordStep();
+            $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => '000000'])->assertUnprocessable();
+        }, 'mfa.challenge_failed'],
+        'a used recovery code' => [function () {
+            passwordStep();
+            $this->postJson(TWO_FACTOR_CHALLENGE, ['recovery_code' => 'first-code'])->assertNoContent();
+        }, 'mfa.recovery_code_used'],
+        'new recovery codes' => [function (User $user) {
+            $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+            $this->postJson('/api/v1/auth/user/two-factor-recovery-codes')->assertOk();
+        }, 'mfa.recovery_codes_regenerated'],
+        'switching off' => [function (User $user) {
+            $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+            $this->deleteJson('/api/v1/auth/user/two-factor-authentication')->assertOk();
+        }, 'mfa.disabled'],
+        'switching on' => [function (User $user) {
+            $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+            $this->postJson('/api/v1/auth/user/two-factor-authentication', ['force' => true])->assertOk();
+            $secret = $this->getJson('/api/v1/auth/user/two-factor-secret-key')->json('secretKey');
+            $this->postJson('/api/v1/auth/user/confirmed-two-factor-authentication', ['code' => currentTotp($secret)])->assertOk();
+        }, 'mfa.enabled'],
+    ]);
+
+    it('records nothing for a sign-in with the right code', function () {
+        // Arrange
+        $user = twoFactorUser();
+        passwordStep();
+
+        // Act
+        $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => currentTotp()])->assertNoContent();
+
+        // Assert
+        DB::statement('reset role');
+        expect(DB::table('audit_logs')->where('subject_id', $user->id)->where('subject_type', 'users')->count())->toBe(0);
     });
 });
