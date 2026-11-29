@@ -1,0 +1,191 @@
+<?php
+
+/**
+ * Cross-tenant access through the API (design 01 §12.9, D62): an identifier
+ * of another organization's record gets exactly the answer of an unknown one
+ * and changes nothing, under row-level security and by the application alone
+ * (the test login bypasses the policies), and every API route is on a
+ * reviewed list, so a new route cannot arrive without its access being
+ * looked at.
+ */
+
+use App\Models\User;
+use App\Services\Tenancy\TenantChoice;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Tests\Support\TestRecords;
+
+/**
+ * A member (with an organization role) of a new organization, and another
+ * organization with a building.
+ *
+ * @return array{user: User, own: int, other: int, otherBuilding: int}
+ */
+function tenantPair(): array
+{
+    $ownId = TestRecords::organization();
+    $otherId = TestRecords::organization();
+    $user = User::factory()->create();
+    TestRecords::membershipRole(TestRecords::membership($ownId, $user->id), 'organization.admin');
+
+    return ['user' => $user, 'own' => $ownId, 'other' => $otherId, 'otherBuilding' => TestRecords::building($otherId)];
+}
+
+/**
+ * Both layers: the runtime role under row-level security, then the
+ * application alone.
+ */
+dataset('access layers', [
+    'under row-level security' => [true],
+    'by the application alone' => [false],
+]);
+
+function onLayer(bool $rowLevelSecurity): void
+{
+    if ($rowLevelSecurity) {
+        useAppRole();
+    }
+}
+
+function publicIdIn(string $table, int $id): string
+{
+    return (string) DB::table($table)->where('id', $id)->value('public_id');
+}
+
+/**
+ * Every API route and who may call it; a new route is added here once its
+ * access has been reviewed (and, when it takes an identifier, tested below).
+ */
+const REVIEWED_API_ROUTES = [
+    'POST api/v1/auth/email/verification-notification' => 'signed-in user, own email only',
+    'GET|HEAD api/v1/auth/email/verify/{id}/{hash}' => 'signed link of the signed-in user (EmailVerificationTest)',
+    'POST api/v1/auth/forgot-password' => 'guest, same answer for every email',
+    'POST api/v1/auth/login' => 'guest',
+    'POST api/v1/auth/logout' => 'signed-in user',
+    'POST api/v1/auth/reset-password' => 'guest with a reset token',
+    'POST api/v1/auth/user/confirm-password' => 'signed-in user, own password',
+    'GET|HEAD api/v1/auth/user/confirmed-password-status' => 'signed-in user',
+    'PUT api/v1/devices/{deviceUuid}' => 'signed-in user, own devices (DeviceRegistrationTest)',
+    'GET|HEAD api/v1/locale' => 'anyone',
+    'PUT api/v1/locale' => 'anyone, own session',
+    'GET|HEAD api/v1/me' => 'signed-in user, own data',
+    'GET|HEAD api/v1/statuses' => 'anyone, platform catalogue',
+    'PUT api/v1/tenancy/building' => 'signed-in user, buildings of the context organization they work in (below)',
+    'GET|HEAD api/v1/tenancy/context' => 'signed-in user, own context',
+    'PUT api/v1/tenancy/organization' => 'signed-in user, own memberships (below)',
+    'PUT api/v1/tenancy/platform-switch' => 'platform staff with platform.organization_switch (below)',
+    'DELETE api/v1/tenancy/platform-switch' => 'signed-in user, own switch',
+];
+
+describe('the API routes', function () {
+    it('are all reviewed for access', function () {
+        // Arrange
+        $routes = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn ($route) => str_starts_with($route->uri(), 'api/'))
+            ->map(fn ($route) => implode('|', $route->methods()).' '.$route->uri())
+            ->sort()->values()->all();
+
+        // Act
+        $reviewed = array_keys(REVIEWED_API_ROUTES);
+        sort($reviewed);
+
+        // Assert
+        expect($routes)->toBe($reviewed);
+    });
+});
+
+describe('an identifier of another organization', function () {
+    it('gets the answer of an unknown organization when chosen', function (bool $rowLevelSecurity) {
+        // Arrange
+        $pair = tenantPair();
+        $foreign = publicIdIn('organizations', $pair['other']);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $answers = array_map(
+            fn (string $id) => $this->actingAs($pair['user'])->putJson('/api/v1/tenancy/organization', ['organization' => $id])->json(),
+            [$foreign, str_repeat('0', 26)],
+        );
+
+        // Assert
+        expect($answers[0])->toBe($answers[1])->and($answers[0]['errors'])->toHaveKey('organization');
+    })->with('access layers');
+
+    it('gets the answer of an unknown building when chosen', function (bool $rowLevelSecurity) {
+        // Arrange
+        $pair = tenantPair();
+        $foreign = publicIdIn('buildings', $pair['otherBuilding']);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $answers = array_map(
+            fn (string $id) => $this->actingAs($pair['user'])->putJson('/api/v1/tenancy/building', ['building' => $id])->json(),
+            [$foreign, str_repeat('0', 26)],
+        );
+
+        // Assert
+        expect($answers[0])->toBe($answers[1])->and($answers[0]['errors'])->toHaveKey('building');
+    })->with('access layers');
+
+    it('changes nothing when chosen', function (bool $rowLevelSecurity) {
+        // Arrange
+        $pair = tenantPair();
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $pair['own'], 'building_id' => null]]);
+        $foreignOrganization = publicIdIn('organizations', $pair['other']);
+        $foreignBuilding = publicIdIn('buildings', $pair['otherBuilding']);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $this->actingAs($pair['user'])->putJson('/api/v1/tenancy/organization', ['organization' => $foreignOrganization]);
+        $this->actingAs($pair['user'])->putJson('/api/v1/tenancy/building', ['building' => $foreignBuilding]);
+
+        // Assert
+        expect([session(TenantChoice::SESSION_KEY.'.organization_id'), session(TenantChoice::SESSION_KEY.'.building_id')])
+            ->toBe([$pair['own'], null]);
+    })->with('access layers');
+
+    it('gets the answer of an unknown organization when a member tries the staff switch', function (bool $rowLevelSecurity) {
+        // Arrange
+        $pair = tenantPair();
+        $foreign = publicIdIn('organizations', $pair['other']);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $answers = array_map(
+            fn (string $id) => $this->actingAs($pair['user'])->putJson('/api/v1/tenancy/platform-switch', ['organization' => $id])->json(),
+            [$foreign, str_repeat('0', 26)],
+        );
+
+        // Assert
+        expect($answers[0])->toBe($answers[1])->and($answers[0]['errors'])->toHaveKey('organization');
+    })->with('access layers');
+
+    it('is ignored when forged into the session', function (bool $rowLevelSecurity) {
+        // Arrange
+        $pair = tenantPair();
+        $this->withSession([TenantChoice::SESSION_KEY => [
+            'organization_id' => $pair['other'], 'building_id' => $pair['otherBuilding'], 'switched_into' => null,
+        ]]);
+        $own = publicIdIn('organizations', $pair['own']);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $context = $this->actingAs($pair['user'])->getJson('/api/v1/tenancy/context')->json('data');
+
+        // Assert
+        expect([$context['organization']['id'], $context['building'], $context['platform_switch']])->toBe([$own, null, false]);
+    })->with('access layers');
+
+    it('shows nothing of that organization in the current user', function (bool $rowLevelSecurity) {
+        // Arrange
+        $pair = tenantPair();
+        $foreign = publicIdIn('organizations', $pair['other']);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $body = $this->actingAs($pair['user'])->getJson('/api/v1/me')->getContent();
+
+        // Assert
+        expect($body)->not->toContain($foreign);
+    })->with('access layers');
+});
