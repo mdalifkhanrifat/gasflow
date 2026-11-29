@@ -3,22 +3,48 @@
 /**
  * Migration group 16: the permission catalogue and the actor roles every
  * environment has (owner decision D53, design V7.26; design SQL tests 193
- * to 195).
+ * to 195), and the Phase 4 permissions with their role matrix (D58 Q7, D62-3,
+ * design V7.30).
  */
 
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
+const PHASE_4_PERMISSIONS = [
+    'organization.view', 'organization.create', 'organization.update',
+    'membership.view', 'membership.invite', 'membership.update', 'membership.assign_role',
+    'role.view',
+    'building_access.view', 'building_access.grant', 'building_access.revoke',
+    'building_membership.view', 'building_membership.assign',
+    'platform_role.assign', 'platform.organization_switch',
+];
+
+/**
+ * @return list<string>
+ */
+function permissionsOfRole(string $role): array
+{
+    return DB::table('role_permissions')
+        ->join('roles', 'roles.id', '=', 'role_permissions.role_id')
+        ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+        ->where('roles.code', $role)
+        ->orderBy('permissions.code')
+        ->pluck('permissions.code')
+        ->all();
+}
+
 describe('permission catalogue', function () {
-    it('holds exactly the permissions the status transitions name', function () {
+    it('holds the permissions the status transitions name and those of Phase 4', function () {
         // Arrange
-        $named = DB::table('status_transitions')->whereNotNull('permission_code')->distinct()->orderBy('permission_code')->pluck('permission_code')->all();
+        $named = DB::table('status_transitions')->whereNotNull('permission_code')->distinct()->pluck('permission_code')->all();
+        $expected = [...$named, ...PHASE_4_PERMISSIONS];
+        sort($expected);
 
         // Act
         $seeded = DB::table('permissions')->orderBy('code')->pluck('code')->all();
 
         // Assert
-        expect($seeded)->toHaveCount(30)->toBe($named);
+        expect($seeded)->toHaveCount(45)->toBe($expected);
     });
 
     it('describes every permission', function () {
@@ -77,5 +103,62 @@ describe('system roles', function () {
 
         // Assert
         expect($unnamed)->toBe(0);
+    });
+});
+
+describe('the role matrix (D62-3)', function () {
+    it('gives each role exactly its permissions', function (string $role, array $expected) {
+        // Arrange
+        sort($expected);
+
+        // Act
+        $held = permissionsOfRole($role);
+
+        // Assert
+        expect($held)->toBe($expected);
+    })->with([
+        'super admin' => ['platform.super_admin', [
+            'organization.view', 'organization.create', 'role.view', 'platform_role.assign', 'platform.organization_switch',
+        ]],
+        'organization admin' => ['organization.admin', [
+            'organization.view', 'organization.update',
+            'membership.view', 'membership.invite', 'membership.update', 'membership.assign_role',
+            'role.view',
+            'building_access.view', 'building_access.grant', 'building_access.revoke',
+            'building_membership.view', 'building_membership.assign',
+        ]],
+        'gas vendor staff' => ['organization.vendor_staff', [
+            'organization.view', 'membership.view', 'role.view', 'building_access.view', 'building_membership.view',
+        ]],
+        'building manager' => ['building.manager', [
+            'organization.view', 'building_membership.view', 'building_membership.assign',
+        ]],
+        'caretaker' => ['building.caretaker', ['organization.view']],
+    ]);
+
+    it('gives the super admin no write inside an organization', function () {
+        // Arrange
+        $organizationWrites = ['organization.update', 'membership.invite', 'membership.update', 'membership.assign_role',
+            'building_access.grant', 'building_access.revoke', 'building_membership.assign'];
+
+        // Act
+        $held = permissionsOfRole('platform.super_admin');
+
+        // Assert
+        expect(array_intersect($held, $organizationWrites))->toBe([]);
+    });
+
+    it('gives no role a transition permission yet', function () {
+        // Arrange
+        $transitionPermissions = DB::table('status_transitions')->whereNotNull('permission_code')->distinct()->pluck('permission_code');
+
+        // Act
+        $granted = DB::table('role_permissions')
+            ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+            ->whereIn('permissions.code', $transitionPermissions)
+            ->count();
+
+        // Assert
+        expect($granted)->toBe(0);
     });
 });
