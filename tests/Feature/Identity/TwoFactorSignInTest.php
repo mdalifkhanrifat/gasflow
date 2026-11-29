@@ -465,6 +465,7 @@ describe('limits on two-factor codes', function () {
         foreach (range(1, 5) as $attempt) {
             $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => '000000']);
         }
+        app()->setLocale('en'); // a new request starts with the configured locale, not the last one's
 
         // Act
         $response = $this->postJson(TWO_FACTOR_CHALLENGE, ['code' => currentTotp()]);

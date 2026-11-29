@@ -17,6 +17,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -38,6 +39,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Password confirmation answers the JSON API with its reason (423 also means a locked license).
         $middleware->alias(['password.confirm' => RequireRecentPassword::class]);
+
+        // The session's language before any rate limit answers (Laravel runs
+        // throttle middleware ahead of the group's own).
+        $middleware->prependToPriorityList(before: ThrottleRequests::class, prepend: SetLocale::class);
 
         $middleware->web(append: [
             SetLocale::class,
