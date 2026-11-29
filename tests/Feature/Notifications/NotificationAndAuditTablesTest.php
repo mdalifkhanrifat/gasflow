@@ -416,6 +416,40 @@ describe('audit log integrity (D51)', function () {
     });
 });
 
+describe('audit actors (D61)', function () {
+    it('are the user of the request', function () {
+        // Arrange
+        $userId = TestRecords::user();
+        setDatabaseContext(['user_id' => $userId]);
+
+        // Act
+        $id = auditLog();
+
+        // Assert
+        expect(DB::table('audit_logs')->where('id', $id)->value('actor_user_id'))->toBe($userId);
+    });
+
+    it('cannot be another user', function () {
+        // Arrange
+        $otherId = TestRecords::user();
+        setDatabaseContext(['user_id' => TestRecords::user()]);
+
+        // Act & Assert
+        expect(fn () => auditLog(['actor_user_id' => $otherId]))
+            ->toThrow(QueryException::class, 'audit_logs new row: actor_user_id must be the current user');
+    });
+
+    it('cannot be named without a user context', function () {
+        // Arrange
+        $otherId = TestRecords::user();
+        setDatabaseContext(['user_id' => '']);
+
+        // Act & Assert
+        expect(fn () => auditLog(['actor_user_id' => $otherId]))
+            ->toThrow(QueryException::class, 'actor_user_id must be the current user (none)');
+    });
+});
+
 describe('notification templates keep what was sent (D51)', function () {
     it('refuse a change of the text once written', function () {
         // Arrange
