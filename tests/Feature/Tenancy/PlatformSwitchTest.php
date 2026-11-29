@@ -1,10 +1,11 @@
 <?php
 
 /**
- * Platform staff switch into one organization (D58 Q4, D61-2): only with an
- * active platform role, validated on the server, kept in the server session,
- * written to the organization's audit trail on entering and leaving, and
- * still one organization at a time (never a cross-tenant read).
+ * Platform staff switch into one organization (D58 Q4, D61-2, D62): only with
+ * an active platform role holding platform.organization_switch, validated on
+ * the server, kept in the server session, written to the organization's audit
+ * trail on entering and leaving, still one organization at a time (never a
+ * cross-tenant read), and there they only read.
  */
 
 use App\Actions\Tenancy\LeaveOrganizationSwitch;
@@ -27,12 +28,12 @@ beforeEach(function () {
 });
 
 /**
- * A user with an active platform role (no membership anywhere).
+ * A platform super admin (no membership anywhere).
  */
 function platformStaff(): User
 {
     $user = User::factory()->create();
-    DB::table('platform_user_roles')->insert(['user_id' => $user->id, 'role_id' => TestRecords::role('platform')]);
+    DB::table('platform_user_roles')->insert(['user_id' => $user->id, 'role_id' => TestRecords::roleId('platform.super_admin')]);
 
     return $user;
 }
@@ -199,6 +200,38 @@ describe('switching into an organization', function () {
 
         // Assert
         $response->assertJsonValidationErrors(['organization' => 'এই প্রতিষ্ঠানে আপনি কাজ করতে পারবেন না।']);
+    });
+
+    it('refuses a platform role without the switch permission', function () {
+        // Arrange
+        [, $publicId] = switchTarget();
+        $user = User::factory()->create();
+        DB::table('platform_user_roles')->insert(['user_id' => $user->id, 'role_id' => TestRecords::role('platform')]);
+        useAppRole();
+
+        // Act
+        $response = switchInto($user, $publicId);
+
+        // Assert
+        $response->assertJsonValidationErrors(['organization' => 'এই প্রতিষ্ঠানে আপনি কাজ করতে পারবেন না।']);
+    });
+
+    it('moves on into another organization while switched in', function () {
+        // Arrange
+        $staff = platformStaff();
+        [, $firstPublicId] = switchTarget();
+        [$secondId, $secondPublicId] = switchTarget();
+        useAppRole();
+        switchInto($staff, $firstPublicId);
+        nextSwitchRequest();
+        $this->actingAs($staff)->getJson('/_test/switch-context');
+        nextSwitchRequest();
+
+        // Act
+        switchInto($staff, $secondPublicId)->assertNoContent();
+
+        // Assert
+        expect(session(TenantChoice::SESSION_KEY.'.organization_id'))->toBe($secondId);
     });
 
     it('writes nothing when refused', function () {

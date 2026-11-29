@@ -5,7 +5,6 @@ namespace App\Providers;
 use App\Models\Buildings\Building;
 use App\Models\User;
 use App\Services\Authorization\Permissions;
-use App\Services\Lifecycle\DatabaseContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -45,13 +44,10 @@ class AppServiceProvider extends ServiceProvider
                 return null;
             }
 
-            if ((string) $user->id !== app(DatabaseContext::class)->get('user_id')) {
-                return false;
-            }
-
+            $permissions = app(Permissions::class);
             $building = $arguments[0] ?? null;
 
-            return app(Permissions::class)->holds($ability, $building instanceof Building ? $building : null);
+            return $permissions->isFor($user) && $permissions->holds($ability, $building instanceof Building ? $building : null);
         });
     }
 

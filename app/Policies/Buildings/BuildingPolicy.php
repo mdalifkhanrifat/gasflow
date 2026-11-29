@@ -1,0 +1,32 @@
+<?php
+
+namespace App\Policies\Buildings;
+
+use App\Models\Buildings\Building;
+use App\Models\User;
+use App\Services\Authorization\Permissions;
+use App\Services\Tenancy\TenantContext;
+
+/**
+ * A user works in a building the request's organization may access (its own,
+ * or an active grant in force today) while they hold a permission there:
+ * through an organization role, in every such building; through a building
+ * role, only in that building (D62-3).
+ */
+final class BuildingPolicy
+{
+    public function __construct(
+        private readonly TenantContext $tenant,
+        private readonly Permissions $permissions,
+    ) {}
+
+    public function view(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && Building::query()->active()->accessibleBy($organization->id)->whereKey($building->id)->exists()
+            && $this->permissions->isFor($user)
+            && $this->permissions->codes($building) !== [];
+    }
+}

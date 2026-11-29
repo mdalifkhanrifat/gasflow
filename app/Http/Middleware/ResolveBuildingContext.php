@@ -11,8 +11,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Finds the building the request works in, inside its organization: the one
- * the user chose, while it is available and the organization may still access
- * it (its own, or an active grant in force today). Without a choice the
+ * the user chose, while it is available, the organization may still access
+ * it (its own, or an active grant in force today) and the user still holds a
+ * permission there (BuildingPolicy). Without a choice the
  * request covers all of the organization's buildings. Runs after
  * SetPostgresTenantContext, so the building is read within the organization.
  */
@@ -27,6 +28,7 @@ final class ResolveBuildingContext
 
         if ($organization !== null && $choice?->buildingId !== null) {
             $building = Building::query()->active()->accessibleBy($organization->id)->whereKey($choice->buildingId)->first();
+            $building = $building !== null && $request->user()?->can('view', $building) ? $building : null;
 
             $this->tenant->enterBuilding($building);
 

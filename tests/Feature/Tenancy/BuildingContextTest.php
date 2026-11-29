@@ -4,7 +4,8 @@
  * Inside its organization a request may work in one building: chosen by the
  * user, kept in the server session, checked again on every request against
  * the buildings the organization may access (its own, or an active grant in
- * force today).
+ * force today) where the user holds a permission (an organization role, or a
+ * building role there; D62-3).
  */
 
 use App\Models\Buildings\Building;
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\TestRecords;
 
 /**
- * A member of a new organization, with the organization's id.
+ * A member of a new organization with an organization role (so they work in
+ * all its buildings), with the organization's id.
  *
  * @return array{User, int}
  */
@@ -22,9 +24,23 @@ function buildingContextMember(): array
 {
     $organizationId = TestRecords::organization();
     $user = User::factory()->create();
-    TestRecords::membership($organizationId, $user->id);
+    TestRecords::membershipRole(TestRecords::membership($organizationId, $user->id), 'organization.vendor_staff');
 
     return [$user, $organizationId];
+}
+
+/**
+ * A member of a new organization with no organization role, with the
+ * organization's id and the membership's.
+ *
+ * @return array{User, int, int}
+ */
+function buildingOnlyMember(): array
+{
+    $organizationId = TestRecords::organization();
+    $user = User::factory()->create();
+
+    return [$user, $organizationId, TestRecords::membership($organizationId, $user->id)];
 }
 
 function chooseBuildingInSession(int $organizationId, int $buildingId): void
@@ -145,6 +161,52 @@ describe('resolving the building', function () {
         expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $organizationId, 'building_id' => null, 'switched_into' => null]);
     });
 
+    it('works in the building of a building role', function () {
+        // Arrange
+        [$user, $organizationId, $membershipId] = buildingOnlyMember();
+        $buildingId = TestRecords::building($organizationId);
+        TestRecords::buildingRole($membershipId, $buildingId, 'building.caretaker');
+        $publicId = buildingPublicId($buildingId);
+        chooseBuildingInSession($organizationId, $buildingId);
+        useAppRole();
+
+        // Act
+        $building = contextBuildingOf($user);
+
+        // Assert
+        expect($building)->toBe($publicId);
+    });
+
+    it('drops a building where the user holds no permission', function () {
+        // Arrange
+        [$user, $organizationId, $membershipId] = buildingOnlyMember();
+        TestRecords::buildingRole($membershipId, TestRecords::building($organizationId), 'building.caretaker');
+        chooseBuildingInSession($organizationId, TestRecords::building($organizationId));
+        useAppRole();
+
+        // Act
+        $building = contextBuildingOf($user);
+
+        // Assert
+        expect($building)->toBeNull();
+    });
+
+    it('drops a building once the building role ends', function () {
+        // Arrange
+        [$user, $organizationId, $membershipId] = buildingOnlyMember();
+        $buildingId = TestRecords::building($organizationId);
+        $buildingMembershipId = TestRecords::buildingRole($membershipId, $buildingId, 'building.caretaker');
+        DB::table('building_memberships')->where('id', $buildingMembershipId)->update(['status' => 'suspended']);
+        chooseBuildingInSession($organizationId, $buildingId);
+        useAppRole();
+
+        // Act
+        $building = contextBuildingOf($user);
+
+        // Assert
+        expect($building)->toBeNull();
+    });
+
     it('does not carry a building into another organization', function () {
         // Arrange
         [$user, $organizationId] = buildingContextMember();
@@ -183,6 +245,20 @@ describe('choosing a building', function () {
         // Arrange
         [$user] = buildingContextMember();
         $publicId = buildingPublicId(TestRecords::building());
+        useAppRole();
+
+        // Act
+        $response = $this->actingAs($user)->putJson('/api/v1/tenancy/building', ['building' => $publicId]);
+
+        // Assert
+        $response->assertJsonValidationErrors(['building' => 'এই ভবনটি আপনার প্রতিষ্ঠানে পাওয়া যায় না।']);
+    });
+
+    it('refuses a building where the user holds no permission', function () {
+        // Arrange
+        [$user, $organizationId, $membershipId] = buildingOnlyMember();
+        TestRecords::buildingRole($membershipId, TestRecords::building($organizationId), 'building.manager');
+        $publicId = buildingPublicId(TestRecords::building($organizationId));
         useAppRole();
 
         // Act

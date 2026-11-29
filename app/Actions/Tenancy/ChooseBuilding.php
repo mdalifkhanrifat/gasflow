@@ -6,12 +6,15 @@ use App\Models\Buildings\Building;
 use App\Models\Organizations\Organization;
 use App\Services\Tenancy\TenantChoice;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
  * A signed-in user chooses a building of their current organization to work
  * in (or none, for all of them): an available building the organization owns
- * or holds an active grant for. The choice takes effect from the next request.
+ * or holds an active grant for, where the user holds a permission (an
+ * organization role, or a building role there; BuildingPolicy). The choice
+ * takes effect from the next request.
  */
 final class ChooseBuilding
 {
@@ -30,7 +33,7 @@ final class ChooseBuilding
             ->where('public_id', $publicId)
             ->first();
 
-        if ($publicId !== null && $building === null) {
+        if ($publicId !== null && ($building === null || Gate::denies('view', $building))) {
             throw ValidationException::withMessages(['building' => __('tenancy.building_unavailable')]);
         }
 

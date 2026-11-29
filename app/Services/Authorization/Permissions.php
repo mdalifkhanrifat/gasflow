@@ -3,6 +3,7 @@
 namespace App\Services\Authorization;
 
 use App\Models\Buildings\Building;
+use App\Models\User;
 use App\Services\Lifecycle\DatabaseContext;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Container\Attributes\Scoped;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  * roles, roles in the context organization and, for a building (the given
  * one, else the context building), the building roles there. Platform staff
  * switched into an organization only read (D62-4): there only view codes
- * count. Read once per request, building and context.
+ * (and the platform's own) count. Read once per request, building and context.
  */
 #[Scoped]
 final class Permissions
@@ -35,6 +36,14 @@ final class Permissions
     public static function isCode(string $ability): bool
     {
         return preg_match('/^[a-z_]+\.[a-z_]+$/', $ability) === 1;
+    }
+
+    /**
+     * Whether the user is the request's user, the only one these codes are for.
+     */
+    public function isFor(User $user): bool
+    {
+        return (string) $user->id === $this->database->get('user_id');
     }
 
     public function holds(string $code, ?Building $building = null): bool
@@ -58,10 +67,19 @@ final class Permissions
             );
 
             $this->codes[$key] = $this->tenant->isPlatformSwitch()
-                ? array_values(array_filter($codes, fn (string $code): bool => str_ends_with($code, '.view')))
+                ? array_values(array_filter($codes, fn (string $code): bool => self::readsOnly($code)))
                 : $codes;
         }
 
         return $this->codes[$key];
+    }
+
+    /**
+     * The codes platform staff keep while switched into an organization: the
+     * view codes, and the platform's own (to switch on into another one).
+     */
+    private static function readsOnly(string $code): bool
+    {
+        return str_ends_with($code, '.view') || str_starts_with($code, 'platform.');
     }
 }
