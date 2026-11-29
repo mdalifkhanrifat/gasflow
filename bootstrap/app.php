@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureLicensed;
 use App\Http\Middleware\LifecycleContext;
 use App\Http\Middleware\RequestContext;
 use App\Http\Middleware\RequireRecentPassword;
+use App\Http\Middleware\RequireTwoFactorEnrolment;
 use App\Http\Middleware\ResolveBuildingContext;
 use App\Http\Middleware\ResolveOrganizationContext;
 use App\Http\Middleware\SetLocale;
@@ -35,6 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // A guest following a link that needs a signed-in user lands on the Vue sign-in page.
         $middleware->redirectGuestsTo('/login');
 
+        // Password confirmation answers the JSON API with its reason (423 also means a locked license).
         $middleware->alias(['password.confirm' => RequireRecentPassword::class]);
 
         $middleware->web(append: [
@@ -47,6 +49,8 @@ return Application::configure(basePath: dirname(__DIR__))
             TrackAccessSession::class,
             // One transaction per request, the user and request values applied at BEGIN.
             LifecycleContext::class,
+            // Users whose role requires two-factor reach only its setup until it is on (D63).
+            RequireTwoFactorEnrolment::class,
             // Inside it: the organization from the user's active membership (never a
             // client id), then app.organization_id, then a building of that organization.
             ResolveOrganizationContext::class,

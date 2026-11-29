@@ -28,11 +28,11 @@ beforeEach(function () {
 });
 
 /**
- * A platform super admin (no membership anywhere).
+ * A platform super admin (no membership anywhere), with the two-factor the role requires.
  */
 function platformStaff(): User
 {
-    $user = User::factory()->create();
+    $user = User::factory()->withTwoFactor()->create();
     DB::table('platform_user_roles')->insert(['user_id' => $user->id, 'role_id' => TestRecords::roleId('platform.super_admin')]);
 
     return $user;

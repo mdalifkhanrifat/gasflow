@@ -34,7 +34,8 @@ describe('the current user', function () {
         // Assert
         expect($response->json('data.user'))->toBe([
             'id' => $user->public_id, 'name' => 'Rahima Akter', 'email' => 'rahima@example.com', 'phone' => null,
-            'locale' => null, 'email_verified' => true, 'mfa_enabled' => false,
+            'locale' => null, 'email_verified' => true, 'mfa_enabled' => false, 'mfa_required' => false,
+            'recovery_codes_left' => null,
         ]);
     });
 

@@ -25,7 +25,7 @@ function tenantPair(): array
 {
     $ownId = TestRecords::organization();
     $otherId = TestRecords::organization();
-    $user = User::factory()->create();
+    $user = User::factory()->withTwoFactor()->create();
     TestRecords::membershipRole(TestRecords::membership($ownId, $user->id), 'organization.admin');
 
     return ['user' => $user, 'own' => $ownId, 'other' => $otherId, 'otherBuilding' => TestRecords::building($otherId)];

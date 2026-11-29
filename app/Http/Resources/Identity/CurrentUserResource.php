@@ -32,6 +32,7 @@ class CurrentUserResource extends JsonResource
         private readonly array $platformRoles,
         private readonly array $permissions,
         private readonly TenantContext $tenant,
+        private readonly bool $mfaRequired,
     ) {
         parent::__construct($user);
     }
@@ -50,6 +51,8 @@ class CurrentUserResource extends JsonResource
                 'locale' => $this->resource->locale,
                 'email_verified' => $this->resource->email_verified_at !== null,
                 'mfa_enabled' => $this->resource->mfa_enabled,
+                'mfa_required' => $this->mfaRequired,
+                'recovery_codes_left' => $this->resource->mfa_enabled ? count($this->resource->recoveryCodes()) : null,
             ],
             'organizations' => OrganizationResource::collection($this->organizations),
             'platform_roles' => $this->platformRoles,
