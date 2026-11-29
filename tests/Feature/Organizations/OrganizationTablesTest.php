@@ -82,6 +82,18 @@ describe('organizations', function () {
 });
 
 describe('memberships', function () {
+    it('keep their roles only in membership roles (D58 Q3)', function () {
+        // Arrange: the identity migrations have run
+
+        // Act
+        $hasFreeTextRole = DB::table('information_schema.columns')
+            ->where(['table_name' => 'organization_memberships', 'column_name' => 'membership_role'])
+            ->exists();
+
+        // Assert
+        expect($hasFreeTextRole)->toBeFalse();
+    });
+
     it('allow one membership per user and organization', function () {
         // Arrange
         $organizationId = TestRecords::organization();

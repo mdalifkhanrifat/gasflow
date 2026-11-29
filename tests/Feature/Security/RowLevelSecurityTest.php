@@ -330,7 +330,7 @@ describe('organization memberships (D52)', function () {
         useAppRole();
 
         // Act & Assert
-        expect(fn () => DB::table('organization_memberships')->insert(['organization_id' => $this->home, 'user_id' => $this->userId, 'membership_role' => 'staff']))
+        expect(fn () => DB::table('organization_memberships')->insert(['organization_id' => $this->home, 'user_id' => $this->userId]))
             ->toThrow(QueryException::class, 'new row violates row-level security policy for table "organization_memberships"');
     });
 

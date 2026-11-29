@@ -49,7 +49,6 @@ final class TestRecords
         return (int) DB::table('organization_memberships')->insertGetId([
             'organization_id' => $organizationId,
             'user_id' => $userId,
-            'membership_role' => 'staff',
         ]);
     }
 
