@@ -21,8 +21,10 @@ use Throwable;
  * that ends in an exception (also one already rendered into an error response,
  * e.g. a validation error) is rolled back as a whole.
  *
- * Organization, device and location values are added to DatabaseContext by
- * the tenancy and request-context middleware that run before this one.
+ * Device and location values are added to DatabaseContext by the
+ * request-context middleware that run before this one. The organization is
+ * resolved inside the transaction by the tenancy middleware that run after it
+ * (ResolveOrganizationContext, SetPostgresTenantContext).
  *
  * The user id comes from the session, not from loading the user: under
  * row-level security the user row is only visible once app.user_id is set

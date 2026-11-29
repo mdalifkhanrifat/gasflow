@@ -3,6 +3,9 @@
 use App\Http\Controllers\I18n\LocaleController;
 use App\Http\Controllers\Identity\UserDeviceController;
 use App\Http\Controllers\Lifecycle\StatusCatalogueController;
+use App\Http\Controllers\Tenancy\BuildingContextController;
+use App\Http\Controllers\Tenancy\OrganizationContextController;
+use App\Http\Controllers\Tenancy\TenantContextController;
 use Illuminate\Support\Facades\Route;
 
 Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
@@ -14,5 +17,9 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::put('devices/{deviceUuid}', [UserDeviceController::class, 'update'])
             ->whereUuid('deviceUuid')
             ->name('api.devices.update');
+
+        Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
+        Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');
+        Route::put('tenancy/building', [BuildingContextController::class, 'update'])->name('api.tenancy.building.update');
     });
 });

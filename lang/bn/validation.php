@@ -171,12 +171,14 @@ return [
 
     'attributes' => [
         'app_version' => 'অ্যাপের ভার্সন',
+        'building' => 'ভবন',
         'client_type' => 'ক্লায়েন্টের ধরন',
         'device_name' => 'ডিভাইসের নাম',
         'device_uuid' => 'ডিভাইস',
         'email' => 'ইমেইল',
         'locale' => 'ভাষা',
         'name' => 'নাম',
+        'organization' => 'প্রতিষ্ঠান',
         'password' => 'পাসওয়ার্ড',
         'password_confirmation' => 'পাসওয়ার্ড নিশ্চিতকরণ',
         'phone' => 'ফোন',

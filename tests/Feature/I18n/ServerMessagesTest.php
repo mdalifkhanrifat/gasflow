@@ -84,7 +84,7 @@ describe('server messages', function () {
 
         // Assert
         expect($bangla)->toBe(translationKeys('en', $file));
-    })->with(['auth', 'pagination', 'passwords', 'validation']);
+    })->with(['auth', 'pagination', 'passwords', 'tenancy', 'validation']);
 });
 
 /**

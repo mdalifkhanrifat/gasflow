@@ -7,8 +7,8 @@ use Illuminate\Contracts\Session\Session;
 /**
  * The access session a browser session belongs to, kept in the Laravel
  * session from sign-in to sign-out: its id, its user, its registered device
- * (if any), and when it was last marked as seen (a Unix time), so most
- * requests need no query.
+ * (if any), the organization it was last used in (if any), and when it was
+ * last marked as seen (a Unix time), so most requests need no query.
  */
 final readonly class TrackedAccessSession
 {
@@ -19,6 +19,7 @@ final readonly class TrackedAccessSession
         public int $userId,
         public int $seenAt,
         public ?int $deviceId = null,
+        public ?int $organizationId = null,
     ) {}
 
     public static function from(Session $session): ?self
@@ -31,25 +32,38 @@ final readonly class TrackedAccessSession
         }
 
         $deviceId = $value['device_id'] ?? null;
+        $organizationId = $value['organization_id'] ?? null;
 
-        return new self($value['id'], $value['user_id'], $value['seen_at'], is_int($deviceId) ? $deviceId : null);
+        return new self(
+            $value['id'],
+            $value['user_id'],
+            $value['seen_at'],
+            is_int($deviceId) ? $deviceId : null,
+            is_int($organizationId) ? $organizationId : null,
+        );
     }
 
     public function keepIn(Session $session): void
     {
         $session->put(self::SESSION_KEY, [
-            'id' => $this->id, 'user_id' => $this->userId, 'seen_at' => $this->seenAt, 'device_id' => $this->deviceId,
+            'id' => $this->id, 'user_id' => $this->userId, 'seen_at' => $this->seenAt,
+            'device_id' => $this->deviceId, 'organization_id' => $this->organizationId,
         ]);
     }
 
     public function seenAt(int $seenAt): self
     {
-        return new self($this->id, $this->userId, $seenAt, $this->deviceId);
+        return new self($this->id, $this->userId, $seenAt, $this->deviceId, $this->organizationId);
     }
 
     public function onDevice(int $deviceId): self
     {
-        return new self($this->id, $this->userId, $this->seenAt, $deviceId);
+        return new self($this->id, $this->userId, $this->seenAt, $deviceId, $this->organizationId);
+    }
+
+    public function inOrganization(?int $organizationId): self
+    {
+        return new self($this->id, $this->userId, $this->seenAt, $this->deviceId, $organizationId);
     }
 
     public static function forget(Session $session): void

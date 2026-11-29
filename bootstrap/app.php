@@ -5,7 +5,10 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureLicensed;
 use App\Http\Middleware\LifecycleContext;
 use App\Http\Middleware\RequestContext;
+use App\Http\Middleware\ResolveBuildingContext;
+use App\Http\Middleware\ResolveOrganizationContext;
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\SetPostgresTenantContext;
 use App\Http\Middleware\TrackAccessSession;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
@@ -39,8 +42,13 @@ return Application::configure(basePath: dirname(__DIR__))
             RequestContext::class,
             // The sign-in's access session (app.session_id), last seen once a minute.
             TrackAccessSession::class,
-            // Last, so the user and every context value are known before BEGIN.
+            // One transaction per request, the user and request values applied at BEGIN.
             LifecycleContext::class,
+            // Inside it: the organization from the user's active membership (never a
+            // client id), then app.organization_id, then a building of that organization.
+            ResolveOrganizationContext::class,
+            SetPostgresTenantContext::class,
+            ResolveBuildingContext::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -1,0 +1,250 @@
+<?php
+
+/**
+ * Inside its organization a request may work in one building: chosen by the
+ * user, kept in the server session, checked again on every request against
+ * the buildings the organization may access (its own, or an active grant in
+ * force today).
+ */
+
+use App\Models\Buildings\Building;
+use App\Models\User;
+use App\Services\Tenancy\TenantChoice;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\TestRecords;
+
+/**
+ * A member of a new organization, with the organization's id.
+ *
+ * @return array{User, int}
+ */
+function buildingContextMember(): array
+{
+    $organizationId = TestRecords::organization();
+    $user = User::factory()->create();
+    TestRecords::membership($organizationId, $user->id);
+
+    return [$user, $organizationId];
+}
+
+function chooseBuildingInSession(int $organizationId, int $buildingId): void
+{
+    test()->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $organizationId, 'building_id' => $buildingId]]);
+}
+
+function contextBuildingOf(User $user): ?string
+{
+    return test()->actingAs($user)->getJson('/api/v1/tenancy/context')->assertOk()->json('data.building.id');
+}
+
+function buildingPublicId(int $buildingId): string
+{
+    return (string) DB::table('buildings')->where('id', $buildingId)->value('public_id');
+}
+
+describe('resolving the building', function () {
+    it('works in the chosen building of the organization', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        $buildingId = TestRecords::building($organizationId);
+        $publicId = buildingPublicId($buildingId);
+        chooseBuildingInSession($organizationId, $buildingId);
+        useAppRole();
+
+        // Act
+        $building = contextBuildingOf($user);
+
+        // Assert
+        expect($building)->toBe($publicId);
+    });
+
+    it('covers all buildings without a choice', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        TestRecords::building($organizationId);
+        useAppRole();
+
+        // Act
+        $building = contextBuildingOf($user);
+
+        // Assert
+        expect($building)->toBeNull();
+    });
+
+    it('works in a building the organization holds an active grant for', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        $buildingId = TestRecords::building();
+        TestRecords::accessGrant($buildingId, $organizationId);
+        $publicId = buildingPublicId($buildingId);
+        chooseBuildingInSession($organizationId, $buildingId);
+        useAppRole();
+
+        // Act
+        $building = contextBuildingOf($user);
+
+        // Assert
+        expect($building)->toBe($publicId);
+    });
+
+    it('drops a building of another organization', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        chooseBuildingInSession($organizationId, TestRecords::building());
+        useAppRole();
+
+        // Act
+        $building = contextBuildingOf($user);
+
+        // Assert
+        expect($building)->toBeNull();
+    });
+
+    it('drops a building once its grant has ended', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        $buildingId = TestRecords::building();
+        TestRecords::accessGrant($buildingId, $organizationId, [
+            'valid_from' => today()->subMonth()->toDateString(),
+            'valid_to' => today()->subDay()->toDateString(),
+        ]);
+        chooseBuildingInSession($organizationId, $buildingId);
+        useAppRole();
+
+        // Act
+        $building = contextBuildingOf($user);
+
+        // Assert
+        expect($building)->toBeNull();
+    });
+
+    it('drops a building that is not available', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        $buildingId = TestRecords::building($organizationId, ['status' => 'suspended']);
+        chooseBuildingInSession($organizationId, $buildingId);
+        useAppRole();
+
+        // Act
+        $building = contextBuildingOf($user);
+
+        // Assert
+        expect($building)->toBeNull();
+    });
+
+    it('forgets a dropped building in the session', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        chooseBuildingInSession($organizationId, TestRecords::building());
+        useAppRole();
+
+        // Act
+        contextBuildingOf($user);
+
+        // Assert
+        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $organizationId, 'building_id' => null]);
+    });
+
+    it('does not carry a building into another organization', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        $otherId = TestRecords::organization();
+        TestRecords::membership($otherId, $user->id);
+        $buildingId = TestRecords::building($organizationId);
+        TestRecords::accessGrant($buildingId, $otherId);
+        $otherPublicId = (string) DB::table('organizations')->where('id', $otherId)->value('public_id');
+        chooseBuildingInSession($organizationId, $buildingId);
+        useAppRole();
+
+        // Act
+        $this->actingAs($user)->putJson('/api/v1/tenancy/organization', ['organization' => $otherPublicId])->assertNoContent();
+
+        // Assert
+        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $otherId, 'building_id' => null]);
+    });
+});
+
+describe('choosing a building', function () {
+    it('works in it from the next request', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        $buildingId = TestRecords::building($organizationId);
+        $publicId = buildingPublicId($buildingId);
+        useAppRole();
+
+        // Act
+        $this->actingAs($user)->putJson('/api/v1/tenancy/building', ['building' => $publicId])->assertNoContent();
+
+        // Assert
+        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $organizationId, 'building_id' => $buildingId]);
+    });
+
+    it('refuses a building of another organization', function () {
+        // Arrange
+        [$user] = buildingContextMember();
+        $publicId = buildingPublicId(TestRecords::building());
+        useAppRole();
+
+        // Act
+        $response = $this->actingAs($user)->putJson('/api/v1/tenancy/building', ['building' => $publicId]);
+
+        // Assert
+        $response->assertJsonValidationErrors(['building' => 'এই ভবনটি আপনার প্রতিষ্ঠানে পাওয়া যায় না।']);
+    });
+
+    it('refuses a building that is not available', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        $publicId = buildingPublicId(TestRecords::building($organizationId, ['status' => 'archived']));
+        useAppRole();
+
+        // Act
+        $response = $this->actingAs($user)->putJson('/api/v1/tenancy/building', ['building' => $publicId]);
+
+        // Assert
+        $response->assertJsonValidationErrors('building');
+    });
+
+    it('needs an organization first', function () {
+        // Arrange
+        $user = User::factory()->create();
+        $publicId = buildingPublicId(TestRecords::building());
+        useAppRole();
+
+        // Act
+        $response = $this->actingAs($user)->putJson('/api/v1/tenancy/building', ['building' => $publicId]);
+
+        // Assert
+        $response->assertJsonValidationErrors(['building' => 'আগে একটি প্রতিষ্ঠান বেছে নিন।']);
+    });
+
+    it('goes back to all buildings with none', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        chooseBuildingInSession($organizationId, TestRecords::building($organizationId));
+        useAppRole();
+
+        // Act
+        $this->actingAs($user)->putJson('/api/v1/tenancy/building', ['building' => null])->assertNoContent();
+
+        // Assert
+        expect(session(TenantChoice::SESSION_KEY))->toBe(['organization_id' => $organizationId, 'building_id' => null]);
+    });
+});
+
+describe('buildings an organization may access', function () {
+    it('are its own and those under an active grant, also past row-level security', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        $ownId = TestRecords::building($organizationId);
+        $grantedId = TestRecords::building();
+        TestRecords::accessGrant($grantedId, $organizationId);
+        TestRecords::building();
+
+        // Act
+        $ids = Building::query()->accessibleBy($organizationId)->orderBy('id')->pluck('id')->all();
+
+        // Assert
+        expect($ids)->toBe([$ownId, $grantedId]);
+    });
+});

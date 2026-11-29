@@ -44,6 +44,29 @@ final class DatabaseContext
     }
 
     /**
+     * The value set for a key, or null when it is empty or not set.
+     */
+    public function get(string $key): ?string
+    {
+        self::assertKey($key);
+
+        $value = $this->values[$key] ?? '';
+
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * Set one value and write it at once, local to the current transaction
+     * (a value only known inside the request's transaction, such as the
+     * organization resolved from the user's memberships).
+     */
+    public function put(string $key, string|int|float|null $value): void
+    {
+        $this->set($key, $value);
+        $this->write([$key => $this->values[$key]]);
+    }
+
+    /**
      * @param  array<string, string|int|float|null>  $values
      */
     public function merge(array $values): self
