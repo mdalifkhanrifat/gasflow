@@ -212,6 +212,7 @@ page `/invitations/{membership}?user=…&expires=…&signature=…`. The page as
 invited user before sign-in) and accepts with `PUT`: a new user sends a name
 and a password (the link proves the email) and is signed in; an existing user
 signs in first. Accepting is the invitee's own step (`invited` → `active`).
+The Vue page is `pages/auth/AcceptInvitation.vue` (a public route).
 Inviting again while invited sends a new link
 (`POST /api/v1/tenancy/memberships/{membership}/invitation` too); a member
 or a removed member is not invited again.

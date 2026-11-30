@@ -57,6 +57,12 @@ const router = createRouter({
             meta: { public: true, guestOnly: true },
         },
         {
+            path: '/invitations/:membership',
+            name: 'accept-invitation',
+            component: () => import('@/pages/auth/AcceptInvitation.vue'),
+            meta: { public: true },
+        },
+        {
             path: '/two-factor/setup',
             name: 'two-factor-setup',
             component: () => import('@/pages/auth/TwoFactorSetup.vue'),
