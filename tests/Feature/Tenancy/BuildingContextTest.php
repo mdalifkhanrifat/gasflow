@@ -372,6 +372,20 @@ describe('the buildings to choose from', function () {
         expect($names)->toBe(['Granted']);
     });
 
+    it('tell the own buildings from the granted ones', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        TestRecords::building($organizationId, ['name' => 'Own']);
+        TestRecords::accessGrant(TestRecords::building(null, ['name' => 'Granted']), $organizationId);
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $organizationId, 'building_id' => null]]);
+
+        // Act
+        $buildings = $this->actingAs($user)->getJson('/api/v1/tenancy/buildings')->json('data');
+
+        // Assert
+        expect(array_column($buildings, 'owned', 'name'))->toBe(['Granted' => false, 'Own' => true]);
+    });
+
     it('are none without an organization', function () {
         // Arrange
         $user = User::factory()->create();
