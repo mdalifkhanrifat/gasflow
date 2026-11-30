@@ -79,7 +79,7 @@ and packages expect it there.
 | Domain           | Files                                                                                                                                                                                                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session, who must use two-factor), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password; Fortify's two-factor steps: new secret, confirmation with its limit, turning off, a used recovery code; the super admin's two-factor reset), `Policies/UserPolicy`, `Console/Commands/Identity` (the console two-factor reset), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`GET /api/v1/me`, `PUT /api/v1/devices/{uuid}`, the two-factor challenge request), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out; second factor, remember token and audit entries of two-factor), `Http/Middleware/TrackAccessSession`, `RequireRecentPassword`, `RequireTwoFactorEnrolment`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes under `/api/v1/auth`, active users only, two-factor limits and bindings) |
-| `Tenancy`        | `Services/Tenancy` (the request's organization and building, the choice kept in the Laravel session), `Models/Tenancy` (organization membership), `Policies/Tenancy`, `Actions/Tenancy` (choose an organization or building, platform staff switch in and out), `Http/Middleware/ResolveOrganizationContext` + `SetPostgresTenantContext` + `ResolveBuildingContext`, `Http/Controllers/Tenancy` + `Requests/Tenancy` + `Resources/Tenancy` (`/api/v1/tenancy/...`) |
+| `Tenancy`        | `Services/Tenancy` (the request's organization and building, the choice kept in the Laravel session, the signed invitation link), `Models/Tenancy` (organization membership), `Policies/Tenancy`, `Actions/Tenancy` (choose an organization or building, platform staff switch in and out, invite a member, open and accept an invitation), `Notifications/Tenancy` (the invitation email), `Http/Middleware/ResolveOrganizationContext` + `SetPostgresTenantContext` + `ResolveBuildingContext`, `Http/Controllers/Tenancy` + `Requests/Tenancy` + `Resources/Tenancy` (`/api/v1/tenancy/...`) |
 | `Authorization`  | `Services/Authorization/Permissions` (the request user's permission codes from the database lookup), the Gate for every code (`Providers/AppServiceProvider`), `Policies/<Domain>/` (organization, membership, building)                                                                                       |
 | `Organizations`  | `Models/Organizations` (organization), `Resources/Organizations`, `Policies/Organizations`                                                                                                                                                                                                                    |
 | `Buildings`      | `Models/Buildings` (building), `Resources/Buildings`, `Policies/Buildings`                                                                                                                                                                                                                                   |
@@ -191,6 +191,21 @@ there (an organization role, or a building role in that building;
 `BuildingPolicy`); without one the request covers all of the organization's
 buildings. `GET /api/v1/tenancy/context` shows both
 (`Services/Tenancy/TenantContext`, the request's checked context).
+
+People join an organization by invitation (D64-1, D65):
+`POST /api/v1/tenancy/memberships` (email, optional name, organization role
+codes; `membership.invite`, and `membership.assign_role` for roles) makes an
+unknown email an invited user with an unusable password, adds an invited
+membership (its inviter from the request) and emails a signed link
+(`Services/Tenancy/InvitationLink`, seven days, relative signature) to the Vue
+page `/invitations/{membership}?user=…&expires=…&signature=…`. The page asks
+`GET /api/v1/invitations/{membership}` with the same query (read as the
+invited user before sign-in) and accepts with `PUT`: a new user sends a name
+and a password (the link proves the email) and is signed in; an existing user
+signs in first. Accepting is the invitee's own step (`invited` → `active`).
+Inviting again while invited sends a new link
+(`POST /api/v1/tenancy/memberships/{membership}/invitation` too); a member
+or a removed member is not invited again.
 
 Platform staff holding `platform.organization_switch` switch into one
 organization with `PUT /api/v1/tenancy/platform-switch` and leave with

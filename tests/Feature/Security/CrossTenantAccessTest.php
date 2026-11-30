@@ -12,6 +12,7 @@
 use App\Models\User;
 use App\Services\Tenancy\TenantChoice;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Tests\Support\TestRecords;
 
@@ -74,6 +75,8 @@ const REVIEWED_API_ROUTES = [
     'POST api/v1/auth/user/two-factor-recovery-codes' => 'signed-in user, own two-factor, recent password',
     'GET|HEAD api/v1/auth/user/two-factor-secret-key' => 'signed-in user, own two-factor, recent password',
     'PUT api/v1/devices/{deviceUuid}' => 'signed-in user, own devices (DeviceRegistrationTest)',
+    'GET|HEAD api/v1/invitations/{membership}' => 'signed link of the invited user, read as that user (InvitationsTest)',
+    'PUT api/v1/invitations/{membership}' => 'signed link of the invited user; an existing user signed in as themselves (InvitationsTest)',
     'GET|HEAD api/v1/locale' => 'anyone',
     'PUT api/v1/locale' => 'anyone, own session',
     'GET|HEAD api/v1/me' => 'signed-in user, own data',
@@ -81,6 +84,8 @@ const REVIEWED_API_ROUTES = [
     'POST api/v1/users/{user}/two-factor-reset' => 'platform super admin with platform.two_factor_reset, recent password, users they created or members of the switched organization (TwoFactorResetTest, below)',
     'PUT api/v1/tenancy/building' => 'signed-in user, buildings of the context organization they work in (below)',
     'GET|HEAD api/v1/tenancy/context' => 'signed-in user, own context',
+    'POST api/v1/tenancy/memberships' => 'membership.invite in the context organization (InvitationsTest)',
+    'POST api/v1/tenancy/memberships/{membership}/invitation' => 'membership.invite, invited memberships of the context organization (below)',
     'PUT api/v1/tenancy/organization' => 'signed-in user, own memberships (below)',
     'PUT api/v1/tenancy/platform-switch' => 'platform staff with platform.organization_switch (below)',
     'DELETE api/v1/tenancy/platform-switch' => 'signed-in user, own switch',
@@ -209,6 +214,25 @@ describe('an identifier of another organization', function () {
         DB::statement('RESET ROLE');
         expect($answers[0])->toBe($answers[1])
             ->and(DB::table('users')->where('id', $foreign->id)->value('two_factor_confirmed_at'))->not->toBeNull();
+    })->with('access layers');
+
+    it('gets the answer of an unknown membership when a new invitation link is asked for it', function (bool $rowLevelSecurity) {
+        // Arrange
+        Notification::fake();
+        $pair = tenantPair();
+        $foreignInvitation = TestRecords::membership($pair['other'], User::factory()->create()->id, 'invited');
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $pair['own'], 'building_id' => null]]);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $answers = array_map(
+            fn (int $id) => $this->actingAs($pair['user'])->postJson("/api/v1/tenancy/memberships/{$id}/invitation")->assertNotFound()->json(),
+            [$foreignInvitation, 999999999],
+        );
+
+        // Assert
+        expect($answers[0])->toBe($answers[1]);
+        Notification::assertNothingSent();
     })->with('access layers');
 
     it('shows nothing of that organization in the current user', function (bool $rowLevelSecurity) {

@@ -68,6 +68,18 @@ class User extends Authenticatable implements HasLocalePreference
     }
 
     /**
+     * The id of the user with this email, whoever may see them: asked
+     * through the sign-in lookup (an invitation names a person by email,
+     * D64-1). Only the id, never the row.
+     */
+    public static function idForEmail(string $email): ?int
+    {
+        $id = DB::scalar('select auth_user_id_for_email(?)', [mb_strtolower(trim($email))]);
+
+        return is_int($id) ? $id : null;
+    }
+
+    /**
      * Fortify's hook after a recovery code let the user in: the code is
      * removed, not replaced (D63).
      *
