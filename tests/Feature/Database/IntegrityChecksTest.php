@@ -162,7 +162,7 @@ describe('integrity lookups (D59, D61, D62, D63)', function () {
         // Assert
         expect($lookups->all())->toBe([
             'app_current_user_has_platform_role', 'app_current_user_is_platform_admin', 'app_current_user_permissions',
-            'app_current_user_requires_mfa', 'auth_user_id_for_email', 'platform_switch_organization_id',
+            'app_current_user_requires_mfa', 'auth_user_id_for_email', 'organization_id_for_public_id', 'platform_switch_organization_id',
         ]);
     });
 });

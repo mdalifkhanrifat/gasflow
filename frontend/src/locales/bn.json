@@ -354,7 +354,7 @@
     "users.restore": "আবার চালু করুন",
     "users.revoked": "বাদ দিন",
     "users.revoked_title": "এই সদস্যকে বাদ দেবেন?",
-    "users.revoked_message": "{name} স্থায়ীভাবে এই প্রতিষ্ঠান থেকে বাদ পড়বেন। আপাতত আবার আমন্ত্রণ জানানো যাবে না।",
+    "users.revoked_message": "{name} এই প্রতিষ্ঠান থেকে বাদ পড়বেন। পরে আবার আমন্ত্রণ জানানো যাবে।",
     "roles.platform.super_admin": "প্ল্যাটফর্ম সুপার অ্যাডমিন",
     "roles.organization.admin": "প্রতিষ্ঠানের প্রশাসক",
     "roles.organization.vendor_staff": "গ্যাস বিক্রেতার কর্মী",

@@ -154,6 +154,24 @@ describe('inviting', function () {
         Notification::assertSentTimes(MembershipInvitation::class, 2);
     });
 
+    it('invites a removed member again, with the new roles', function () {
+        // Arrange
+        $former = User::factory()->create(['email' => INVITEE_EMAIL]);
+        $membershipId = TestRecords::membership($this->organizationId, $former->id, 'revoked');
+        TestRecords::membershipRole($membershipId, 'organization.admin');
+        asInvitingAdmin();
+
+        // Act
+        invite()->assertCreated();
+
+        // Assert
+        $membership = membershipOf($former->id);
+        $roles = DB::table('membership_roles')->join('roles', 'roles.id', '=', 'membership_roles.role_id')
+            ->where('membership_id', $membershipId)->pluck('roles.code')->all();
+        expect([$membership->id, $membership->status, $membership->invited_by, $roles])
+            ->toBe([$membershipId, 'invited', $this->admin->id, ['organization.vendor_staff']]);
+    });
+
     it('refuses a member', function () {
         // Arrange
         asInvitingAdmin();

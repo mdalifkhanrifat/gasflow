@@ -186,6 +186,18 @@ describe('an invitation (D65-1)', function () {
         expect(fn () => DB::table('organization_memberships')->where('id', $this->invitationId)->update(['status' => 'active']))
             ->toThrow(QueryException::class, 'Status transition revoked -> active is not allowed for organization_memberships');
     });
+
+    it('is sent again to a removed member (V7.33)', function () {
+        // Arrange
+        DB::table('organization_memberships')->where('id', $this->invitationId)->update(['status' => 'revoked']);
+        actInStaffWorld($this->world);
+
+        // Act
+        DB::table('organization_memberships')->where('id', $this->invitationId)->update(['status' => 'invited']);
+
+        // Assert
+        expect(DB::table('organization_memberships')->where('id', $this->invitationId)->value('status'))->toBe('invited');
+    });
 });
 
 describe('organization roles', function () {

@@ -118,7 +118,7 @@ describe('the role matrix (D62-3)', function () {
         expect($held)->toBe($expected);
     })->with([
         'super admin' => ['platform.super_admin', [
-            'organization.view', 'organization.create', 'role.view', 'platform_role.assign', 'platform.organization_switch',
+            'organization.view', 'organization.create', 'role.view', 'platform_role.assign', 'platform.organization_switch', 'membership.view',
             'platform.two_factor_reset',
         ]],
         'organization admin' => ['organization.admin', [

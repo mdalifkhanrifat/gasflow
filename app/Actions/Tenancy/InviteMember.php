@@ -21,7 +21,8 @@ use Illuminate\Validation\ValidationException;
  * the organization's context, so the database checks membership.invite and
  * membership.assign_role (or, for an organization without an admin, the
  * super admin's bootstrap). Inviting someone again while invited only sends
- * a new link; a member or a removed member is not invited again.
+ * a new link; a removed member is invited again on the same membership
+ * (V7.33); an active or suspended member is not invited.
  */
 final class InviteMember
 {
@@ -43,6 +44,10 @@ final class InviteMember
                 ->where('organization_id', $organization->id)
                 ->where('user_id', $userId)
                 ->first();
+
+            if ($existing?->status === 'revoked') {
+                return $this->inviteAgain($existing, $roleCodes);
+            }
 
             if ($existing !== null && $existing->status !== 'invited') {
                 throw ValidationException::withMessages(['email' => __('tenancy.already_member')]);
@@ -88,21 +93,44 @@ final class InviteMember
     }
 
     /**
+     * A removed member is invited again on the same membership (revoked ->
+     * invited, V7.33), by the request's user, with the roles of this
+     * invitation.
+     *
+     * @param  list<string>  $roleCodes
+     */
+    private function inviteAgain(OrganizationMembership $membership, array $roleCodes): OrganizationMembership
+    {
+        $membership->forceFill(['status' => 'invited', 'invited_by' => $this->database->get('user_id'), 'joined_at' => null])->save();
+        DB::table('membership_roles')->where('membership_id', $membership->id)->delete();
+        $this->giveRoles($membership, $roleCodes);
+
+        return $membership;
+    }
+
+    /**
      * @param  list<string>  $roleCodes
      */
     private function newMembership(Organization $organization, int $userId, array $roleCodes): OrganizationMembership
     {
         $membership = new OrganizationMembership;
         $membership->forceFill(['organization_id' => $organization->id, 'user_id' => $userId, 'status' => 'invited'])->save();
+        $this->giveRoles($membership, $roleCodes);
 
+        return $membership;
+    }
+
+    /**
+     * @param  list<string>  $roleCodes
+     */
+    private function giveRoles(OrganizationMembership $membership, array $roleCodes): void
+    {
         foreach ($roleCodes as $code) {
             DB::table('membership_roles')->insert([
                 'membership_id' => $membership->id,
                 'role_id' => DB::table('roles')->where('code', $code)->where('scope', 'organization')->value('id'),
             ]);
         }
-
-        return $membership;
     }
 
     /**

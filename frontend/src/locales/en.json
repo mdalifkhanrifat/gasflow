@@ -354,7 +354,7 @@
     "users.restore": "Restore",
     "users.revoked": "Remove",
     "users.revoked_title": "Remove this member?",
-    "users.revoked_message": "{name} leaves this organization for good. Inviting again is not possible yet.",
+    "users.revoked_message": "{name} leaves this organization. They can be invited again later.",
     "roles.platform.super_admin": "Platform super admin",
     "roles.organization.admin": "Organization admin",
     "roles.organization.vendor_staff": "Gas vendor staff",

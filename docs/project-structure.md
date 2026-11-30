@@ -214,8 +214,9 @@ and a password (the link proves the email) and is signed in; an existing user
 signs in first. Accepting is the invitee's own step (`invited` → `active`).
 The Vue page is `pages/auth/AcceptInvitation.vue` (a public route).
 Inviting again while invited sends a new link
-(`POST /api/v1/tenancy/memberships/{membership}/invitation` too); a member
-or a removed member is not invited again.
+(`POST /api/v1/tenancy/memberships/{membership}/invitation` too); a removed
+member is invited again on the same membership (`revoked` → `invited`,
+V7.33); an active or suspended member is not invited.
 
 The members of the request's organization (Users & Roles):
 `GET /api/v1/tenancy/memberships` (`membership.view`; searched by name and
@@ -530,7 +531,15 @@ and it never changes once saved.
   D62): `000101` the RBAC catalogue read-only at runtime, `000102` the Phase 4
   permissions and the role matrix, `000103` the permission lookup and the
   generic permission rule, `000104` permissions for membership and building
-  access writes.
+  access writes. Two-factor (V7.31, D63): `000105`–`000108`. Phase 4E
+  (V7.32, D65): `000109` users changed only by themselves (generic
+  `ownRowOnly()`), `000110` access sessions written by their user, `000111`
+  the invitee's own step (generic `ownTransition()`, membership transitions),
+  `000112` the super admin's first-admin bootstrap
+  (`permissions.bootstrap_permission_code`), `000113` the two-factor reset
+  permission and inviters from the request; (V7.33, D66) `000114` the
+  grantee lookup `organization_id_for_public_id()`, the super admin's
+  `membership.view` and re-invitation of a removed member.
 - Data every environment needs (statuses, catalogues, permissions, system
   roles) is seeded by a migration. Laravel seeders are for development and
   demo data only, and they write tenant rows in each organization's context

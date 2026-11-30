@@ -143,7 +143,7 @@ describe('the permissions of the current user', function () {
         $codes = currentPermissions();
 
         // Assert
-        expect($codes)->toBe(['organization.create', 'organization.view', 'platform.organization_switch', 'platform.two_factor_reset', 'platform_role.assign', 'role.view']);
+        expect($codes)->toBe(['membership.view', 'organization.create', 'organization.view', 'platform.organization_switch', 'platform.two_factor_reset', 'platform_role.assign', 'role.view']);
     });
 
     it('lose an organization role while the membership is not active', function (string $table, array $change) {

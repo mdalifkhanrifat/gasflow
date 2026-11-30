@@ -63,7 +63,7 @@ describe('the super admin in an organization without an admin', function () {
         $codes = heldCodes();
 
         // Assert
-        expect($codes)->toBe(['organization.create', 'organization.view', 'platform.organization_switch', 'platform.two_factor_reset', 'platform_role.assign', 'role.view']);
+        expect($codes)->toBe(['membership.view', 'organization.create', 'organization.view', 'platform.organization_switch', 'platform.two_factor_reset', 'platform_role.assign', 'role.view']);
     });
 
     it('holds them again once the only admin is revoked', function () {

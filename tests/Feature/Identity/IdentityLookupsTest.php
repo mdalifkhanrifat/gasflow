@@ -252,3 +252,48 @@ describe('whether the context user holds a platform role (D61)', function () {
         expect($has)->toBeFalse();
     });
 });
+
+describe('the organization of a public id (D66, V7.33)', function () {
+    it('is found by any signed-in user, past row-level security', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        $publicId = (string) DB::table('organizations')->where('id', $organizationId)->value('public_id');
+        setDatabaseContext(['user_id' => TestRecords::user(), 'organization_id' => '']);
+        useAppRole();
+
+        // Act
+        $found = DB::scalar('select organization_id_for_public_id(?)', [$publicId]);
+
+        // Assert
+        expect($found)->toBe($organizationId);
+    });
+
+    it('is not found without a user', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        $publicId = (string) DB::table('organizations')->where('id', $organizationId)->value('public_id');
+        setDatabaseContext(['user_id' => '', 'organization_id' => '']);
+        useAppRole();
+
+        // Act
+        $found = DB::scalar('select organization_id_for_public_id(?)', [$publicId]);
+
+        // Assert
+        expect($found)->toBeNull();
+    });
+
+    it('is not found once deleted', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        DB::table('organizations')->where('id', $organizationId)->update(['is_deleted' => true]);
+        $publicId = (string) DB::table('organizations')->where('id', $organizationId)->value('public_id');
+        setDatabaseContext(['user_id' => TestRecords::user()]);
+        useAppRole();
+
+        // Act
+        $found = DB::scalar('select organization_id_for_public_id(?)', [$publicId]);
+
+        // Assert
+        expect($found)->toBeNull();
+    });
+});

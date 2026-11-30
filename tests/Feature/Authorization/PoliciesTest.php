@@ -118,7 +118,7 @@ describe('the RBAC matrix', function () {
         'caretaker' => ['building.caretaker', ['work in own building']],
         'member without a role' => ['organization.test_role', []],
         'super admin switched in (only reads)' => ['platform.super_admin', [
-            'view own organization', 'work in own building', 'work in a second building',
+            'view own organization', 'list members', 'view a member', 'work in own building', 'work in a second building',
         ]],
     ]);
 
