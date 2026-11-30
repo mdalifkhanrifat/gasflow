@@ -49,6 +49,7 @@ export const navigation = [
                 label: 'navigation.organizations',
                 icon: Building2,
                 route: 'organizations',
+                permission: ['organization.view', 'organization.create'],
             },
             { label: 'navigation.access', icon: KeyRound },
             { label: 'navigation.plans', icon: Package },
@@ -119,6 +120,8 @@ export interface SearchEntry {
         | 'profile.title';
     route?: string;
     group?: (typeof navigation)[number]['label'];
+    // The codes that open it (any one); see useCan().
+    permission?: readonly string[];
 }
 
 export const searchableNavigation: readonly SearchEntry[] = [

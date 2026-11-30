@@ -3,15 +3,24 @@ import { Search } from '@lucide/vue';
 import { computed, ref, useTemplateRef } from 'vue';
 import { useRouter } from 'vue-router';
 import UiInput from '@/components/ui/UiInput.vue';
+import { useCan } from '@/composables/useCan';
 import { locales, useLocale } from '@/composables/useLocale';
-import { searchableNavigation, type SearchEntry } from '@/config/navigation';
+import {
+    searchableNavigation as allEntries,
+    type SearchEntry,
+} from '@/config/navigation';
 
 const emit = defineEmits<{ navigate: []; reveal: [entry: SearchEntry] }>();
 const input = useTemplateRef('input');
 defineExpose({ focus: () => input.value?.focus() });
 
 const { t } = useLocale();
+const { can } = useCan();
 const router = useRouter();
+// Pages the user may open, and the pages still to come (no route yet).
+const searchableNavigation = computed(() =>
+    allEntries.filter((entry) => !entry.route || can(entry.permission)),
+);
 const query = ref('');
 const focused = ref(false);
 const term = computed(() => query.value.trim().replace(/\s+/g, ' '));
@@ -27,7 +36,7 @@ const recordRoute = computed(() => {
 const normalize = (value: string) => value.normalize().toLocaleLowerCase();
 const matches = computed(() => {
     if (recordRoute.value) {
-        return searchableNavigation.filter(
+        return searchableNavigation.value.filter(
             (entry) => entry.route === recordRoute.value,
         );
     }
@@ -36,7 +45,7 @@ const matches = computed(() => {
     const exact: SearchEntry[] = [];
     const partial: SearchEntry[] = [];
 
-    for (const entry of searchableNavigation) {
+    for (const entry of searchableNavigation.value) {
         const labels = locales.map((language) =>
             normalize(t(entry.label, language)),
         );

@@ -10,6 +10,7 @@ import {
     forgetCurrentUser,
     useAuth,
 } from '@/composables/useAuth';
+import { useCan } from '@/composables/useCan';
 import { useLocale } from '@/composables/useLocale';
 import { useToast } from '@/composables/useToast';
 import ServiceNotice from '@/pages/errors/ServiceNotice.vue';
@@ -22,6 +23,8 @@ declare module 'vue-router' {
         guestOnly?: boolean;
         statusScreen?: boolean;
         navigationRoute?: string;
+        // Any one of these codes opens the page (useCan); else access denied.
+        permission?: readonly string[];
     }
 }
 
@@ -83,6 +86,7 @@ const router = createRouter({
             path: '/organizations',
             name: 'organizations',
             component: () => import('@/pages/organizations/Index.vue'),
+            meta: { permission: ['organization.view', 'organization.create'] },
         },
         {
             path: '/billing/cycles',
@@ -152,7 +156,7 @@ router.beforeEach(async (to) => {
             : afterSignInTarget(to.query.redirect);
     }
 
-    return true;
+    return useCan().can(to.meta.permission) ? true : { name: 'access-denied' };
 });
 
 // Failures every page shares: an ended sign-in (401) goes back to the

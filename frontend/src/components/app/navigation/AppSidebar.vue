@@ -11,6 +11,7 @@ import { useRoute } from 'vue-router';
 import BrandLogo from '@/components/app/BrandLogo.vue';
 import SidebarSearch from '@/components/app/navigation/SidebarSearch.vue';
 import { useAuth } from '@/composables/useAuth';
+import { useCan } from '@/composables/useCan';
 import { useLocale } from '@/composables/useLocale';
 import {
     dashboardNavigationItem,
@@ -31,6 +32,16 @@ const sidebarNav = useTemplateRef<HTMLElement>('sidebarNav');
 defineExpose({ focusSearch: () => search.value?.focus() });
 
 const { currentUser } = useAuth();
+const { can } = useCan();
+// A page the user may not open is left out; pages still to come stay listed.
+const groups = computed(() =>
+    navigation.map((group) => ({
+        ...group,
+        items: group.items.filter(
+            (item) => !('permission' in item) || can(item.permission),
+        ),
+    })),
+);
 const accountRole = computed(() =>
     currentUser.value?.platform_roles.length
         ? t('navigation.platform_admin')
@@ -134,7 +145,7 @@ async function revealSearchItem(entry: SearchEntry): Promise<void> {
                 @reveal="revealSearchItem"
             />
             <section
-                v-for="(group, index) in navigation"
+                v-for="(group, index) in groups"
                 :key="group.label"
                 class="sidebar-group"
             >
