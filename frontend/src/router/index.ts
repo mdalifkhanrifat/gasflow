@@ -54,6 +54,11 @@ const router = createRouter({
             meta: { public: true, guestOnly: true },
         },
         {
+            path: '/two-factor/setup',
+            name: 'two-factor-setup',
+            component: () => import('@/pages/auth/TwoFactorSetup.vue'),
+        },
+        {
             path: '/error/403',
             name: 'access-denied',
             component: ServiceNotice,
@@ -130,18 +135,30 @@ router.beforeEach(async (to) => {
     }
 
     await ensureCurrentUser();
-    const { isSignedIn } = useAuth();
+    const { isSignedIn, needsTwoFactor } = useAuth();
 
     if (to.meta.guestOnly) {
         return isSignedIn.value ? afterSignInTarget(to.query.redirect) : true;
     }
 
-    return isSignedIn.value ? true : signInRoute(to.fullPath);
+    if (!isSignedIn.value) {
+        return signInRoute(to.fullPath);
+    }
+
+    // A role that requires two-factor reaches only its setup until it is on (D63).
+    if (needsTwoFactor.value !== (to.name === 'two-factor-setup')) {
+        return needsTwoFactor.value
+            ? { name: 'two-factor-setup', query: { redirect: to.fullPath } }
+            : afterSignInTarget(to.query.redirect);
+    }
+
+    return true;
 });
 
 // Failures every page shares: an ended sign-in (401) goes back to the
-// sign-in page and returns afterwards; a locked license (423 without a
-// reason) only reads, which a toast says once.
+// sign-in page and returns afterwards; a required admin without two-factor
+// (403 `two_factor_required`) goes to its setup; a locked license (423
+// without a reason) only reads, which a toast says once.
 onApiFailure((error) => {
     const route = router.currentRoute.value;
 
@@ -150,6 +167,15 @@ onApiFailure((error) => {
         if (!route.meta.public) {
             void router.push(signInRoute(route.fullPath));
         }
+    } else if (
+        error.status === 403 &&
+        error.reason === 'two_factor_required' &&
+        route.name !== 'two-factor-setup'
+    ) {
+        void router.push({
+            name: 'two-factor-setup',
+            query: { redirect: route.fullPath },
+        });
     } else if (error.status === 423 && error.reason === null) {
         useToast().notify(useLocale().t('auth.license_locked'), 'warning');
     }

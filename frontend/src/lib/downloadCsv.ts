@@ -5,9 +5,24 @@ export function downloadCsv(
     const content = rows
         .map((row) => row.map(escapeCell).join(','))
         .join('\r\n');
-    const url = URL.createObjectURL(
+    downloadFile(
+        filename,
         new Blob(['\uFEFF', content], { type: 'text/csv;charset=utf-8' }),
     );
+}
+
+// Plain text lines, such as recovery codes to keep.
+export function downloadText(filename: string, lines: readonly string[]): void {
+    downloadFile(
+        filename,
+        new Blob([lines.join('\r\n') + '\r\n'], {
+            type: 'text/plain;charset=utf-8',
+        }),
+    );
+}
+
+function downloadFile(filename: string, blob: Blob): void {
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;

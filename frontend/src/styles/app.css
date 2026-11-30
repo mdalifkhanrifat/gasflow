@@ -734,6 +734,12 @@
         accent-color: var(--primary);
     }
 
+    /* The two-factor QR code (an SVG from the server with its own light background). */
+    .two-factor-qr svg {
+        inline-size: 12rem;
+        block-size: auto;
+    }
+
     /* Shared action buttons and record links. */
     .ui-button-icon {
         @apply inline-grid place-items-center rounded-control border border-line bg-surface enabled:hover:bg-surface-muted disabled:opacity-50;

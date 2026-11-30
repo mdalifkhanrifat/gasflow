@@ -822,7 +822,13 @@ failure to `onApiFailure()` listeners and `ApiError.reason` tells answers
 with the same status apart; the router's listener sends an ended sign-in
 (401) to the sign-in page and shows a locked license (423 without a reason)
 once. A 419 (CSRF token of an ended session) gets one fresh token and one
-retry.
+retry. A user whose role requires two-factor and has not turned it on
+reaches only `/two-factor/setup` (the guard, and the listener for a 403
+`two_factor_required`), then goes on to the page asked for. Turning it on is
+`components/app/auth/TwoFactorEnrolment.vue` with
+`composables/useTwoFactorSetup.ts`: the password when it is not recent (423
+`password_confirmation_required`), the QR code and key, the first code, then
+the recovery codes to copy or download (`downloadText()`).
 
 Forms build each field with `components/app/forms/FormField.vue`: it renders
 the label, hint and error and hands the control its `id`, `aria-invalid` and
