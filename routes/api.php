@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Authorization\RoleController;
 use App\Http\Controllers\I18n\LocaleController;
+use App\Http\Controllers\Identity\AccountDeviceController;
+use App\Http\Controllers\Identity\AccountSessionController;
 use App\Http\Controllers\Identity\CurrentUserController;
 use App\Http\Controllers\Identity\TwoFactorResetController;
 use App\Http\Controllers\Identity\UserDeviceController;
@@ -30,6 +32,14 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
 
     Route::middleware('auth')->group(function (): void {
         Route::get('me', [CurrentUserController::class, 'show'])->name('api.me.show');
+        Route::get('me/sessions', [AccountSessionController::class, 'index'])->name('api.me.sessions.index');
+        Route::delete('me/sessions/{session}', [AccountSessionController::class, 'destroy'])
+            ->whereNumber('session')
+            ->name('api.me.sessions.destroy');
+        Route::get('me/devices', [AccountDeviceController::class, 'index'])->name('api.me.devices.index');
+        Route::delete('me/devices/{deviceUuid}', [AccountDeviceController::class, 'destroy'])
+            ->whereUuid('deviceUuid')
+            ->name('api.me.devices.destroy');
 
         Route::put('devices/{deviceUuid}', [UserDeviceController::class, 'update'])
             ->whereUuid('deviceUuid')

@@ -177,6 +177,7 @@ return [
         'building' => 'ভবন',
         'client_type' => 'ক্লায়েন্টের ধরন',
         'code' => 'কোড',
+        'current_password' => 'বর্তমান পাসওয়ার্ড',
         'default_locale' => 'ডিফল্ট ভাষা',
         'device_name' => 'ডিভাইসের নাম',
         'device_uuid' => 'ডিভাইস',

@@ -265,7 +265,14 @@ change stamps and trail point at it), `last_seen_at` touched at most once a
 minute, ended by sign-out. A sign-in from the remember-me cookie is a new
 session with the login method `token`. A session that is no longer open
 (revoked, ended by a two-factor reset) signs its next request out
-(`TrackAccessSession`, before `auth` in the middleware priority). Only its user writes a session; the
+(`TrackAccessSession`, before `auth` in the middleware priority). The Profile
+page lists the user's own open sessions (`GET /api/v1/me/sessions`, this one
+first) and devices (`GET /api/v1/me/devices`) and signs out elsewhere
+(`DELETE …/sessions/{id}`, `DELETE …/devices/{uuid}` revokes the device and
+its sessions; `Actions/Identity/RevokeAccess`), renewing the remember-me
+token; the current session and device are left to sign-out. A password is
+changed with the current one (`PUT /api/v1/auth/user/password`, Fortify,
+`UpdateUserPassword`). Only its user writes a session; the
 organization's sessions are visible to a holder of `membership.view` there
 (V7.32, D65).
 

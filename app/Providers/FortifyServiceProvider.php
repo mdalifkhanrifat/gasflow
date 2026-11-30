@@ -7,6 +7,7 @@ use App\Actions\Identity\FinishPasswordReset;
 use App\Actions\Identity\ResetUserPassword;
 use App\Actions\Identity\StartTwoFactorEnrolment;
 use App\Actions\Identity\TurnOffTwoFactor;
+use App\Actions\Identity\UpdateUserPassword;
 use App\Http\Requests\Identity\TwoFactorChallengeRequest;
 use App\Http\Responses\Identity\FailedTwoFactorChallengeResponse;
 use App\Http\Responses\Identity\PasswordResetLinkResponse;
@@ -84,6 +85,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::authenticateUsing($this->authenticate(...));
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
+        Fortify::updateUserPasswordsUsing(UpdateUserPassword::class);
 
         // The link opens the Vue app's page, always on the configured address,
         // never on the Host header of the request that asked for it.
