@@ -276,3 +276,103 @@ describe('building access check', function () {
         expect($allowed)->toBeFalse();
     });
 });
+
+/**
+ * A grant of an owner's building to a grantee, both named.
+ *
+ * @return array{owner: int, ownerPublicId: string, grantee: int, granteePublicId: string, grant: int}
+ */
+function namedGrant(): array
+{
+    $ownerId = TestRecords::organization(['name' => 'Lake View Owners']);
+    $granteeId = TestRecords::organization(['name' => 'Northstar Gas Services']);
+
+    return [
+        'owner' => $ownerId,
+        'ownerPublicId' => (string) DB::table('organizations')->where('id', $ownerId)->value('public_id'),
+        'grantee' => $granteeId,
+        'granteePublicId' => (string) DB::table('organizations')->where('id', $granteeId)->value('public_id'),
+        'grant' => TestRecords::accessGrant(TestRecords::building($ownerId), $granteeId),
+    ];
+}
+
+/**
+ * @return list<array{public_id: string, name: string}>
+ */
+function grantPartner(int $grantId): array
+{
+    return array_map(fn (object $row): array => (array) $row, DB::select('select * from access_grant_partner(?)', [$grantId]));
+}
+
+describe('the other side of a grant (D67, V7.34)', function () {
+    it('is the grantee for the owner, past row-level security', function () {
+        // Arrange
+        $world = namedGrant();
+        setDatabaseContext(['user_id' => TestRecords::user(), 'organization_id' => $world['owner']]);
+        useAppRole();
+
+        // Act
+        $partner = grantPartner($world['grant']);
+
+        // Assert
+        expect($partner)->toBe([[
+            'public_id' => $world['granteePublicId'],
+            'name' => 'Northstar Gas Services',
+        ]]);
+    });
+
+    it('is the owner for the grantee', function () {
+        // Arrange
+        $world = namedGrant();
+        setDatabaseContext(['user_id' => TestRecords::user(), 'organization_id' => $world['grantee']]);
+        useAppRole();
+
+        // Act
+        $partner = grantPartner($world['grant']);
+
+        // Assert
+        expect($partner)->toBe([[
+            'public_id' => $world['ownerPublicId'],
+            'name' => 'Lake View Owners',
+        ]]);
+    });
+
+    it('is nobody for a third organization', function () {
+        // Arrange
+        $world = namedGrant();
+        setDatabaseContext(['user_id' => TestRecords::user(), 'organization_id' => TestRecords::organization()]);
+        useAppRole();
+
+        // Act
+        $partner = grantPartner($world['grant']);
+
+        // Assert
+        expect($partner)->toBe([]);
+    });
+
+    it('is nobody without a user', function () {
+        // Arrange
+        $world = namedGrant();
+        setDatabaseContext(['user_id' => '', 'organization_id' => $world['owner']]);
+        useAppRole();
+
+        // Act
+        $partner = grantPartner($world['grant']);
+
+        // Assert
+        expect($partner)->toBe([]);
+    });
+
+    it('is nobody without an organization', function () {
+        // Arrange
+        $world = namedGrant();
+        setDatabaseContext(['user_id' => TestRecords::user(), 'organization_id' => '']);
+        useAppRole();
+
+        // Act
+        $partner = grantPartner($world['grant']);
+
+        // Assert
+        expect($partner)->toBe([]);
+    });
+});
