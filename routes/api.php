@@ -9,6 +9,7 @@ use App\Http\Controllers\Identity\TwoFactorResetController;
 use App\Http\Controllers\Identity\UserDeviceController;
 use App\Http\Controllers\Lifecycle\StatusCatalogueController;
 use App\Http\Controllers\Organizations\OrganizationController;
+use App\Http\Controllers\Tenancy\AccessGrantController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
 use App\Http\Controllers\Tenancy\InvitationController;
 use App\Http\Controllers\Tenancy\MembershipController;
@@ -69,6 +70,11 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::post('tenancy/memberships/{membership}/invitation', [MembershipInvitationController::class, 'store'])
             ->whereNumber('membership')
             ->name('api.tenancy.memberships.invitation.store');
+        Route::get('tenancy/access-grants', [AccessGrantController::class, 'index'])->name('api.tenancy.access-grants.index');
+        Route::post('tenancy/access-grants', [AccessGrantController::class, 'store'])->name('api.tenancy.access-grants.store');
+        Route::put('tenancy/access-grants/{grant}', [AccessGrantController::class, 'update'])
+            ->whereNumber('grant')
+            ->name('api.tenancy.access-grants.update');
         Route::put('tenancy/platform-switch', [PlatformSwitchController::class, 'update'])->name('api.tenancy.platform-switch.update');
         Route::delete('tenancy/platform-switch', [PlatformSwitchController::class, 'destroy'])->name('api.tenancy.platform-switch.destroy');
     });

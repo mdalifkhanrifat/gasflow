@@ -170,6 +170,7 @@ return [
     ],
 
     'attributes' => [
+        'access_role' => 'অনুমতির ধরন',
         'address' => 'ঠিকানা',
         'admin_email' => 'প্রথম প্রশাসকের ইমেইল',
         'admin_name' => 'প্রথম প্রশাসকের নাম',
@@ -182,6 +183,7 @@ return [
         'device_name' => 'ডিভাইসের নাম',
         'device_uuid' => 'ডিভাইস',
         'email' => 'ইমেইল',
+        'grantee' => 'অনুমতিপ্রাপ্ত প্রতিষ্ঠান',
         'legal_name' => 'আইনি নাম',
         'locale' => 'ভাষা',
         'name' => 'নাম',
@@ -195,6 +197,8 @@ return [
         'registration_no' => 'নিবন্ধন নম্বর',
         'roles' => 'ভূমিকা',
         'token' => 'রিসেট টোকেন',
+        'valid_from' => 'শুরুর তারিখ',
+        'valid_to' => 'শেষের তারিখ',
     ],
 
 ];

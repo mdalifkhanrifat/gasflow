@@ -99,6 +99,9 @@ const REVIEWED_API_ROUTES = [
     'PUT api/v1/tenancy/memberships/{membership}/roles' => 'membership.assign_role, memberships of the context organization, not one\'s own (below)',
     'POST api/v1/tenancy/memberships' => 'membership.invite in the context organization (InvitationsTest)',
     'POST api/v1/tenancy/memberships/{membership}/invitation' => 'membership.invite, invited memberships of the context organization (below)',
+    'GET|HEAD api/v1/tenancy/access-grants' => 'building_access.view, grants the context organization gave or received (AccessGrantsTest)',
+    'POST api/v1/tenancy/access-grants' => 'building_access.grant, buildings the context organization owns (AccessGrantsTest, below)',
+    'PUT api/v1/tenancy/access-grants/{grant}' => 'building_access.revoke, grants of buildings the context organization owns (below)',
     'PUT api/v1/tenancy/organization' => 'signed-in user, own memberships (below)',
     'PUT api/v1/tenancy/platform-switch' => 'platform staff with platform.organization_switch (below)',
     'DELETE api/v1/tenancy/platform-switch' => 'signed-in user, own switch',
@@ -289,6 +292,47 @@ describe('an identifier of another organization', function () {
         'status' => ['', ['status' => 'suspended']],
         'roles' => ['/roles', ['roles' => ['organization.admin']]],
     ]);
+
+    it('gets the answer of an unknown grant when revoked', function (bool $rowLevelSecurity) {
+        // Arrange
+        $pair = tenantPair();
+        $foreign = TestRecords::accessGrant($pair['otherBuilding'], TestRecords::organization());
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $pair['own'], 'building_id' => null]]);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $answers = array_map(
+            fn (int $id) => $this->actingAs($pair['user'])->putJson("/api/v1/tenancy/access-grants/{$id}", ['status' => 'revoked'])->assertNotFound()->json(),
+            [$foreign, 999999999],
+        );
+
+        // Assert
+        DB::statement('RESET ROLE');
+        expect($answers[0])->toBe($answers[1])
+            ->and(DB::table('building_access_grants')->where('id', $foreign)->value('status'))->toBe('active');
+    })->with('access layers');
+
+    it('cannot grant another organization\'s building', function (bool $rowLevelSecurity) {
+        // Arrange
+        $pair = tenantPair();
+        $grantee = publicIdIn('organizations', TestRecords::organization());
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $pair['own'], 'building_id' => null]]);
+        $foreign = publicIdIn('buildings', $pair['otherBuilding']);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $answers = array_map(
+            fn (string $id) => $this->actingAs($pair['user'])->postJson('/api/v1/tenancy/access-grants', [
+                'building' => $id, 'grantee' => $grantee, 'access_role' => 'auditor', 'valid_from' => '2026-12-01',
+            ])->assertUnprocessable()->json(),
+            [$foreign, str_repeat('0', 26)],
+        );
+
+        // Assert
+        DB::statement('RESET ROLE');
+        expect($answers[0])->toBe($answers[1])
+            ->and(DB::table('building_access_grants')->where('building_id', $pair['otherBuilding'])->exists())->toBeFalse();
+    })->with('access layers');
 
     it('shows nothing of that organization in the current user', function (bool $rowLevelSecurity) {
         // Arrange

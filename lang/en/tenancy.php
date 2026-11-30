@@ -12,5 +12,9 @@ return [
     'already_member' => 'This person is already a member of this organization.',
     'not_own_membership' => 'You cannot change your own membership or roles here.',
     'sign_in_to_accept' => 'Sign in with the invited account to accept this invitation.',
+    'grantee_unknown' => 'No organization has this ID.',
+    'grantee_is_owner' => 'A building is not granted to its own organization.',
+    'grant_overlaps' => 'This organization already has this access to the building on these days.',
+    'grant_ended' => 'This access has already ended.',
 
 ];
