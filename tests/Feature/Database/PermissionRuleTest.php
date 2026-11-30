@@ -79,6 +79,7 @@ describe('the permissions of the current user', function () {
         // Arrange
         $world = permissionWorld('organization.vendor_staff', 'organization.test_role');
         DB::table('platform_user_roles')->insert(['user_id' => $world['user'], 'role_id' => TestRecords::roleId('platform.super_admin')]);
+        TestRecords::membershipRole(TestRecords::member($world['organization']), 'organization.admin');
         workAs($world);
 
         // Act

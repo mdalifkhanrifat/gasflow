@@ -207,7 +207,12 @@ runtime) maps roles to codes. A user holds the union of their roles: active
 platform roles, roles in the context organization and, in a building, their
 building roles there (no inheritance). `Services/Authorization/Permissions`
 reads these codes once per request from `app_current_user_permissions()`, the
-lookup the database's permission rule asks too, so both agree. Every code is a
+lookup the database's permission rule asks too, so both agree. A permission
+may name a bootstrap code (`permissions.bootstrap_permission_code`): while no
+invited or active member of the context organization holds it, a holder of
+the bootstrap code holds it there too. So the platform super admin
+(`organization.create`) invites the first admin of an organization without one,
+and holds nothing there once an admin is invited (V7.32, D65). Every code is a
 Gate ability (`$user->can('membership.invite')`,
 `$user->can('building_membership.assign', $building)`), answered for the
 request's user only. A policy per model adds the record check: the record

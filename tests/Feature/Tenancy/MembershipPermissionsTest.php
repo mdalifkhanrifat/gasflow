@@ -212,9 +212,9 @@ describe('organization roles', function () {
             ->toThrow(QueryException::class, 'membership_roles row: delete needs permission membership.assign_role');
     });
 
-    it('cannot be given by platform staff switched into the organization', function () {
+    it('cannot be given by platform staff switched into an organization with an admin', function () {
         // Arrange
-        $world = staffWorld();
+        $world = staffWorld('organization.admin');
         $staffId = TestRecords::user();
         DB::table('platform_user_roles')->insert(['user_id' => $staffId, 'role_id' => TestRecords::roleId('platform.super_admin')]);
         setDatabaseContext(['user_id' => $staffId, 'organization_id' => $world['organization']]);
