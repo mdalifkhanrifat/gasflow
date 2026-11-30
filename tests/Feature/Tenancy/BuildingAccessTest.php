@@ -308,6 +308,45 @@ describe('building memberships', function () {
     });
 });
 
+describe('ending a building membership (D69)', function () {
+    beforeEach(function () {
+        $this->tenantId = TestRecords::organization();
+        $this->buildingId = TestRecords::building($this->tenantId);
+        $this->membershipId = TestRecords::member($this->tenantId);
+        $this->buildingMembershipId = TestRecords::buildingRole($this->membershipId, $this->buildingId, 'building.manager');
+        DB::table('organization_memberships')->where('id', $this->membershipId)->update(['status' => 'suspended']);
+    });
+
+    it('works after the member was suspended', function () {
+        // Act
+        DB::table('building_memberships')->where('id', $this->buildingMembershipId)->update(['status' => 'revoked', 'valid_to' => DB::raw('clock_timestamp()')]);
+
+        // Assert
+        expect(DB::table('building_memberships')->where('id', $this->buildingMembershipId)->value('status'))->toBe('revoked');
+    });
+
+    it('does not keep the row active for a suspended member', function () {
+        // Arrange
+        DB::table('building_memberships')->where('id', $this->buildingMembershipId)->update(['status' => 'revoked']);
+
+        // Act & Assert
+        expect(fn () => DB::table('building_memberships')->where('id', $this->buildingMembershipId)->update(['status' => 'active']))
+            ->toThrow(QueryException::class, 'An active organization membership is required');
+    });
+
+    it('does not move the row while ending it', function (string $column) {
+        // Arrange
+        $values = [
+            'building_id' => TestRecords::building(),
+            'organization_membership_id' => TestRecords::member(TestRecords::organization()),
+        ];
+
+        // Act & Assert
+        expect(fn () => DB::table('building_memberships')->where('id', $this->buildingMembershipId)->update(['status' => 'revoked', $column => $values[$column]]))
+            ->toThrow(QueryException::class);
+    })->with(['building_id', 'organization_membership_id']);
+});
+
 describe('building roles', function () {
     it('are given to a building membership', function () {
         // Arrange
