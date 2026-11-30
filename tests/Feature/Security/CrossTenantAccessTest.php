@@ -78,6 +78,7 @@ const REVIEWED_API_ROUTES = [
     'PUT api/v1/locale' => 'anyone, own session',
     'GET|HEAD api/v1/me' => 'signed-in user, own data',
     'GET|HEAD api/v1/statuses' => 'anyone, platform catalogue',
+    'POST api/v1/users/{user}/two-factor-reset' => 'platform super admin with platform.two_factor_reset, recent password, users they created or members of the switched organization (TwoFactorResetTest, below)',
     'PUT api/v1/tenancy/building' => 'signed-in user, buildings of the context organization they work in (below)',
     'GET|HEAD api/v1/tenancy/context' => 'signed-in user, own context',
     'PUT api/v1/tenancy/organization' => 'signed-in user, own memberships (below)',
@@ -182,6 +183,32 @@ describe('an identifier of another organization', function () {
 
         // Assert
         expect([$context['organization']['id'], $context['building'], $context['platform_switch']])->toBe([$own, null, false]);
+    })->with('access layers');
+
+    it('gets the answer of an unknown user when a two-factor reset names its member', function (bool $rowLevelSecurity) {
+        // Arrange
+        $pair = tenantPair();
+        $super = User::factory()->withTwoFactor()->create();
+        DB::table('platform_user_roles')->insert(['user_id' => $super->id, 'role_id' => TestRecords::roleId('platform.super_admin')]);
+        $foreign = User::factory()->withTwoFactor()->create();
+        TestRecords::membership($pair['other'], $foreign->id);
+        $this->withSession([
+            TenantChoice::SESSION_KEY => ['organization_id' => $pair['own'], 'building_id' => null, 'switched_into' => publicIdIn('organizations', $pair['own'])],
+            'auth.password_confirmed_at' => time(),
+        ]);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $answers = array_map(
+            fn (string $id) => $this->actingAs($super)->postJson("/api/v1/users/{$id}/two-factor-reset", ['reason' => 'Lost every second factor'])
+                ->assertNotFound()->json(),
+            [$foreign->public_id, str_repeat('0', 26)],
+        );
+
+        // Assert
+        DB::statement('RESET ROLE');
+        expect($answers[0])->toBe($answers[1])
+            ->and(DB::table('users')->where('id', $foreign->id)->value('two_factor_confirmed_at'))->not->toBeNull();
     })->with('access layers');
 
     it('shows nothing of that organization in the current user', function (bool $rowLevelSecurity) {

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\I18n\LocaleController;
 use App\Http\Controllers\Identity\CurrentUserController;
+use App\Http\Controllers\Identity\TwoFactorResetController;
 use App\Http\Controllers\Identity\UserDeviceController;
 use App\Http\Controllers\Lifecycle\StatusCatalogueController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
@@ -21,6 +22,10 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::put('devices/{deviceUuid}', [UserDeviceController::class, 'update'])
             ->whereUuid('deviceUuid')
             ->name('api.devices.update');
+
+        Route::post('users/{user}/two-factor-reset', [TwoFactorResetController::class, 'store'])
+            ->middleware('password.confirm')
+            ->name('api.users.two-factor-reset.store');
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
         Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');

@@ -78,7 +78,7 @@ and packages expect it there.
 
 | Domain           | Files                                                                                                                                                                                                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session, who must use two-factor), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password; Fortify's two-factor steps: new secret, confirmation with its limit, turning off, a used recovery code), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`GET /api/v1/me`, `PUT /api/v1/devices/{uuid}`, the two-factor challenge request), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out; second factor, remember token and audit entries of two-factor), `Http/Middleware/TrackAccessSession`, `RequireRecentPassword`, `RequireTwoFactorEnrolment`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes under `/api/v1/auth`, active users only, two-factor limits and bindings) |
+| `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session, who must use two-factor), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password; Fortify's two-factor steps: new secret, confirmation with its limit, turning off, a used recovery code; the super admin's two-factor reset), `Policies/UserPolicy`, `Console/Commands/Identity` (the console two-factor reset), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`GET /api/v1/me`, `PUT /api/v1/devices/{uuid}`, the two-factor challenge request), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out; second factor, remember token and audit entries of two-factor), `Http/Middleware/TrackAccessSession`, `RequireRecentPassword`, `RequireTwoFactorEnrolment`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes under `/api/v1/auth`, active users only, two-factor limits and bindings) |
 | `Tenancy`        | `Services/Tenancy` (the request's organization and building, the choice kept in the Laravel session), `Models/Tenancy` (organization membership), `Policies/Tenancy`, `Actions/Tenancy` (choose an organization or building, platform staff switch in and out), `Http/Middleware/ResolveOrganizationContext` + `SetPostgresTenantContext` + `ResolveBuildingContext`, `Http/Controllers/Tenancy` + `Requests/Tenancy` + `Resources/Tenancy` (`/api/v1/tenancy/...`) |
 | `Authorization`  | `Services/Authorization/Permissions` (the request user's permission codes from the database lookup), the Gate for every code (`Providers/AppServiceProvider`), `Policies/<Domain>/` (organization, membership, building)                                                                                       |
 | `Organizations`  | `Models/Organizations` (organization), `Resources/Organizations`, `Policies/Organizations`                                                                                                                                                                                                                    |
@@ -287,6 +287,19 @@ cannot turn it off. `GET /api/v1/me` says `mfa_enabled`, `mfa_required` and
 `recovery_codes_left`. The challenge, password confirmation and enrolment work
 while the license is locked. A test acting over HTTP as an admin uses
 `User::factory()->withTwoFactor()`.
+
+A user who lost the authenticator and every recovery code is reset by the
+platform super admin (`platform.two_factor_reset`, D64-3, D65-5):
+`POST /api/v1/users/{public_id}/two-factor-reset` with a recent password and
+a written reason, for a user they created or a member of the organization
+they are switched into (`UserPolicy`; anyone else gets the answer of an
+unknown user). `Actions/Identity/ResetTwoFactor` writes as that user (an
+account changes only by its own user): two-factor cleared, remember-me token
+renewed, every open access session revoked; the audit entry `mfa.reset` keeps
+the reason. A locked-out super admin is reset on an operator machine with
+`php artisan identity:reset-two-factor {email} --reason=...`, which hands the
+same statements to the logged maintenance override (`gasflow:maintenance`,
+preview and typed confirmation).
 
 ### Logging
 

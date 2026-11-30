@@ -23,6 +23,7 @@ final class RecordAuditEntry
         int $subjectId,
         ?string $ipAddress = null,
         ?string $userAgent = null,
+        ?string $reason = null,
     ): AuditLog {
         return $this->database->temporarily(['organization_id' => $organizationId], fn (): AuditLog => AuditLog::query()->create([
             'organization_id' => $organizationId,
@@ -31,6 +32,7 @@ final class RecordAuditEntry
             'subject_id' => $subjectId,
             'ip_address' => $ipAddress,
             'user_agent' => $userAgent === null ? null : mb_substr($userAgent, 0, 500),
+            'reason' => $reason,
         ]));
     }
 }

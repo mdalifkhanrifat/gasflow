@@ -44,6 +44,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property bool $is_deleted
  * @property string $password
  * @property string|null $remember_token
+ * @property int|null $created_by who created the account (an inviter, or the super admin for a first admin)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
