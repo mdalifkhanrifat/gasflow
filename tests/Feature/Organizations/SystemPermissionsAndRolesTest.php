@@ -16,7 +16,7 @@ const PHASE_4_PERMISSIONS = [
     'role.view',
     'building_access.view', 'building_access.grant', 'building_access.revoke',
     'building_membership.view', 'building_membership.assign',
-    'platform_role.assign', 'platform.organization_switch',
+    'platform_role.assign', 'platform.organization_switch', 'platform.two_factor_reset',
 ];
 
 /**
@@ -44,7 +44,7 @@ describe('permission catalogue', function () {
         $seeded = DB::table('permissions')->orderBy('code')->pluck('code')->all();
 
         // Assert
-        expect($seeded)->toHaveCount(45)->toBe($expected);
+        expect($seeded)->toHaveCount(46)->toBe($expected);
     });
 
     it('describes every permission', function () {
@@ -119,6 +119,7 @@ describe('the role matrix (D62-3)', function () {
     })->with([
         'super admin' => ['platform.super_admin', [
             'organization.view', 'organization.create', 'role.view', 'platform_role.assign', 'platform.organization_switch',
+            'platform.two_factor_reset',
         ]],
         'organization admin' => ['organization.admin', [
             'organization.view', 'organization.update',

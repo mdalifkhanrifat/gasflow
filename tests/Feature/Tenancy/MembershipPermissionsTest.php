@@ -142,6 +142,29 @@ describe('an invitation (D65-1)', function () {
             ->toThrow(QueryException::class, 'organization_memberships new row: starts as invited, only its user moves it to active');
     });
 
+    it('names its inviter from the request', function () {
+        // Arrange
+        $newcomerId = TestRecords::user();
+        actInStaffWorld($this->world);
+
+        // Act
+        DB::table('organization_memberships')->insert(['organization_id' => $this->world['organization'], 'user_id' => $newcomerId, 'status' => 'invited']);
+
+        // Assert
+        expect(DB::table('organization_memberships')->where('user_id', $newcomerId)->value('invited_by'))->toBe($this->world['actor']);
+    });
+
+    it('is not recorded as someone else\'s', function () {
+        // Arrange
+        $newcomerId = TestRecords::user();
+        actInStaffWorld($this->world);
+
+        // Act & Assert
+        expect(fn () => DB::table('organization_memberships')->insert([
+            'organization_id' => $this->world['organization'], 'user_id' => $newcomerId, 'status' => 'invited', 'invited_by' => $this->world['member'],
+        ]))->toThrow(QueryException::class, 'invited_by must be the current user');
+    });
+
     it('is revoked by a holder of membership.update', function () {
         // Arrange
         actInStaffWorld($this->world);
