@@ -22,6 +22,8 @@ class MembershipResource extends JsonResource
             'id' => $this->id,
             'status' => $this->status,
             'joined_at' => $this->joined_at?->toIso8601String(),
+            'invited_at' => $this->created_at?->toIso8601String(),
+            'roles' => $this->whenLoaded('roles', fn () => $this->roles->pluck('code')->sort()->values()->all(), []),
             'user' => [
                 'id' => $this->user?->public_id,
                 'name' => $this->user?->name,

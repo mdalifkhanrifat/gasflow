@@ -88,6 +88,10 @@ const REVIEWED_API_ROUTES = [
     'GET|HEAD api/v1/tenancy/buildings' => 'signed-in user, buildings of the context organization they may work in (BuildingContextTest)',
     'PUT api/v1/tenancy/building' => 'signed-in user, buildings of the context organization they work in (below)',
     'GET|HEAD api/v1/tenancy/context' => 'signed-in user, own context',
+    'GET|HEAD api/v1/roles' => 'role.view, the catalogue (MembershipsTest)',
+    'GET|HEAD api/v1/tenancy/memberships' => 'membership.view, members of the context organization (MembershipsTest)',
+    'PUT api/v1/tenancy/memberships/{membership}' => 'membership.update, memberships of the context organization, not one\'s own (below)',
+    'PUT api/v1/tenancy/memberships/{membership}/roles' => 'membership.assign_role, memberships of the context organization, not one\'s own (below)',
     'POST api/v1/tenancy/memberships' => 'membership.invite in the context organization (InvitationsTest)',
     'POST api/v1/tenancy/memberships/{membership}/invitation' => 'membership.invite, invited memberships of the context organization (below)',
     'PUT api/v1/tenancy/organization' => 'signed-in user, own memberships (below)',
@@ -258,6 +262,28 @@ describe('an identifier of another organization', function () {
         expect($answers[0])->toBe($answers[1])
             ->and(DB::table('organizations')->where('id', $pair['other'])->value('name'))->not->toBe('Taken over');
     })->with('access layers');
+
+    it('gets the answer of an unknown membership when changed', function (bool $rowLevelSecurity, string $suffix, array $body) {
+        // Arrange
+        $pair = tenantPair();
+        $foreign = TestRecords::member($pair['other']);
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $pair['own'], 'building_id' => null]]);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $answers = array_map(
+            fn (int $id) => $this->actingAs($pair['user'])->putJson("/api/v1/tenancy/memberships/{$id}{$suffix}", $body)->assertNotFound()->json(),
+            [$foreign, 999999999],
+        );
+
+        // Assert
+        DB::statement('RESET ROLE');
+        expect($answers[0])->toBe($answers[1])
+            ->and(DB::table('organization_memberships')->where('id', $foreign)->value('status'))->toBe('active');
+    })->with('access layers')->with([
+        'status' => ['', ['status' => 'suspended']],
+        'roles' => ['/roles', ['roles' => ['organization.admin']]],
+    ]);
 
     it('shows nothing of that organization in the current user', function (bool $rowLevelSecurity) {
         // Arrange

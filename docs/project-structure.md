@@ -80,7 +80,7 @@ and packages expect it there.
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session, who must use two-factor), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password; Fortify's two-factor steps: new secret, confirmation with its limit, turning off, a used recovery code; the super admin's two-factor reset), `Policies/UserPolicy`, `Console/Commands/Identity` (the console two-factor reset), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`GET /api/v1/me`, `PUT /api/v1/devices/{uuid}`, the two-factor challenge request), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out; second factor, remember token and audit entries of two-factor), `Http/Middleware/TrackAccessSession`, `RequireRecentPassword`, `RequireTwoFactorEnrolment`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes under `/api/v1/auth`, active users only, two-factor limits and bindings) |
 | `Tenancy`        | `Services/Tenancy` (the request's organization and building, the choice kept in the Laravel session, the signed invitation link), `Models/Tenancy` (organization membership), `Policies/Tenancy`, `Actions/Tenancy` (choose an organization or building, platform staff switch in and out, invite a member, open and accept an invitation), `Notifications/Tenancy` (the invitation email), `Http/Middleware/ResolveOrganizationContext` + `SetPostgresTenantContext` + `ResolveBuildingContext`, `Http/Controllers/Tenancy` + `Requests/Tenancy` + `Resources/Tenancy` (`/api/v1/tenancy/...`) |
-| `Authorization`  | `Services/Authorization/Permissions` (the request user's permission codes from the database lookup), the Gate for every code (`Providers/AppServiceProvider`), `Policies/<Domain>/` (organization, membership, building)                                                                                       |
+| `Authorization`  | `Services/Authorization/Permissions` (the request user's permission codes from the database lookup), `Models/Authorization` (role, read-only), `Http/Controllers/Authorization` + `Resources/Authorization` (`GET /api/v1/roles`), the Gate for every code (`Providers/AppServiceProvider`), `Policies/<Domain>/` (organization, membership, building)                                                                                       |
 | `Organizations`  | `Models/Organizations` (organization), `Actions/Organizations` (create with the first admin, edit the profile), `Http/Controllers/Organizations` + `Requests/Organizations` + `Resources/Organizations` (`/api/v1/organizations`), `Policies/Organizations`                                                                                                                                                                                                                    |
 | `Buildings`      | `Models/Buildings` (building), `Resources/Buildings`, `Policies/Buildings`                                                                                                                                                                                                                                   |
 | `Audit`          | `Models/Audit` (audit log), `Actions/Audit` (record an entry within its organization)                                                                                                                                                                                                                        |
@@ -216,6 +216,15 @@ The Vue page is `pages/auth/AcceptInvitation.vue` (a public route).
 Inviting again while invited sends a new link
 (`POST /api/v1/tenancy/memberships/{membership}/invitation` too); a member
 or a removed member is not invited again.
+
+The members of the request's organization (Users & Roles):
+`GET /api/v1/tenancy/memberships` (`membership.view`; searched by name and
+email, filtered by status) with their roles, `PUT …/memberships/{id}`
+`{status}` (`membership.update`; the database allows only the membership
+transitions) and `PUT …/memberships/{id}/roles` `{roles}`
+(`membership.assign_role`, organization roles), never one's own membership
+(`Actions/Tenancy/ManageMembership`). `GET /api/v1/roles?scope=` lists the
+role catalogue (`role.view`, `Models/Authorization/Role`, read-only).
 
 Platform staff holding `platform.organization_switch` switch into one
 organization with `PUT /api/v1/tenancy/platform-switch` and leave with

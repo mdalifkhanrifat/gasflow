@@ -2,11 +2,13 @@
 
 namespace App\Models\Tenancy;
 
+use App\Models\Authorization\Role;
 use App\Models\Concerns\HasLifecycle;
 use App\Models\Organizations\Organization;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -20,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property int $user_id
  * @property int|null $invited_by
  * @property Carbon|null $joined_at
+ * @property Carbon|null $created_at
  * @property string $status invited / active / suspended / revoked (status_definitions)
  */
 class OrganizationMembership extends Model
@@ -36,6 +39,19 @@ class OrganizationMembership extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * The organization roles this membership holds (switched-on rows of
+     * membership_roles).
+     *
+     * @return BelongsToMany<Role, $this>
+     */
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class, 'membership_roles', 'membership_id', 'role_id')
+            ->wherePivot('is_active', true)
+            ->wherePivot('is_deleted', false);
     }
 
     /**

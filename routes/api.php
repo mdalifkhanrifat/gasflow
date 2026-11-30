@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Authorization\RoleController;
 use App\Http\Controllers\I18n\LocaleController;
 use App\Http\Controllers\Identity\CurrentUserController;
 use App\Http\Controllers\Identity\TwoFactorResetController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\Tenancy\BuildingContextController;
 use App\Http\Controllers\Tenancy\InvitationController;
 use App\Http\Controllers\Tenancy\MembershipController;
 use App\Http\Controllers\Tenancy\MembershipInvitationController;
+use App\Http\Controllers\Tenancy\MembershipRoleController;
 use App\Http\Controllers\Tenancy\OrganizationContextController;
 use App\Http\Controllers\Tenancy\PlatformSwitchController;
 use App\Http\Controllers\Tenancy\TenantContextController;
@@ -45,7 +47,15 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');
         Route::get('tenancy/buildings', [BuildingContextController::class, 'index'])->name('api.tenancy.buildings.index');
         Route::put('tenancy/building', [BuildingContextController::class, 'update'])->name('api.tenancy.building.update');
+        Route::get('roles', [RoleController::class, 'index'])->name('api.roles.index');
+        Route::get('tenancy/memberships', [MembershipController::class, 'index'])->name('api.tenancy.memberships.index');
         Route::post('tenancy/memberships', [MembershipController::class, 'store'])->name('api.tenancy.memberships.store');
+        Route::put('tenancy/memberships/{membership}', [MembershipController::class, 'update'])
+            ->whereNumber('membership')
+            ->name('api.tenancy.memberships.update');
+        Route::put('tenancy/memberships/{membership}/roles', [MembershipRoleController::class, 'update'])
+            ->whereNumber('membership')
+            ->name('api.tenancy.memberships.roles.update');
         Route::post('tenancy/memberships/{membership}/invitation', [MembershipInvitationController::class, 'store'])
             ->whereNumber('membership')
             ->name('api.tenancy.memberships.invitation.store');
