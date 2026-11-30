@@ -47,13 +47,23 @@ describe('access grants', function () {
             ->toThrow(QueryException::class, 'ck_building_access_grants_valid_range');
     });
 
+    it('refuse the building\'s own owner as grantee (D68-4)', function () {
+        // Arrange
+        $ownerId = TestRecords::organization();
+        $buildingId = TestRecords::building($ownerId);
+
+        // Act & Assert
+        expect(fn () => TestRecords::accessGrant($buildingId, $ownerId))
+            ->toThrow(QueryException::class, 'ck_building_access_grants_other_grantee');
+    });
+
     it('refuse an owner that is not the building tenant', function () {
         // Arrange
         $buildingId = TestRecords::building();
         $vendorId = TestRecords::organization();
 
         // Act & Assert
-        expect(fn () => TestRecords::accessGrant($buildingId, $vendorId, ['building_owner_organization_id' => $vendorId]))
+        expect(fn () => TestRecords::accessGrant($buildingId, $vendorId, ['building_owner_organization_id' => TestRecords::organization()]))
             ->toThrow(QueryException::class, 'fk_access_grant_building_owner');
     });
 

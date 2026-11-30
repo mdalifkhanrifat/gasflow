@@ -360,3 +360,57 @@ describe('building access grants', function () {
             ->toThrow(QueryException::class, "building_access_grants {$grantId}: update needs permission building_access.revoke");
     });
 });
+
+describe('who granted (D68-3)', function () {
+    beforeEach(function () {
+        $this->world = staffWorld('organization.admin');
+        $this->granteeId = TestRecords::organization();
+    });
+
+    it('names the grantor of an access grant from the request', function () {
+        // Arrange
+        actInStaffWorld($this->world);
+
+        // Act
+        DB::table('building_access_grants')->insert([
+            'building_id' => $this->world['building'], 'building_owner_organization_id' => $this->world['organization'],
+            'grantee_organization_id' => $this->granteeId, 'access_role' => 'gas_vendor', 'valid_from' => today()->toDateString(),
+        ]);
+
+        // Assert
+        expect(DB::table('building_access_grants')->where('grantee_organization_id', $this->granteeId)->value('granted_by'))->toBe($this->world['actor']);
+    });
+
+    it('does not record an access grant as someone else\'s', function () {
+        // Arrange
+        actInStaffWorld($this->world);
+
+        // Act & Assert
+        expect(fn () => DB::table('building_access_grants')->insert([
+            'building_id' => $this->world['building'], 'building_owner_organization_id' => $this->world['organization'],
+            'grantee_organization_id' => $this->granteeId, 'access_role' => 'gas_vendor', 'valid_from' => today()->toDateString(),
+            'granted_by' => $this->world['member'],
+        ]))->toThrow(QueryException::class, 'granted_by must be the current user');
+    });
+
+    it('names the grantor of a building membership from the request', function () {
+        // Arrange
+        actInStaffWorld($this->world);
+
+        // Act
+        DB::table('building_memberships')->insert(['building_id' => $this->world['building'], 'organization_membership_id' => $this->world['membership']]);
+
+        // Assert
+        expect(DB::table('building_memberships')->where('organization_membership_id', $this->world['membership'])->value('granted_by'))->toBe($this->world['actor']);
+    });
+
+    it('does not record a building membership as someone else\'s', function () {
+        // Arrange
+        actInStaffWorld($this->world);
+
+        // Act & Assert
+        expect(fn () => DB::table('building_memberships')->insert([
+            'building_id' => $this->world['building'], 'organization_membership_id' => $this->world['membership'], 'granted_by' => $this->world['member'],
+        ]))->toThrow(QueryException::class, 'granted_by must be the current user');
+    });
+});
