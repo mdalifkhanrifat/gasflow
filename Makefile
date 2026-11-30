@@ -8,7 +8,7 @@ SECRETS := DB_SUPERUSER_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD DB_OPERATOR_P
 
 .DEFAULT_GOAL := help
 .PHONY: help env setup build up down restart ps logs shell artisan composer npm \
-        migrate fresh db-roles tinker test lint check psql redis-cli queue-restart geoip \
+        migrate fresh demo db-roles tinker test lint check psql redis-cli queue-restart geoip \
         license-keygen license
 
 help: ## List the available commands
@@ -69,6 +69,9 @@ migrate: ## Run the database migrations (as the owner role) and prepare the trai
 fresh: ## Drop every table and migrate again (development only)
 	$(APP) php artisan migrate:fresh --database=pgsql_migrations
 	$(APP) php artisan audit:change-log-partitions
+
+demo: fresh ## Fresh database with demo data (development only; see database/seeders/DemoSeeder.php)
+	$(APP) php artisan db:seed
 
 db-roles: ## Create or update the integrity and test database roles on an existing volume
 	$(DC) up -d --wait postgres
