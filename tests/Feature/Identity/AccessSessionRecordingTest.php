@@ -241,6 +241,51 @@ describe('signed-in requests', function () {
     });
 });
 
+describe('a session that is no longer open (D65-5)', function () {
+    it('signs its request out', function () {
+        // Arrange
+        $user = sessionUser();
+        signInFromLaptop();
+        DB::table('access_sessions')->where('user_id', $user->id)->update(['status' => 'revoked', 'ended_at' => now(), 'end_reason' => 'revoked']);
+        nextRequest();
+
+        // Act
+        $response = $this->getJson('/api/v1/me');
+
+        // Assert
+        $response->assertUnauthorized();
+    });
+
+    it('leaves the next request without a session', function () {
+        // Arrange
+        $user = sessionUser();
+        signInFromLaptop();
+        DB::table('access_sessions')->where('user_id', $user->id)->update(['status' => 'revoked', 'ended_at' => now(), 'end_reason' => 'revoked']);
+        nextRequest();
+        $this->getJson('/api/v1/me');
+        nextRequest();
+
+        // Act
+        $context = $this->getJson('/_test/session-context')->json();
+
+        // Assert
+        expect($context['session_id'])->toBe('');
+    });
+
+    it('keeps an open session signed in', function () {
+        // Arrange
+        sessionUser();
+        signInFromLaptop();
+        nextRequest();
+
+        // Act
+        $response = $this->getJson('/api/v1/me');
+
+        // Assert
+        $response->assertOk();
+    });
+});
+
 describe('signing out', function () {
     it('ends the access session', function () {
         // Arrange

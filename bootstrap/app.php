@@ -12,6 +12,7 @@ use App\Http\Middleware\ResolveOrganizationContext;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SetPostgresTenantContext;
 use App\Http\Middleware\TrackAccessSession;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -43,6 +44,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // The session's language before any rate limit answers (Laravel runs
         // throttle middleware ahead of the group's own).
         $middleware->prependToPriorityList(before: ThrottleRequests::class, prepend: SetLocale::class);
+
+        // A revoked access session signs its request out before `auth` lets it through (D65-5).
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: TrackAccessSession::class);
 
         $middleware->web(append: [
             SetLocale::class,
