@@ -189,7 +189,8 @@ session into the organization. A building chosen with
 (its own, or an active grant in force today) and the user holds a permission
 there (an organization role, or a building role in that building;
 `BuildingPolicy`); without one the request covers all of the organization's
-buildings. `GET /api/v1/tenancy/context` shows both
+buildings. `GET /api/v1/tenancy/buildings` lists the buildings the user may
+choose (the topbar), and `GET /api/v1/tenancy/context` shows both
 (`Services/Tenancy/TenantContext`, the request's checked context).
 
 Organizations (`/api/v1/organizations`): the list shows the organizations a

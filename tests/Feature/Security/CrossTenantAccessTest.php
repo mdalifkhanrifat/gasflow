@@ -85,6 +85,7 @@ const REVIEWED_API_ROUTES = [
     'PUT api/v1/organizations/{organization}' => 'organization.update, the context organization only (below)',
     'GET|HEAD api/v1/statuses' => 'anyone, platform catalogue',
     'POST api/v1/users/{user}/two-factor-reset' => 'platform super admin with platform.two_factor_reset, recent password, users they created or members of the switched organization (TwoFactorResetTest, below)',
+    'GET|HEAD api/v1/tenancy/buildings' => 'signed-in user, buildings of the context organization they may work in (BuildingContextTest)',
     'PUT api/v1/tenancy/building' => 'signed-in user, buildings of the context organization they work in (below)',
     'GET|HEAD api/v1/tenancy/context' => 'signed-in user, own context',
     'POST api/v1/tenancy/memberships' => 'membership.invite in the context organization (InvitationsTest)',

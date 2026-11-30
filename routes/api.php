@@ -43,6 +43,7 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
         Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');
+        Route::get('tenancy/buildings', [BuildingContextController::class, 'index'])->name('api.tenancy.buildings.index');
         Route::put('tenancy/building', [BuildingContextController::class, 'update'])->name('api.tenancy.building.update');
         Route::post('tenancy/memberships', [MembershipController::class, 'store'])->name('api.tenancy.memberships.store');
         Route::post('tenancy/memberships/{membership}/invitation', [MembershipInvitationController::class, 'store'])

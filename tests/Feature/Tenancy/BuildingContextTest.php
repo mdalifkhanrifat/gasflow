@@ -324,3 +324,63 @@ describe('buildings an organization may access', function () {
         expect($ids)->toBe([$ownId, $grantedId]);
     });
 });
+
+describe('the buildings to choose from', function () {
+    it('are the organization\'s buildings for a member with an organization role', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        TestRecords::building($organizationId, ['name' => 'Lake View']);
+        TestRecords::building($organizationId, ['name' => 'Green Residency']);
+        TestRecords::building();
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $organizationId, 'building_id' => null]]);
+        useAppRole();
+
+        // Act
+        $names = array_column($this->actingAs($user)->getJson('/api/v1/tenancy/buildings')->assertOk()->json('data'), 'name');
+
+        // Assert
+        expect($names)->toBe(['Green Residency', 'Lake View']);
+    });
+
+    it('are only the buildings of a building role', function () {
+        // Arrange
+        [$user, $organizationId, $membershipId] = buildingOnlyMember();
+        $ownBuildingId = TestRecords::building($organizationId, ['name' => 'Mine']);
+        TestRecords::building($organizationId, ['name' => 'Not mine']);
+        TestRecords::buildingRole($membershipId, $ownBuildingId, 'building.caretaker');
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $organizationId, 'building_id' => null]]);
+        useAppRole();
+
+        // Act
+        $names = array_column($this->actingAs($user)->getJson('/api/v1/tenancy/buildings')->json('data'), 'name');
+
+        // Assert
+        expect($names)->toBe(['Mine']);
+    });
+
+    it('include a building of an active grant', function () {
+        // Arrange
+        [$user, $organizationId] = buildingContextMember();
+        $grantedId = TestRecords::building(null, ['name' => 'Granted']);
+        TestRecords::accessGrant($grantedId, $organizationId);
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $organizationId, 'building_id' => null]]);
+
+        // Act
+        $names = array_column($this->actingAs($user)->getJson('/api/v1/tenancy/buildings')->json('data'), 'name');
+
+        // Assert
+        expect($names)->toBe(['Granted']);
+    });
+
+    it('are none without an organization', function () {
+        // Arrange
+        $user = User::factory()->create();
+        TestRecords::building();
+
+        // Act
+        $buildings = $this->actingAs($user)->getJson('/api/v1/tenancy/buildings')->json('data');
+
+        // Assert
+        expect($buildings)->toBe([]);
+    });
+});
