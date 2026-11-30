@@ -12,7 +12,6 @@
 use App\Console\Commands\Lifecycle\MaintenanceOverrideCommand;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Testing\PendingCommand;
 
 const CONFIRM_QUESTION = 'Type APPLY to commit these changes';
@@ -228,13 +227,7 @@ describe('applying', function () {
     it('records the reason, the operator role and the actor in the override log', function () {
         // Arrange
         $id = ledgerRow();
-        actAsPlatformAdmin(maintenance());
-        $operator = (int) maintenance()->table('users')->insertGetId([
-            'public_id' => strtolower((string) Str::ulid()),
-            'name' => 'Operator',
-            'email' => 'operator@example.test',
-            'password' => 'not-a-real-hash',
-        ]);
+        $operator = fixturePlatformAdminId();
 
         // Act
         overrideCommand(["delete from lifecycle_test_ledgers where id = {$id}"], ['--user' => (string) $operator])

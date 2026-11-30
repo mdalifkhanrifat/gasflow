@@ -297,4 +297,26 @@ final class LifecycleSchema
             [$table, $code, '{'.implode(',', $operations).'}', $buildingColumn, $parentTable],
         );
     }
+
+    /**
+     * Makes a row change only by its own user: an operation in $operations
+     * is refused unless $userColumn names the context user (app.user_id),
+     * before and after the change. Only the maintenance override passes; the
+     * table owner and BYPASSRLS roles are not bound, as by row-level security.
+     *
+     *     LifecycleSchema::ownRowOnly('users', 'id', ['UPDATE', 'DELETE']);
+     *
+     * Calls the PostgreSQL function lifecycle_own_row_only(), which checks its
+     * arguments and creates the trigger trg_<table>_own_row. Calling it again
+     * replaces the rule (V7.32).
+     *
+     * @param  list<'UPDATE'|'DELETE'>  $operations
+     */
+    public static function ownRowOnly(string $table, string $userColumn, array $operations, ?string $connection = null): void
+    {
+        DB::connection($connection)->statement(
+            'select lifecycle_own_row_only(?::text, ?::text, ?::text[])',
+            [$table, $userColumn, '{'.implode(',', $operations).'}'],
+        );
+    }
 }

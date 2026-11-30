@@ -525,6 +525,14 @@ and it never changes once saved.
   maintenance override passes, and like row-level security it binds neither
   the table owner nor BYPASSRLS roles. It creates `trg_<table>_perm_<code>` and
   refuses a name longer than PostgreSQL's 63 characters (V7.30).
+- Rows that only their own user may change (a user account) get
+  `LifecycleSchema::ownRowOnly('users', 'id', ['UPDATE', 'DELETE'])`: the
+  write is refused unless the column names the context user before and after
+  the change. Only the maintenance override passes, and it binds whom
+  row-level security binds. It creates `trg_<table>_own_row`; calling it
+  again replaces the rule. A change made for a user by a flow of theirs
+  (password reset, recovery code) runs as that user (V7.32, D65). A new user
+  needs `membership.invite`.
 - Migrations run as the owner: `make migrate` (`--database=pgsql_migrations`).
   As another role a `REVOKE` or `GRANT` only warns and does nothing.
 - Status rules between a parent and its children are declared, not

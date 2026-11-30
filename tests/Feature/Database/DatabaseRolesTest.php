@@ -69,20 +69,20 @@ describe('runtime role', function () {
     });
 
     it('can read and write application tables', function () {
-        // Arrange: only an administrator creates users (D59)
-        $email = 'role-check@example.test';
+        // Arrange: only a platform super admin creates organizations (D59)
+        $code = 'ROLE-CHECK';
         setDatabaseContext(['user_id' => fixturePlatformAdminId()]);
 
         // Act
-        DB::table('users')->insert([
+        DB::table('organizations')->insert([
             'public_id' => strtolower((string) Str::ulid()),
+            'code' => $code,
             'name' => 'Role Check',
-            'email' => $email,
-            'password' => 'not-a-real-hash',
+            'organization_type' => 'management',
         ]);
 
         // Assert
-        expect(DB::table('users')->where('email', $email)->exists())->toBeTrue();
+        expect(DB::table('organizations')->where('code', $code)->exists())->toBeTrue();
     });
 
     it('cannot create tables', function () {

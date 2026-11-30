@@ -447,7 +447,7 @@ describe('users (D59)', function () {
         $this->admin = TestRecords::user();
         $this->colleague = TestRecords::user();
         $this->stranger = TestRecords::user();
-        TestRecords::membership($this->organization, $this->admin);
+        TestRecords::membershipRole(TestRecords::membership($this->organization, $this->admin), 'organization.admin');
         TestRecords::membership($this->organization, $this->colleague);
         TestRecords::membership(TestRecords::organization(), $this->stranger);
     });
@@ -485,6 +485,15 @@ describe('users (D59)', function () {
         expect($changed)->toBe(1);
     });
 
+    it('change no other member of the context organization (D65)', function () {
+        // Arrange
+        actAs($this->admin, $this->organization);
+
+        // Act & Assert
+        expect(fn () => DB::table('users')->where('id', $this->colleague)->update(['password' => 'taken-over']))
+            ->toThrow(QueryException::class, "users {$this->colleague}: update only by its own user (user {$this->admin})");
+    });
+
     it('change nobody of another organization', function () {
         // Arrange
         actAs($this->admin, $this->organization);
@@ -507,13 +516,22 @@ describe('users (D59)', function () {
         expect(DB::table('users')->where('id', $invited->id)->exists())->toBeTrue();
     });
 
+    it('cannot be created by a member without membership.invite (D65)', function () {
+        // Arrange
+        actAs($this->colleague, $this->organization);
+
+        // Act & Assert
+        expect(fn () => User::factory()->invited()->create())
+            ->toThrow(QueryException::class, "users new row: insert needs permission membership.invite (user {$this->colleague})");
+    });
+
     it('cannot create a user without an organization context', function () {
         // Arrange
         actAs($this->admin);
 
         // Act & Assert
         expect(fn () => User::factory()->create())
-            ->toThrow(QueryException::class, 'new row violates row-level security policy for table "users"');
+            ->toThrow(QueryException::class, "users new row: insert needs permission membership.invite (user {$this->admin})");
     });
 
     it('cannot be created without anyone signed in', function () {
@@ -522,18 +540,16 @@ describe('users (D59)', function () {
 
         // Act & Assert
         expect(fn () => User::factory()->create())
-            ->toThrow(QueryException::class, 'new row violates row-level security policy for table "users"');
+            ->toThrow(QueryException::class, 'users new row: insert needs permission membership.invite (user none)');
     });
 
-    it('are created by a platform super admin without an organization context', function () {
+    it('are not created by a platform super admin without an organization context (staff accounts: Phase 5)', function () {
         // Arrange
         actAs(fixturePlatformAdminId());
 
-        // Act
-        $created = User::factory()->create();
-
-        // Assert
-        expect(DB::table('users')->where('id', $created->id)->exists())->toBeTrue();
+        // Act & Assert
+        expect(fn () => User::factory()->create())
+            ->toThrow(QueryException::class, 'users new row: insert needs permission membership.invite');
     });
 });
 
