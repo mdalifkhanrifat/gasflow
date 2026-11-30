@@ -102,6 +102,10 @@ const REVIEWED_API_ROUTES = [
     'GET|HEAD api/v1/tenancy/access-grants' => 'building_access.view, grants the context organization gave or received (AccessGrantsTest)',
     'POST api/v1/tenancy/access-grants' => 'building_access.grant, buildings the context organization owns (AccessGrantsTest, below)',
     'PUT api/v1/tenancy/access-grants/{grant}' => 'building_access.revoke, grants of buildings the context organization owns (below)',
+    'GET|HEAD api/v1/tenancy/building-memberships' => 'building_membership.view, the context organization\'s own people, in the chosen building (BuildingMembershipsTest)',
+    'POST api/v1/tenancy/building-memberships' => 'building_membership.assign in that building, own active members, buildings the context organization may access (below)',
+    'PUT api/v1/tenancy/building-memberships/{buildingMembership}' => 'building_membership.assign in its building, own people only (below)',
+    'DELETE api/v1/tenancy/building-memberships/{buildingMembership}' => 'building_membership.assign in its building, own people only (below)',
     'PUT api/v1/tenancy/organization' => 'signed-in user, own memberships (below)',
     'PUT api/v1/tenancy/platform-switch' => 'platform staff with platform.organization_switch (below)',
     'DELETE api/v1/tenancy/platform-switch' => 'signed-in user, own switch',
@@ -332,6 +336,51 @@ describe('an identifier of another organization', function () {
         DB::statement('RESET ROLE');
         expect($answers[0])->toBe($answers[1])
             ->and(DB::table('building_access_grants')->where('building_id', $pair['otherBuilding'])->exists())->toBeFalse();
+    })->with('access layers');
+
+    it('gets the answer of an unknown placement when changed or ended', function (bool $rowLevelSecurity, string $method, array $body) {
+        // Arrange
+        $pair = tenantPair();
+        $foreign = TestRecords::buildingRole(TestRecords::member($pair['other']), $pair['otherBuilding'], 'building.manager');
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $pair['own'], 'building_id' => null]]);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $answers = array_map(
+            fn (int $id) => $this->actingAs($pair['user'])->json($method, "/api/v1/tenancy/building-memberships/{$id}", $body)->assertNotFound()->json(),
+            [$foreign, 999999999],
+        );
+
+        // Assert
+        DB::statement('RESET ROLE');
+        expect($answers[0])->toBe($answers[1])
+            ->and(DB::table('building_memberships')->where('id', $foreign)->value('status'))->toBe('active')
+            ->and(DB::table('building_membership_roles')->where('building_membership_id', $foreign)->count())->toBe(1);
+    })->with('access layers')->with([
+        'roles' => ['PUT', ['roles' => []]],
+        'end' => ['DELETE', []],
+    ]);
+
+    it('cannot place another organization\'s member', function (bool $rowLevelSecurity) {
+        // Arrange
+        $pair = tenantPair();
+        $building = TestRecords::building($pair['own']);
+        $buildingPublicId = publicIdIn('buildings', $building);
+        $foreign = TestRecords::member($pair['other']);
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $pair['own'], 'building_id' => null]]);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $answers = array_map(
+            fn (int $id) => $this->actingAs($pair['user'])->postJson('/api/v1/tenancy/building-memberships', ['building' => $buildingPublicId, 'membership' => $id])
+                ->assertUnprocessable()->json(),
+            [$foreign, 999999999],
+        );
+
+        // Assert
+        DB::statement('RESET ROLE');
+        expect($answers[0])->toBe($answers[1])
+            ->and(DB::table('building_memberships')->where('organization_membership_id', $foreign)->exists())->toBeFalse();
     })->with('access layers');
 
     it('shows nothing of that organization in the current user', function (bool $rowLevelSecurity) {

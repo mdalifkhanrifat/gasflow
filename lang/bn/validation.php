@@ -186,6 +186,7 @@ return [
         'grantee' => 'অনুমতিপ্রাপ্ত প্রতিষ্ঠান',
         'legal_name' => 'আইনি নাম',
         'locale' => 'ভাষা',
+        'membership' => 'সদস্য',
         'name' => 'নাম',
         'organization' => 'প্রতিষ্ঠান',
         'organization_type' => 'প্রতিষ্ঠানের ধরন',

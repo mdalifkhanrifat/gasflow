@@ -11,6 +11,7 @@ use App\Http\Controllers\Lifecycle\StatusCatalogueController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Tenancy\AccessGrantController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
+use App\Http\Controllers\Tenancy\BuildingMembershipController;
 use App\Http\Controllers\Tenancy\InvitationController;
 use App\Http\Controllers\Tenancy\MembershipController;
 use App\Http\Controllers\Tenancy\MembershipInvitationController;
@@ -75,6 +76,14 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::put('tenancy/access-grants/{grant}', [AccessGrantController::class, 'update'])
             ->whereNumber('grant')
             ->name('api.tenancy.access-grants.update');
+        Route::get('tenancy/building-memberships', [BuildingMembershipController::class, 'index'])->name('api.tenancy.building-memberships.index');
+        Route::post('tenancy/building-memberships', [BuildingMembershipController::class, 'store'])->name('api.tenancy.building-memberships.store');
+        Route::put('tenancy/building-memberships/{buildingMembership}', [BuildingMembershipController::class, 'update'])
+            ->whereNumber('buildingMembership')
+            ->name('api.tenancy.building-memberships.update');
+        Route::delete('tenancy/building-memberships/{buildingMembership}', [BuildingMembershipController::class, 'destroy'])
+            ->whereNumber('buildingMembership')
+            ->name('api.tenancy.building-memberships.destroy');
         Route::put('tenancy/platform-switch', [PlatformSwitchController::class, 'update'])->name('api.tenancy.platform-switch.update');
         Route::delete('tenancy/platform-switch', [PlatformSwitchController::class, 'destroy'])->name('api.tenancy.platform-switch.destroy');
     });
