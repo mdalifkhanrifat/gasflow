@@ -705,3 +705,133 @@ describe('platform user roles (D59)', function () {
         expect(DB::table('platform_user_roles')->where(['user_id' => $this->stranger, 'role_id' => $roleId])->exists())->toBeTrue();
     });
 });
+
+/**
+ * An owner's building with its manager, and a grantee working in it under a
+ * grant with its own staff there; both admins hold building_membership.assign.
+ *
+ * @return array<string, int>
+ */
+function sharedBuilding(): array
+{
+    $ownerId = TestRecords::organization();
+    $granteeId = TestRecords::organization();
+    $buildingId = TestRecords::building($ownerId);
+    TestRecords::accessGrant($buildingId, $granteeId);
+    $ownerAdminId = TestRecords::user();
+    TestRecords::membershipRole(TestRecords::membership($ownerId, $ownerAdminId), 'organization.admin');
+    $granteeAdminId = TestRecords::user();
+    TestRecords::membershipRole(TestRecords::membership($granteeId, $granteeAdminId), 'organization.admin');
+
+    return [
+        'owner' => $ownerId,
+        'grantee' => $granteeId,
+        'building' => $buildingId,
+        'ownerAdmin' => $ownerAdminId,
+        'granteeAdmin' => $granteeAdminId,
+        'ownerStaff' => TestRecords::buildingRole(TestRecords::member($ownerId), $buildingId, 'building.manager'),
+        'granteeStaff' => TestRecords::buildingRole(TestRecords::member($granteeId), $buildingId, 'building.manager'),
+        'granteeMember' => TestRecords::member($granteeId),
+    ];
+}
+
+describe('building memberships of each organization (D68-1)', function () {
+    it('show the owner only its own people in its building', function () {
+        // Arrange
+        $world = sharedBuilding();
+        actAs($world['ownerAdmin'], $world['owner']);
+
+        // Act
+        $visible = DB::table('building_memberships')->where('building_id', $world['building'])->pluck('id')->all();
+
+        // Assert
+        expect($visible)->toBe([$world['ownerStaff']]);
+    });
+
+    it('show the grantee only its own people in the granted building', function () {
+        // Arrange
+        $world = sharedBuilding();
+        actAs($world['granteeAdmin'], $world['grantee']);
+
+        // Act
+        $visible = DB::table('building_memberships')->where('building_id', $world['building'])->pluck('id')->all();
+
+        // Assert
+        expect($visible)->toBe([$world['granteeStaff']]);
+    });
+
+    it('hide the grantee\'s people once the grant is revoked', function () {
+        // Arrange
+        $world = sharedBuilding();
+        DB::table('building_access_grants')->where('building_id', $world['building'])->update(['status' => 'revoked']);
+        actAs($world['granteeAdmin'], $world['grantee']);
+
+        // Act
+        $visible = DB::table('building_memberships')->where('id', $world['granteeStaff'])->exists();
+
+        // Assert
+        expect($visible)->toBeFalse();
+    });
+
+    it('let the grantee place its own member in the granted building', function () {
+        // Arrange
+        $world = sharedBuilding();
+        actAs($world['granteeAdmin'], $world['grantee']);
+
+        // Act
+        DB::table('building_memberships')->insert(['building_id' => $world['building'], 'organization_membership_id' => $world['granteeMember']]);
+
+        // Assert
+        expect(DB::table('building_memberships')->where('organization_membership_id', $world['granteeMember'])->exists())->toBeTrue();
+    });
+
+    it('refuse the owner placing a grantee member in its building', function () {
+        // Arrange
+        $world = sharedBuilding();
+        actAs($world['ownerAdmin'], $world['owner']);
+
+        // Act & Assert
+        expect(fn () => DB::table('building_memberships')->insert(['building_id' => $world['building'], 'organization_membership_id' => $world['granteeMember']]))
+            ->toThrow(QueryException::class, 'new row violates row-level security policy for table "building_memberships"');
+    });
+
+    it('cannot be revoked by another organization', function () {
+        // Arrange
+        $world = sharedBuilding();
+        actAs($world['granteeAdmin'], $world['grantee']);
+
+        // Act
+        DB::table('building_memberships')->where('id', $world['ownerStaff'])->update(['status' => 'revoked']);
+
+        // Assert
+        actAs($world['ownerAdmin'], $world['owner']);
+        expect(DB::table('building_memberships')->where('id', $world['ownerStaff'])->value('status'))->toBe('active');
+    });
+
+    it('keep their roles from another organization', function () {
+        // Arrange
+        $world = sharedBuilding();
+        actAs($world['ownerAdmin'], $world['owner']);
+
+        // Act
+        DB::table('building_membership_roles')->where('building_membership_id', $world['granteeStaff'])->delete();
+
+        // Assert
+        actAs($world['granteeAdmin'], $world['grantee']);
+        expect(DB::table('building_membership_roles')->where('building_membership_id', $world['granteeStaff'])->count())->toBe(1);
+    });
+
+    it('show each organization only its own people\'s roles', function () {
+        // Arrange
+        $world = sharedBuilding();
+        actAs($world['ownerAdmin'], $world['owner']);
+
+        // Act
+        $visible = DB::table('building_membership_roles')
+            ->whereIn('building_membership_id', [$world['ownerStaff'], $world['granteeStaff']])
+            ->pluck('building_membership_id')->all();
+
+        // Assert
+        expect($visible)->toBe([$world['ownerStaff']]);
+    });
+});
