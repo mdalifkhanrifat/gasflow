@@ -49,6 +49,10 @@ export function formatCell<Row>(
     { locale, statusLabel }: CellFormatting,
 ): string {
     const value = column.value(row);
+    // A value not there yet (a member who has not joined) is an empty cell.
+    if (value === '' || value === null || value === undefined) {
+        return '';
+    }
     switch (column.type) {
         case 'number':
             return formatNumber(Number(value), locale);
