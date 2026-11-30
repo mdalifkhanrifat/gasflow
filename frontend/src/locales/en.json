@@ -384,5 +384,9 @@
     "profile.remove_device": "Remove device",
     "profile.remove_device_message": "{device} is signed out and cannot sign in again as this device.",
     "profile.signed_out_elsewhere": "Signed out there.",
-    "profile.two_factor_title": "Two-step sign-in"
+    "profile.two_factor_title": "Two-step sign-in",
+    "users.reset_two_factor": "Reset two-step sign-in",
+    "users.reset_description": "For {name}, who lost the authenticator and every recovery code. They are signed out everywhere and set it up again at the next sign-in.",
+    "users.reset_reason": "Reason (kept in the audit trail)",
+    "users.reset_done": "Two-step sign-in is reset."
 }

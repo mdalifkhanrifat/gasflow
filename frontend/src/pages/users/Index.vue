@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { CirclePause, CirclePlay, Send, UserCog, UserX } from '@lucide/vue';
+import {
+    CirclePause,
+    CirclePlay,
+    KeyRound,
+    Send,
+    UserCog,
+    UserX,
+} from '@lucide/vue';
 import { computed, onMounted, ref, useTemplateRef, watchEffect } from 'vue';
 import { readJson, writeJson } from '@/api/client';
 import ConfirmDialog from '@/components/app/forms/ConfirmDialog.vue';
@@ -13,6 +20,7 @@ import { useToast } from '@/composables/useToast';
 import { roleLabel } from '@/lib/roles';
 import { serverTableSource } from '@/lib/tableQuery';
 import MemberRolesDialog from './MemberRolesDialog.vue';
+import TwoFactorResetDialog from './TwoFactorResetDialog.vue';
 
 interface Member {
     id: number;
@@ -33,6 +41,7 @@ const { currentUser } = useAuth();
 const listing = useTemplateRef('listing');
 const rolesDialog = useTemplateRef('rolesDialog');
 const confirm = useTemplateRef('confirm');
+const resetDialog = useTemplateRef('resetDialog');
 const organizationRoles = ref<string[]>([]);
 
 watchEffect(() => {
@@ -200,6 +209,23 @@ async function rolesSaved(): Promise<void> {
         <template #row-actions="{ row }">
             <template v-if="!isOwn(row)">
                 <button
+                    v-if="can('platform.two_factor_reset')"
+                    type="button"
+                    class="table-action"
+                    :title="t('users.reset_two_factor')"
+                    :aria-label="
+                        t('users.reset_two_factor') + ': ' + row.user.name
+                    "
+                    @click="
+                        resetDialog?.open({
+                            id: row.user.id,
+                            name: row.user.name,
+                        })
+                    "
+                >
+                    <KeyRound />
+                </button>
+                <button
                     v-if="
                         can('membership.assign_role') &&
                         row.status !== 'revoked'
@@ -263,4 +289,5 @@ async function rolesSaved(): Promise<void> {
         @saved="rolesSaved"
     />
     <ConfirmDialog ref="confirm" title-id="member-confirm-title" />
+    <TwoFactorResetDialog ref="resetDialog" @done="listing?.reload()" />
 </template>

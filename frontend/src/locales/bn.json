@@ -384,5 +384,9 @@
     "profile.remove_device": "ডিভাইস বাদ দিন",
     "profile.remove_device_message": "{device} সাইন আউট হবে আর এই ডিভাইস হিসেবে আবার সাইন ইন করতে পারবে না।",
     "profile.signed_out_elsewhere": "সেখানে সাইন আউট হয়েছে।",
-    "profile.two_factor_title": "দুই ধাপের সাইন ইন"
+    "profile.two_factor_title": "দুই ধাপের সাইন ইন",
+    "users.reset_two_factor": "দুই ধাপের সাইন ইন রিসেট",
+    "users.reset_description": "{name}-এর জন্য, যিনি অথেন্টিকেটর আর সব রিকভারি কোড হারিয়েছেন। সব জায়গা থেকে সাইন আউট হবেন, আর পরের সাইন ইনে আবার সেট করবেন।",
+    "users.reset_reason": "কারণ (অডিটে থাকবে)",
+    "users.reset_done": "দুই ধাপের সাইন ইন রিসেট হয়েছে।"
 }
