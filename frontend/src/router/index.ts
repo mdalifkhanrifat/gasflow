@@ -1,6 +1,29 @@
 import { shallowRef } from 'vue';
-import { createRouter, createWebHistory } from 'vue-router';
+import {
+    createRouter,
+    createWebHistory,
+    type RouteLocationRaw,
+} from 'vue-router';
+import { onApiFailure } from '@/api/client';
+import {
+    ensureCurrentUser,
+    forgetCurrentUser,
+    useAuth,
+} from '@/composables/useAuth';
+import { useLocale } from '@/composables/useLocale';
+import { useToast } from '@/composables/useToast';
 import ServiceNotice from '@/pages/errors/ServiceNotice.vue';
+
+declare module 'vue-router' {
+    interface RouteMeta {
+        // Reachable without signing in (landing, sign-in, status screens).
+        public?: boolean;
+        // Only for guests: a signed-in user goes on to the app.
+        guestOnly?: boolean;
+        statusScreen?: boolean;
+        navigationRoute?: string;
+    }
+}
 
 export const navigationFailure = shallowRef<{
     retryHref: string;
@@ -22,32 +45,34 @@ const router = createRouter({
             path: '/welcome',
             name: 'public-landing',
             component: () => import('@/pages/public/Landing.vue'),
+            meta: { public: true },
         },
         {
             path: '/login',
             name: 'sign-in',
             component: () => import('@/pages/auth/SignIn.vue'),
+            meta: { public: true, guestOnly: true },
         },
         {
             path: '/error/403',
             name: 'access-denied',
             component: ServiceNotice,
             props: { mode: 'forbidden' },
-            meta: { statusScreen: true },
+            meta: { statusScreen: true, public: true },
         },
         {
             path: '/error/500',
             name: 'server-error',
             component: ServiceNotice,
             props: { mode: 'error' },
-            meta: { statusScreen: true },
+            meta: { statusScreen: true, public: true },
         },
         {
             path: '/maintenance',
             name: 'maintenance',
             component: ServiceNotice,
             props: { mode: 'maintenance' },
-            meta: { statusScreen: true },
+            meta: { statusScreen: true, public: true },
         },
         {
             path: '/organizations',
@@ -81,9 +106,53 @@ const router = createRouter({
             name: 'not-found',
             component: ServiceNotice,
             props: { mode: 'missing' },
-            meta: { statusScreen: true },
+            meta: { statusScreen: true, public: true },
         },
     ],
+});
+
+// Only a path inside the app, never another site, after signing in.
+function afterSignInTarget(redirect: unknown): RouteLocationRaw {
+    return typeof redirect === 'string' &&
+        redirect.startsWith('/') &&
+        !redirect.startsWith('//')
+        ? redirect
+        : { name: 'platform-dashboard' };
+}
+
+export function signInRoute(redirect?: string): RouteLocationRaw {
+    return { name: 'sign-in', query: redirect ? { redirect } : {} };
+}
+
+router.beforeEach(async (to) => {
+    if (to.meta.public && !to.meta.guestOnly) {
+        return true;
+    }
+
+    await ensureCurrentUser();
+    const { isSignedIn } = useAuth();
+
+    if (to.meta.guestOnly) {
+        return isSignedIn.value ? afterSignInTarget(to.query.redirect) : true;
+    }
+
+    return isSignedIn.value ? true : signInRoute(to.fullPath);
+});
+
+// Failures every page shares: an ended sign-in (401) goes back to the
+// sign-in page and returns afterwards; a locked license (423 without a
+// reason) only reads, which a toast says once.
+onApiFailure((error) => {
+    const route = router.currentRoute.value;
+
+    if (error.status === 401 && useAuth().isSignedIn.value) {
+        forgetCurrentUser();
+        if (!route.meta.public) {
+            void router.push(signInRoute(route.fullPath));
+        }
+    } else if (error.status === 423 && error.reason === null) {
+        useToast().notify(useLocale().t('auth.license_locked'), 'warning');
+    }
 });
 
 router.onError((error, to, from) => {

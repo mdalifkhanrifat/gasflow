@@ -728,6 +728,12 @@
         color: var(--primary);
     }
 
+    /* A form checkbox (remember me, options): the browser's own control in the brand color. */
+    .ui-checkbox {
+        @apply size-4 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus;
+        accent-color: var(--primary);
+    }
+
     /* Shared action buttons and record links. */
     .ui-button-icon {
         @apply inline-grid place-items-center rounded-control border border-line bg-surface enabled:hover:bg-surface-muted disabled:opacity-50;

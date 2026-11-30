@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { Bell, Menu, Moon, Sun } from '@lucide/vue';
-import { useId, useTemplateRef } from 'vue';
+import { Bell, LogOut, Menu, Moon, Sun } from '@lucide/vue';
+import { computed, useId, useTemplateRef } from 'vue';
+import { useRouter } from 'vue-router';
 import AdminAppearance from '@/components/app/navigation/AdminAppearance.vue';
 import InstallAppButton from '@/components/app/navigation/InstallAppButton.vue';
 import LanguageSwitcher from '@/components/app/navigation/LanguageSwitcher.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { useAuth } from '@/composables/useAuth';
 import { useLocale } from '@/composables/useLocale';
 import { usePreviewWorkspace } from '@/composables/usePreviewWorkspace';
 import { useTheme } from '@/composables/useTheme';
+import { initialsOf } from '@/lib/format';
 
 defineProps<{
     pageLabel: string;
@@ -19,6 +22,15 @@ const { t } = useLocale();
 const { workspace, workspaces, building, buildings, selectWorkspace } =
     usePreviewWorkspace();
 const { isDark, setPreference } = useTheme();
+const { currentUser, signOut } = useAuth();
+const router = useRouter();
+const initials = computed(() => initialsOf(currentUser.value?.user.name));
+
+async function leave(): Promise<void> {
+    profile.value?.hidePopover();
+    await signOut().catch(() => undefined);
+    await router.push({ name: 'sign-in' });
+}
 const notificationsId = useId();
 const profileId = useId();
 const profile = useTemplateRef<HTMLElement>('profile');
@@ -143,7 +155,7 @@ defineExpose({ openProfile });
                     :title="t('topbar.account')"
                     :popovertarget="profileId"
                 >
-                    <span aria-hidden="true">SA</span>
+                    <span aria-hidden="true">{{ initials }}</span>
                 </button>
             </div>
         </div>
@@ -167,10 +179,11 @@ defineExpose({ openProfile });
             popover
             class="topbar-popover rounded-panel border border-line bg-surface p-4 text-ink shadow-panel"
         >
-            <h2 class="text-sm font-semibold">{{ t('navigation.admin') }}</h2>
-            <p class="mb-3 text-xs text-ink-muted">
-                {{ t('navigation.platform_admin') }} ·
-                {{ t('navigation.preview') }}
+            <h2 class="truncate text-sm font-semibold">
+                {{ currentUser?.user.name }}
+            </h2>
+            <p class="mb-3 truncate text-xs text-ink-muted">
+                {{ currentUser?.user.email }}
             </p>
             <RouterLink
                 :to="{ name: 'account-profile' }"
@@ -180,6 +193,14 @@ defineExpose({ openProfile });
                 {{ t('profile.title') }}
             </RouterLink>
             <InstallAppButton />
+            <button
+                type="button"
+                class="flex w-full items-center gap-2 rounded-control px-2.5 py-2 text-start text-sm hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus"
+                @click="leave"
+            >
+                <LogOut />
+                {{ t('auth.sign_out') }}
+            </button>
         </div>
     </header>
 </template>

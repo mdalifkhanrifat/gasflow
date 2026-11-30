@@ -57,3 +57,13 @@ export function formatDate(
 export function formatMonth(value: string, locale: Locale): string {
     return months[locale].format(new Date(value + '-01'));
 }
+
+// Up to two initials for an avatar: "Rahim Uddin" -> "RU".
+export function initialsOf(name: string | null | undefined): string {
+    return (name ?? '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('');
+}

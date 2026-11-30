@@ -808,6 +808,22 @@ with one labelled line per column, and the headings stay for screen readers.
 Keep `pageSizes` and `maxSearchLength` in `lib/tableQuery.ts` equal to
 `TableRequest::PAGE_SIZES` and `MAX_SEARCH_LENGTH`.
 
+Signing in lives in `composables/useAuth.ts`: the current user from
+`GET /api/v1/me` (loaded once by the first navigation), `signIn()` (the
+password step; it answers `two-factor` when a code is needed),
+`passTwoFactorChallenge()` (a code or a recovery code), `signOut()`, and the
+device: each installation keeps a UUID in `localStorage`, sends it as
+`X-Device-Id` and registers it after every sign-in (a revoked device starts
+over with a new one). Routes are private unless their `meta.public` says
+otherwise; `router/index.ts` sends a guest to `sign-in` with
+`?redirect=<the page>` and back afterwards (only paths inside the app), and a
+signed-in user past `meta.guestOnly` pages. `api/client.ts` gives every
+failure to `onApiFailure()` listeners and `ApiError.reason` tells answers
+with the same status apart; the router's listener sends an ended sign-in
+(401) to the sign-in page and shows a locked license (423 without a reason)
+once. A 419 (CSRF token of an ended session) gets one fresh token and one
+retry.
+
 Forms build each field with `components/app/forms/FormField.vue`: it renders
 the label, hint and error and hands the control its `id`, `aria-invalid` and
 `aria-describedby` through the slot (`v-slot="{ control }"`, then

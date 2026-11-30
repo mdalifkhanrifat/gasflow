@@ -10,12 +10,14 @@ import { Ellipsis, Search } from '@lucide/vue';
 import { useRoute } from 'vue-router';
 import BrandLogo from '@/components/app/BrandLogo.vue';
 import SidebarSearch from '@/components/app/navigation/SidebarSearch.vue';
+import { useAuth } from '@/composables/useAuth';
 import { useLocale } from '@/composables/useLocale';
 import {
     dashboardNavigationItem,
     navigation,
     type SearchEntry,
 } from '@/config/navigation';
+import { initialsOf } from '@/lib/format';
 
 defineProps<{ workspace: string; compact?: boolean }>();
 const { t } = useLocale();
@@ -28,6 +30,12 @@ const search = useTemplateRef('sidebarSearch');
 const sidebarNav = useTemplateRef<HTMLElement>('sidebarNav');
 defineExpose({ focusSearch: () => search.value?.focus() });
 
+const { currentUser } = useAuth();
+const accountRole = computed(() =>
+    currentUser.value?.platform_roles.length
+        ? t('navigation.platform_admin')
+        : (currentUser.value?.tenancy.organization?.name ?? ''),
+);
 const route = useRoute();
 const sidebarId = useId();
 const activeRoute = computed(() => route.meta.navigationRoute ?? route.name);
@@ -203,12 +211,14 @@ async function revealSearchItem(entry: SearchEntry): Promise<void> {
             <span
                 class="grid size-8 shrink-0 place-items-center rounded-full bg-nav-avatar text-xs font-bold text-nav-avatar-ink"
                 aria-hidden="true"
-                >SA</span
+                >{{ initialsOf(currentUser?.user.name) }}</span
             >
-            <div v-if="!compact">
-                <p class="text-xs font-semibold">{{ t('navigation.admin') }}</p>
-                <p class="text-footer text-nav-muted">
-                    {{ t('navigation.platform_admin') }}
+            <div v-if="!compact" class="min-w-0">
+                <p class="truncate text-xs font-semibold">
+                    {{ currentUser?.user.name }}
+                </p>
+                <p class="truncate text-footer text-nav-muted">
+                    {{ accountRole }}
                 </p>
             </div>
             <button
