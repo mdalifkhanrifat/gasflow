@@ -801,7 +801,8 @@ and `meta`). Anything not allow-listed is a 422. In the UI, a page declares its
 columns once with `TableColumn` (`components/app/tables/columns.ts`: key,
 label, value, type `text | number | money | date | month | status`,
 `sortable`) and gives `ModuleListing` a source from `lib/tableQuery.ts`:
-`serverTableSource('/api/v1/…', mapRow)` for real data or
+`serverTableSource('/api/v1/…', mapRow)` for real data (the Organizations
+page is the first) or
 `usePreviewTableSource()` for preview rows. Both run through
 `useTableQuery`, so search, filters, sorting, paging, selection and CSV behave
 the same. The table parts (`DataTable`, `TableFilters`, `TablePagination`,
@@ -844,6 +845,12 @@ reaches only `/two-factor/setup` (the guard, and the listener for a 403
 `composables/useTwoFactorSetup.ts`: the password when it is not recent (423
 `password_confirmation_required`), the QR code and key, the first code, then
 the recovery codes to copy or download (`downloadText()`).
+
+A list page with a server save gives `ModuleListing` a `createRecord` whose
+`save` is async (a 422 shows on the fields it names, `optional` fields left
+empty are not sent, `description` replaces the preview note), puts its own
+row buttons in the `row-actions` slot (inside `RecordActions`) and calls the
+listing's `reload()` after its own changes.
 
 Forms build each field with `components/app/forms/FormField.vue`: it renders
 the label, hint and error and hands the control its `id`, `aria-invalid` and

@@ -213,6 +213,9 @@ function saveRecord(row: Row, value: string): void {
     notify(t('module.saved'));
 }
 
+// A page reloads the list after its own actions (a server save).
+defineExpose({ reload: () => table.load() });
+
 function removeRecord(row: Row): void {
     props.previewActions?.onRemove(props.rowKey(row));
     notify(t('module.removed'));
@@ -402,7 +405,9 @@ function removeRecord(row: Row): void {
                                 @edit="openRecord(row, 'edit')"
                                 @view="openRecord(row, 'view')"
                                 @remove="openRecord(row, 'delete')"
-                            />
+                            >
+                                <slot name="row-actions" :row="row" />
+                            </RecordActions>
                         </td>
                     </template>
                 </DataTable>

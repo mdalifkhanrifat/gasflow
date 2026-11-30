@@ -3,17 +3,25 @@ export interface RecordCreateDefinition {
     label: string;
     // Use a sheet for longer forms.
     layout?: 'dialog' | 'sheet';
+    // Shown under the title; preview pages say their changes stay local.
+    description?: string;
     fields: readonly {
         name: string;
         label: string;
-        type?: 'text' | 'month' | 'date' | 'number';
+        type?: 'text' | 'email' | 'month' | 'date' | 'number';
         defaultValue?: string;
         options?: readonly { value: string; label: string }[];
         min?: number | string;
         step?: number;
+        // Left empty, the field is not sent.
+        optional?: boolean;
+        hint?: string;
     }[];
     // Field name => message for checks the page makes, such as duplicates.
-    save: (values: Record<string, string>) => Record<string, string> | void;
+    // A server save is async; its 422 shows on the fields it names.
+    save: (
+        values: Record<string, string>,
+    ) => Record<string, string> | void | Promise<Record<string, string> | void>;
 }
 </script>
 
@@ -25,14 +33,17 @@ import NativeSelect from '@/components/ui/NativeSelect.vue';
 import UiInput from '@/components/ui/UiInput.vue';
 import { useFormErrors } from '@/composables/useFormErrors';
 import { useLocale } from '@/composables/useLocale';
+import { useToast } from '@/composables/useToast';
 
 const props = defineProps<{ definition: RecordCreateDefinition }>();
 const emit = defineEmits<{ created: [] }>();
 const { t } = useLocale();
 const dialog = useTemplateRef('dialog');
 const draft = ref<Record<string, string | number>>({});
-const { errors, clear, set, focusFirstError } = useFormErrors();
+const { errors, clear, set, fromApi, focusFirstError } = useFormErrors();
+const { notify } = useToast();
 const form = useTemplateRef('form');
+const busy = ref(false);
 const values = computed(() =>
     Object.fromEntries(
         props.definition.fields.map(({ name }) => [
@@ -41,7 +52,13 @@ const values = computed(() =>
         ]),
     ),
 );
-const canSubmit = computed(() => Object.values(values.value).every(Boolean));
+const canSubmit = computed(
+    () =>
+        !busy.value &&
+        props.definition.fields.every(
+            ({ name, optional }) => optional || !!values.value[name],
+        ),
+);
 
 async function open(): Promise<void> {
     draft.value = Object.fromEntries(
@@ -55,7 +72,7 @@ async function open(): Promise<void> {
     dialog.value?.open();
 }
 
-function submit(): void {
+async function submit(): Promise<void> {
     if (!canSubmit.value) {
         return;
     }
@@ -69,10 +86,25 @@ function submit(): void {
         }
     }
     if (!Object.keys(errors.value).length) {
-        for (const [field, message] of Object.entries(
-            props.definition.save(values.value) ?? {},
-        )) {
-            set(field, message);
+        busy.value = true;
+        try {
+            const sent = Object.fromEntries(
+                Object.entries(values.value).filter(
+                    ([, value]) => value !== '',
+                ),
+            );
+            for (const [field, message] of Object.entries(
+                (await props.definition.save(sent)) ?? {},
+            )) {
+                set(field, message);
+            }
+        } catch (error) {
+            if (!fromApi(error)) {
+                notify(t('module.save_failed'), 'danger');
+                return;
+            }
+        } finally {
+            busy.value = false;
         }
     }
     if (Object.keys(errors.value).length) {
@@ -92,7 +124,7 @@ defineExpose({ open });
         title-id="module-create-title"
         :title="definition.label"
         :layout="definition.layout"
-        :description="t('module.preview_changes')"
+        :description="definition.description ?? t('module.preview_changes')"
     >
         <form ref="form" class="grid gap-4" @submit.prevent="submit">
             <FormField
@@ -100,8 +132,9 @@ defineExpose({ open });
                 :key="field.name"
                 v-slot="{ control }"
                 :label="field.label"
+                :hint="field.hint"
                 :error="errors[field.name]"
-                required
+                :required="!field.optional"
             >
                 <NativeSelect
                     v-if="field.options"

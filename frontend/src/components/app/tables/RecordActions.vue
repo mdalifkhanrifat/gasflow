@@ -4,7 +4,7 @@ import type { RouteLocationRaw } from 'vue-router';
 import { useLocale } from '@/composables/useLocale';
 
 // Edit, details and delete icons for one table row. Details is a link when
-// the record has its own page.
+// the record has its own page; the slot adds a page's own actions first.
 defineProps<{
     // Names the record in each button's accessible label.
     record: string;
@@ -18,6 +18,8 @@ const { t } = useLocale();
 
 <template>
     <div class="record-actions">
+        <!-- The page's own actions for this record (a server edit, a switch). -->
+        <slot />
         <button
             v-if="editable"
             type="button"
