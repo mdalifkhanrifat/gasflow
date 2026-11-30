@@ -833,7 +833,8 @@
         font-size: var(--button-text-size);
     }
 
-    .detail-tab[data-state='active'] {
+    .detail-tab[data-state='active'],
+    .detail-tab[aria-current='page'] {
         @apply border-primary text-primary;
     }
 

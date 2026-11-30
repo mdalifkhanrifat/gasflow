@@ -51,7 +51,15 @@ export const navigation = [
                 route: 'organizations',
                 permission: ['organization.view', 'organization.create'],
             },
-            { label: 'navigation.access', icon: KeyRound },
+            {
+                label: 'navigation.access',
+                icon: KeyRound,
+                route: 'access',
+                permission: [
+                    'building_access.view',
+                    'building_membership.view',
+                ],
+            },
             { label: 'navigation.plans', icon: Package },
             { label: 'navigation.saas_invoices', icon: ReceiptText },
             { label: 'navigation.licensing', icon: BadgeCheck },

@@ -297,6 +297,8 @@ function removeRecord(row: Row): void {
                 </div>
             </PageHeading>
 
+            <slot name="intro" />
+
             <section
                 :aria-label="title"
                 class="min-w-0 rounded-panel border border-line bg-surface shadow-panel"
