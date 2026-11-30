@@ -55,7 +55,12 @@ export const navigation = [
             { label: 'navigation.plans', icon: Package },
             { label: 'navigation.saas_invoices', icon: ReceiptText },
             { label: 'navigation.licensing', icon: BadgeCheck },
-            { label: 'navigation.users', icon: Users },
+            {
+                label: 'navigation.users',
+                icon: Users,
+                route: 'users',
+                permission: ['membership.view'],
+            },
         ],
     },
     {

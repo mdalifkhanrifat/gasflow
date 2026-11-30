@@ -107,6 +107,12 @@ const router = createRouter({
             meta: { permission: ['organization.view', 'organization.create'] },
         },
         {
+            path: '/users',
+            name: 'users',
+            component: () => import('@/pages/users/Index.vue'),
+            meta: { permission: ['membership.view'] },
+        },
+        {
             path: '/billing/cycles',
             name: 'billing-cycles',
             component: () => import('@/pages/billing/cycles/Index.vue'),

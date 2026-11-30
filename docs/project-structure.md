@@ -855,6 +855,10 @@ reaches only `/two-factor/setup` (the guard, and the listener for a 403
 `password_confirmation_required`), the QR code and key, the first code, then
 the recovery codes to copy or download (`downloadText()`).
 
+An action that is hard to undo (suspend, remove) asks first with
+`components/app/forms/ConfirmDialog.vue` (`await confirm.ask({...})`). Role
+names come from `lib/roles.ts` (`roleLabel()`, the code when unknown).
+
 A list page with a server save gives `ModuleListing` a `createRecord` whose
 `save` is async (a 422 shows on the fields it names, `optional` fields left
 empty are not sent, `description` replaces the preview note), puts its own
