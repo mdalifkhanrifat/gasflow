@@ -150,20 +150,28 @@ final class TestRecords
 
     /**
      * An access grant to the building for the grantee organization, active
-     * and open-ended from today unless overridden.
+     * and open-ended from today unless overridden. Grants follow their
+     * transitions (V7.34): a revoked or expired grant was active first.
      *
      * @param  array<string, mixed>  $overrides
      */
     public static function accessGrant(int $buildingId, int $granteeOrganizationId, array $overrides = []): int
     {
-        return (int) DB::table('building_access_grants')->insertGetId([
+        $status = $overrides['status'] ?? 'active';
+        $id = (int) DB::table('building_access_grants')->insertGetId([
             'building_id' => $buildingId,
             'building_owner_organization_id' => DB::table('buildings')->where('id', $buildingId)->value('tenant_organization_id'),
             'grantee_organization_id' => $granteeOrganizationId,
             'access_role' => 'gas_vendor',
             'valid_from' => today()->toDateString(),
             ...$overrides,
+            'status' => $status === 'pending' ? 'pending' : 'active',
         ]);
+        if (! in_array($status, ['pending', 'active'], true)) {
+            DB::table('building_access_grants')->where('id', $id)->update(['status' => $status]);
+        }
+
+        return $id;
     }
 
     /**

@@ -57,17 +57,6 @@ describe('access grants', function () {
             ->toThrow(QueryException::class, 'fk_access_grant_building_owner');
     });
 
-    it('refuse the same grant twice', function () {
-        // Arrange
-        $buildingId = TestRecords::building();
-        $vendorId = TestRecords::organization();
-        TestRecords::accessGrant($buildingId, $vendorId);
-
-        // Act & Assert
-        expect(fn () => TestRecords::accessGrant($buildingId, $vendorId))
-            ->toThrow(QueryException::class, 'building_access_grants_building_id_grantee_organization_id_acce');
-    });
-
     it('can never be deleted, only revoked', function () {
         // Arrange
         $grantId = TestRecords::accessGrant(TestRecords::building(), TestRecords::organization());
@@ -76,6 +65,145 @@ describe('access grants', function () {
         expect(fn () => DB::transaction(fn () => DB::table('building_access_grants')->where('id', $grantId)->delete()))
             ->toThrow(QueryException::class);
         expect(DB::table('building_access_grants')->where('id', $grantId)->value('is_deleted'))->toBeFalse();
+    });
+});
+
+describe('a grant once given (D68-2)', function () {
+    it('refuses an overlapping grant of the same building, grantee and role', function () {
+        // Arrange
+        $buildingId = TestRecords::building();
+        $vendorId = TestRecords::organization();
+        TestRecords::accessGrant($buildingId, $vendorId, ['valid_from' => '2026-01-01', 'valid_to' => '2026-12-10']);
+
+        // Act & Assert
+        expect(fn () => TestRecords::accessGrant($buildingId, $vendorId, ['valid_from' => '2026-12-10']))
+            ->toThrow(QueryException::class, 'ex_building_access_grants_no_overlap');
+    });
+
+    it('accepts the next grant from the day after the end', function () {
+        // Arrange
+        $buildingId = TestRecords::building();
+        $vendorId = TestRecords::organization();
+        TestRecords::accessGrant($buildingId, $vendorId, ['valid_from' => '2026-01-01', 'valid_to' => '2026-12-10']);
+
+        // Act
+        TestRecords::accessGrant($buildingId, $vendorId, ['valid_from' => '2026-12-11']);
+
+        // Assert
+        expect(DB::table('building_access_grants')->where('building_id', $buildingId)->count())->toBe(2);
+    });
+
+    it('accepts another role over the same days', function () {
+        // Arrange
+        $buildingId = TestRecords::building();
+        $vendorId = TestRecords::organization();
+        TestRecords::accessGrant($buildingId, $vendorId);
+
+        // Act
+        TestRecords::accessGrant($buildingId, $vendorId, ['access_role' => 'auditor']);
+
+        // Assert
+        expect(DB::table('building_access_grants')->where('building_id', $buildingId)->count())->toBe(2);
+    });
+
+    it('accepts a new grant the day the last one was revoked', function () {
+        // Arrange
+        $buildingId = TestRecords::building();
+        $vendorId = TestRecords::organization();
+        $grantId = TestRecords::accessGrant($buildingId, $vendorId);
+        DB::table('building_access_grants')->where('id', $grantId)->update(['status' => 'revoked']);
+
+        // Act
+        TestRecords::accessGrant($buildingId, $vendorId);
+
+        // Assert
+        expect(DB::table('building_access_grants')->where('building_id', $buildingId)->pluck('status')->sort()->values()->all())
+            ->toBe(['active', 'revoked']);
+    });
+
+    it('refuses an overlapping pending grant', function () {
+        // Arrange
+        $buildingId = TestRecords::building();
+        $vendorId = TestRecords::organization();
+        TestRecords::accessGrant($buildingId, $vendorId, ['status' => 'pending']);
+
+        // Act & Assert
+        expect(fn () => TestRecords::accessGrant($buildingId, $vendorId))
+            ->toThrow(QueryException::class, 'ex_building_access_grants_no_overlap');
+    });
+
+    it('moves a pending grant to active', function () {
+        // Arrange
+        $grantId = TestRecords::accessGrant(TestRecords::building(), TestRecords::organization(), ['status' => 'pending']);
+
+        // Act
+        DB::table('building_access_grants')->where('id', $grantId)->update(['status' => 'active']);
+
+        // Assert
+        expect(DB::table('building_access_grants')->where('id', $grantId)->value('status'))->toBe('active');
+    });
+
+    it('never comes back once final', function (string $final) {
+        // Arrange
+        $grantId = TestRecords::accessGrant(TestRecords::building(), TestRecords::organization());
+        DB::table('building_access_grants')->where('id', $grantId)->update(['status' => $final]);
+
+        // Act & Assert
+        expect(fn () => DB::table('building_access_grants')->where('id', $grantId)->update(['status' => 'active']))
+            ->toThrow(QueryException::class, "Status transition {$final} -> active is not allowed for building_access_grants");
+    })->with(['revoked', 'expired']);
+
+    it('is not written already final', function () {
+        // Arrange
+        $ownerId = TestRecords::organization();
+        $buildingId = TestRecords::building($ownerId);
+        $granteeId = TestRecords::organization();
+
+        // Act & Assert
+        expect(fn () => DB::table('building_access_grants')->insert([
+            'building_id' => $buildingId, 'building_owner_organization_id' => $ownerId, 'grantee_organization_id' => $granteeId,
+            'access_role' => 'gas_vendor', 'valid_from' => today()->toDateString(), 'status' => 'revoked',
+        ]))
+            ->toThrow(QueryException::class, 'Status "revoked" is not an initial status for building_access_grants');
+    });
+
+    it('keeps who, where, what and since when', function (string $column, Closure $value) {
+        // Arrange
+        $ownerId = TestRecords::organization();
+        $grantId = TestRecords::accessGrant(TestRecords::building($ownerId), TestRecords::organization());
+        $new = $value($ownerId);
+
+        // Act & Assert
+        expect(fn () => DB::table('building_access_grants')->where('id', $grantId)->update([$column => $new]))
+            ->toThrow(QueryException::class, "is active: {$column} can no longer change");
+    })->with([
+        'building' => ['building_id', fn (int $ownerId): int => TestRecords::building($ownerId)],
+        'owner' => ['building_owner_organization_id', fn (int $ownerId): int => TestRecords::organization()],
+        'grantee' => ['grantee_organization_id', fn (int $ownerId): int => TestRecords::organization()],
+        'access role' => ['access_role', fn (int $ownerId): string => 'auditor'],
+        'start' => ['valid_from', fn (int $ownerId): string => '2020-01-01'],
+        'permissions' => ['permissions', fn (int $ownerId): string => '{"read": true}'],
+    ]);
+
+    it('lets its end change while active', function () {
+        // Arrange
+        $grantId = TestRecords::accessGrant(TestRecords::building(), TestRecords::organization());
+
+        // Act
+        DB::table('building_access_grants')->where('id', $grantId)->update(['valid_to' => '2099-12-31']);
+
+        // Assert
+        expect(DB::table('building_access_grants')->where('id', $grantId)->value('valid_to'))->toBe('2099-12-31');
+    });
+
+    it('keeps its end once revoked', function () {
+        // Arrange
+        $grantId = TestRecords::accessGrant(TestRecords::building(), TestRecords::organization());
+        DB::table('building_access_grants')->where('id', $grantId)->update(['status' => 'revoked']);
+
+        // Act & Assert
+        expect(fn () => DB::table('building_access_grants')->where('id', $grantId)->update(['valid_to' => '2099-12-31']))
+            ->toThrow(QueryException::class, 'is revoked: valid_to can no longer change');
     });
 });
 
