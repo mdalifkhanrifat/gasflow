@@ -862,6 +862,11 @@ reaches only `/two-factor/setup` (the guard, and the listener for a 403
 `password_confirmation_required`), the QR code and key, the first code, then
 the recovery codes to copy or download (`downloadText()`).
 
+The Profile page (`pages/profile/`) is the user's own account: password,
+two-step sign-in (on with `TwoFactorEnrolment`, a new secret, off where the
+role allows; a setting that answers 423 `password_confirmation_required`
+asks for the password and runs again), and where they are signed in.
+
 An action that is hard to undo (suspend, remove) asks first with
 `components/app/forms/ConfirmDialog.vue` (`await confirm.ask({...})`). Role
 names come from `lib/roles.ts` (`roleLabel()`, the code when unknown).
