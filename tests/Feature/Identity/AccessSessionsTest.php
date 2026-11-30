@@ -287,6 +287,72 @@ describe('row-level security', function () {
         // Assert
         expect($visible)->toBe(0);
     });
+
+    it('shows the organization\'s sessions to a holder of membership.view (D65)', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        $member = TestRecords::user();
+        TestRecords::membership($organizationId, $member);
+        TestRecords::accessSession($member, ['organization_id' => $organizationId]);
+        $admin = TestRecords::user();
+        TestRecords::membershipRole(TestRecords::membership($organizationId, $admin), 'organization.admin');
+        setDatabaseContext(['user_id' => $admin, 'organization_id' => $organizationId]);
+        useAppRole();
+
+        // Act
+        $visible = DB::table('access_sessions')->where('user_id', $member)->count();
+
+        // Assert
+        expect($visible)->toBe(1);
+    });
+
+    it('hides the organization\'s sessions from a member without membership.view (D65)', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        $member = TestRecords::user();
+        TestRecords::membership($organizationId, $member);
+        TestRecords::accessSession($member, ['organization_id' => $organizationId]);
+        $colleague = TestRecords::user();
+        TestRecords::membership($organizationId, $colleague);
+        setDatabaseContext(['user_id' => $colleague, 'organization_id' => $organizationId]);
+        useAppRole();
+
+        // Act
+        $visible = DB::table('access_sessions')->where('user_id', $member)->count();
+
+        // Assert
+        expect($visible)->toBe(0);
+    });
+
+    it('lets nobody but its user change a session (D65)', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        $member = TestRecords::user();
+        TestRecords::membership($organizationId, $member);
+        $sessionId = TestRecords::accessSession($member, ['organization_id' => $organizationId]);
+        $admin = TestRecords::user();
+        TestRecords::membershipRole(TestRecords::membership($organizationId, $admin), 'organization.admin');
+        setDatabaseContext(['user_id' => $admin, 'organization_id' => $organizationId]);
+        useAppRole();
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $sessionId)->update(['status' => 'revoked']))
+            ->toThrow(QueryException::class, 'new row violates row-level security policy for table "access_sessions"');
+    });
+
+    it('lets its user end a session (D65)', function () {
+        // Arrange
+        $userId = TestRecords::user();
+        $sessionId = TestRecords::accessSession($userId);
+        setDatabaseContext(['user_id' => $userId]);
+        useAppRole();
+
+        // Act
+        $changed = DB::table('access_sessions')->where('id', $sessionId)->update(['status' => 'revoked', 'ended_at' => now(), 'end_reason' => 'revoked']);
+
+        // Assert
+        expect($changed)->toBe(1);
+    });
 });
 
 describe('live user counts', function () {

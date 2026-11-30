@@ -224,7 +224,9 @@ event with the device, IP place and consented GPS fix, its id kept in the
 Laravel session, set as `app.session_id` on every request of that sign-in (the
 change stamps and trail point at it), `last_seen_at` touched at most once a
 minute, ended by sign-out. A sign-in from the remember-me cookie is a new
-session with the login method `token`.
+session with the login method `token`. Only its user writes a session; the
+organization's sessions are visible to a holder of `membership.view` there
+(V7.32, D65).
 
 The app registers each install once with `PUT /api/v1/devices/{uuid}` (the
 UUID it keeps and sends as `X-Device-Id`): one `user_devices` row per user and
