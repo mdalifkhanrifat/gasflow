@@ -58,6 +58,13 @@ also run `make env` by itself and edit the values before the first start.
 Open the app at <http://localhost:8047>. Mail sent by the app appears in Mailpit
 at <http://localhost:8247>.
 
+For demo data, `make demo` empties the database, migrates again and seeds two
+organizations with their people, buildings and an access grant (local only;
+the accounts and the password are printed at the end). A new installation
+gets its first platform super admin with
+`php artisan identity:create-super-admin {email} --name=...`; they receive a
+link to choose their password.
+
 ### Services
 
 | Service          | Image                                | Purpose                                       |

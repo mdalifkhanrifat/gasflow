@@ -146,7 +146,7 @@ Generators accept the subfolder: `php artisan make:model Billing/Invoice`,
 | HTTP middleware                        | `app/Http/Middleware/`, registered in `bootstrap/app.php`                                 |
 | an event listener                      | `app/Listeners/<Domain>/` (found automatically by its `handle()` type hint)               |
 | a status                               | an enum case in `app/Enums/<Domain>/` and a row in `status_definitions` (its migration)   |
-| a permission or system role            | a row in a migration (every environment needs it); demo data in a seeder (Phase 4/6)      |
+| a permission or system role            | a row in a migration (every environment needs it); demo data in `DemoSeeder` (local only) |
 | a setting                              | a `config/` file; secrets only through `.env`                                             |
 | a UI translation                       | the same key in `frontend/src/locales/bn.json` and `en.json` (checked by `npm run check`) |
 | a server message (API, validation, email) | the same key in `lang/en/*.php` and `lang/bn/*.php` (checked by `ServerMessagesTest`); an English sentence used with `__()` gets its Bangla in `lang/bn.json` |
@@ -226,6 +226,26 @@ transitions) and `PUT …/memberships/{id}/roles` `{roles}`
 (`membership.assign_role`, organization roles), never one's own membership
 (`Actions/Tenancy/ManageMembership`). `GET /api/v1/roles?scope=` lists the
 role catalogue (`role.view`, `Models/Authorization/Role`, read-only).
+
+Building access (Tenancy & Building Access, V7.34): the grants an
+organization gave (its buildings) or received,
+`GET /api/v1/tenancy/access-grants` (`building_access.view`; the other side
+named by the database lookup `access_grant_partner()`, D67), a new grant of an
+own building to the organization of a public id
+(`POST`, `building_access.grant`; `organization_id_for_public_id()`; an
+overlapping running grant, an unknown or the own organization answer on the
+fields) and revoking it (`PUT …/access-grants/{grant}` `{status: revoked}`,
+`building_access.revoke`, owner only, final: a new grant is a new row)
+(`Actions/Tenancy/ManageBuildingAccess`, `Models/Tenancy/BuildingAccessGrant`).
+Where the organization's own people work: `GET /api/v1/tenancy/building-memberships`
+(`building_membership.view`; in the chosen building, or all of them),
+`POST` places an active member in a building the organization may access with
+building roles (`building_membership.assign` in that building; an ended
+placement is reused), `PUT …/{id}` `{roles}` changes the roles and `DELETE …/{id}`
+ends it (`revoked`, until now; also after the member left)
+(`Actions/Tenancy/ManageBuildingMembership`, `Models/Tenancy/BuildingMembership`).
+Another organization's people are out of reach, in the database too (D68-1).
+`GET /api/v1/tenancy/buildings` says `owned` for the organization's own buildings.
 
 Platform staff holding `platform.organization_switch` switch into one
 organization with `PUT /api/v1/tenancy/platform-switch` and leave with
@@ -342,6 +362,14 @@ the reason. A locked-out super admin is reset on an operator machine with
 `php artisan identity:reset-two-factor {email} --reason=...`, which hands the
 same statements to the logged maintenance override (`gasflow:maintenance`,
 preview and typed confirmation).
+
+The first platform super admin of a new installation is made on an operator
+machine with `php artisan identity:create-super-admin {email} --name=...`
+(D70, `Actions/Identity/CreateFirstSuperAdmin`): as the owner, only while no
+active super admin exists; within one transaction `users` and
+`platform_user_roles` lose FORCE for the write and get it back; the audit
+entry is the new user's own; a password reset link replaces a password. Every
+other platform user comes from that super admin.
 
 ### Logging
 
@@ -539,11 +567,21 @@ and it never changes once saved.
   (`permissions.bootstrap_permission_code`), `000113` the two-factor reset
   permission and inviters from the request; (V7.33, D66) `000114` the
   grantee lookup `organization_id_for_public_id()`, the super admin's
-  `membership.view` and re-invitation of a removed member.
+  `membership.view` and re-invitation of a removed member; (V7.34, D67–D69)
+  `000115` the grant partner lookup `access_grant_partner()`, `000116`
+  building memberships and their roles only in their membership's
+  organization, `000117` a grant fixed once given (transitions, frozen
+  columns, no overlap), `000118` grantors from the request and no grant to
+  oneself, `000119` ending a placement after its member left.
 - Data every environment needs (statuses, catalogues, permissions, system
   roles) is seeded by a migration. Laravel seeders are for development and
   demo data only, and they write tenant rows in each organization's context
-  (no bypass). A transition that names a `permission_code` needs that
+  (no bypass): `database/seeders/DemoSeeder.php` (refused outside local and
+  testing; `make demo` = fresh database + seed) makes its super admin with
+  `CreateFirstSuperAdmin` and writes the rest as the real users with the
+  application's actions (owner and vendor organizations, joined staff,
+  buildings, a grant, placements); every demo account uses
+  `DemoSeeder::PASSWORD`, the two-factor ones `DemoSeeder::TWO_FACTOR_SECRET`. A transition that names a `permission_code` needs that
   permission in `permissions`; a new status gets the Bangla label its code
   already has on other tables (a test checks one label per code).
 - On a lifecycle table a DELETE becomes a soft delete, so the `down()` of a
@@ -878,7 +916,15 @@ asks for the password and runs again), and where they are signed in.
 
 An action that is hard to undo (suspend, remove) asks first with
 `components/app/forms/ConfirmDialog.vue` (`await confirm.ask({...})`). Role
-names come from `lib/roles.ts` (`roleLabel()`, the code when unknown).
+names come from `lib/roles.ts` (`roleLabel()`, the code when unknown). Roles
+of a member (organization roles on Users & Roles, building roles of a
+placement) are chosen in `components/app/forms/RolesDialog.vue`, which takes
+the role codes and the endpoint (`url(id)`, body `{ roles }`).
+
+A page with two lists (Tenancy & Building Access, `pages/access/`) renders one
+`ModuleListing` at a time, chosen by the URL (`?view=people`), and puts link
+tabs (`detail-tabs`, `aria-current="page"`) in the listing's `intro` slot,
+below the heading.
 
 A list page with a server save gives `ModuleListing` a `createRecord` whose
 `save` is async (a 422 shows on the fields it names, `optional` fields left
