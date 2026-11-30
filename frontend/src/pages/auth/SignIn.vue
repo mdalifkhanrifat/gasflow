@@ -190,14 +190,25 @@ function startOver(): void {
                                 </button>
                             </div>
                         </FormField>
-                        <label class="flex items-center gap-2 text-sm text-ink">
-                            <input
-                                v-model="remember"
-                                type="checkbox"
-                                class="ui-checkbox"
-                            />
-                            {{ t('auth.remember') }}
-                        </label>
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2"
+                        >
+                            <label
+                                class="flex items-center gap-2 text-sm text-ink"
+                            >
+                                <input
+                                    v-model="remember"
+                                    type="checkbox"
+                                    class="ui-checkbox"
+                                />
+                                {{ t('auth.remember') }}
+                            </label>
+                            <RouterLink
+                                :to="{ name: 'forgot-password' }"
+                                class="text-xs font-semibold text-primary underline-offset-2 hover:underline"
+                                >{{ t('password.forgot_link') }}</RouterLink
+                            >
+                        </div>
                     </template>
                     <template v-else>
                         <FormField

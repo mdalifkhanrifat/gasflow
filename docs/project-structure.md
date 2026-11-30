@@ -272,7 +272,7 @@ A forgotten password goes through Fortify's JSON routes
 `/api/v1/auth/forgot-password` and `reset-password`: the answer is the same for
 every email, the link always opens the Vue page `/reset-password/{token}` on
 `APP_URL` (never the request's host; production also refuses a request for
-another host), and the new password and remember token are written as the user
+another host; pages `pages/auth/ForgotPassword.vue` and `ResetPassword.vue`), and the new password and remember token are written as the user
 (`ResetUserPassword`, `FinishPasswordReset`). Both routes work while the
 license is locked.
 

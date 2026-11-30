@@ -57,6 +57,18 @@ const router = createRouter({
             meta: { public: true, guestOnly: true },
         },
         {
+            path: '/forgot-password',
+            name: 'forgot-password',
+            component: () => import('@/pages/auth/ForgotPassword.vue'),
+            meta: { public: true, guestOnly: true },
+        },
+        {
+            path: '/reset-password/:token',
+            name: 'reset-password',
+            component: () => import('@/pages/auth/ResetPassword.vue'),
+            meta: { public: true },
+        },
+        {
             path: '/invitations/:membership',
             name: 'accept-invitation',
             component: () => import('@/pages/auth/AcceptInvitation.vue'),
