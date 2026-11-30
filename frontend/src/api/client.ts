@@ -1,11 +1,24 @@
 // A response outside 2xx. `payload` is the JSON body when there is one.
+// `reason` tells answers with the same status apart: 423 means a locked
+// license without a reason and a needed password confirmation with
+// `password_confirmation_required`; 403 `two_factor_required` asks a required
+// admin to turn on two-factor sign-in.
 export class ApiError extends Error {
+    readonly reason: string | null;
+
     constructor(
         readonly status: number,
         readonly payload: unknown,
     ) {
         super(`Request failed with HTTP ${status}`);
         this.name = 'ApiError';
+        this.reason =
+            typeof payload === 'object' &&
+            payload !== null &&
+            'reason' in payload &&
+            typeof payload.reason === 'string'
+                ? payload.reason
+                : null;
     }
 }
 
@@ -41,12 +54,33 @@ function fieldErrors(payload: unknown): Record<string, string[]> {
     );
 }
 
+type FailureListener = (error: ApiError) => void;
+
+const failureListeners = new Set<FailureListener>();
+let deviceId: string | null = null;
+
+// The app shell reacts to failures every page shares (sign-in ended,
+// two-factor required, license locked) in one place: useAuth listens here.
+export function onApiFailure(listener: FailureListener): () => void {
+    failureListeners.add(listener);
+    return () => failureListeners.delete(listener);
+}
+
+// The installation's device id, sent as X-Device-Id so a sign-in belongs to
+// its registered device (design 04).
+export function useDeviceId(id: string | null): void {
+    deviceId = id;
+}
+
 async function request(
     path: string,
     options: RequestInit = {},
 ): Promise<Response> {
     const headers = new Headers(options.headers);
     headers.set('Accept', 'application/json');
+    if (deviceId) {
+        headers.set('X-Device-Id', deviceId);
+    }
     const response = await fetch(path, {
         ...options,
         headers,
@@ -54,9 +88,12 @@ async function request(
     });
     if (!response.ok) {
         const payload: unknown = await response.json().catch(() => null);
-        throw response.status === 422
-            ? new ApiValidationError(payload, fieldErrors(payload))
-            : new ApiError(response.status, payload);
+        const error =
+            response.status === 422
+                ? new ApiValidationError(payload, fieldErrors(payload))
+                : new ApiError(response.status, payload);
+        failureListeners.forEach((listener) => listener(error));
+        throw error;
     }
     return response;
 }
@@ -66,10 +103,27 @@ export async function readJson(path: string): Promise<unknown> {
     return await response.json();
 }
 
+// Laravel answers 419 when the CSRF token belongs to an ended session; one
+// fresh token and one retry, then the failure stands.
 export async function writeJson(
     path: string,
     data: object,
     method: 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'PUT',
+): Promise<unknown> {
+    try {
+        return await sendJson(path, data, method);
+    } catch (error) {
+        if (error instanceof ApiError && error.status === 419) {
+            return await sendJson(path, data, method);
+        }
+        throw error;
+    }
+}
+
+async function sendJson(
+    path: string,
+    data: object,
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
 ): Promise<unknown> {
     await request('/sanctum/csrf-cookie');
     const token = document.cookie
