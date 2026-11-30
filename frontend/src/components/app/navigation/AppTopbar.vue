@@ -5,10 +5,9 @@ import { useRouter } from 'vue-router';
 import AdminAppearance from '@/components/app/navigation/AdminAppearance.vue';
 import InstallAppButton from '@/components/app/navigation/InstallAppButton.vue';
 import LanguageSwitcher from '@/components/app/navigation/LanguageSwitcher.vue';
-import NativeSelect from '@/components/ui/NativeSelect.vue';
+import WorkspaceSwitcher from '@/components/app/navigation/WorkspaceSwitcher.vue';
 import { useAuth } from '@/composables/useAuth';
 import { useLocale } from '@/composables/useLocale';
-import { usePreviewWorkspace } from '@/composables/usePreviewWorkspace';
 import { useTheme } from '@/composables/useTheme';
 import { initialsOf } from '@/lib/format';
 
@@ -19,8 +18,6 @@ defineProps<{
 }>();
 const emit = defineEmits<{ toggleDesktop: []; openMobile: [] }>();
 const { t } = useLocale();
-const { workspace, workspaces, building, buildings, selectWorkspace } =
-    usePreviewWorkspace();
 const { isDark, setPreference } = useTheme();
 const { currentUser, signOut } = useAuth();
 const router = useRouter();
@@ -95,36 +92,7 @@ defineExpose({ openProfile });
             </div>
 
             <div class="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-                <label class="hidden min-[70rem]:block">
-                    <span class="sr-only">{{ t('topbar.organization') }}</span>
-                    <NativeSelect
-                        class="topbar-select topbar-organization"
-                        :model-value="workspace"
-                        @update:model-value="selectWorkspace"
-                    >
-                        <option
-                            v-for="option in workspaces"
-                            :key="option.name"
-                            :value="option.name"
-                        >
-                            {{ option.name }}
-                        </option>
-                    </NativeSelect>
-                </label>
-                <label class="hidden min-[70rem]:block">
-                    <span class="sr-only">{{ t('topbar.building') }}</span>
-                    <NativeSelect
-                        class="topbar-select topbar-building"
-                        v-model="building"
-                    >
-                        <option value="">
-                            {{ t('topbar.all_buildings') }}
-                        </option>
-                        <option v-for="option in buildings" :key="option">
-                            {{ option }}
-                        </option>
-                    </NativeSelect>
-                </label>
+                <WorkspaceSwitcher placement="topbar" />
                 <button
                     type="button"
                     class="topbar-theme topbar-icon"

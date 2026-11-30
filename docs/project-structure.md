@@ -823,7 +823,16 @@ failure to `onApiFailure()` listeners and `ApiError.reason` tells answers
 with the same status apart; the router's listener sends an ended sign-in
 (401) to the sign-in page and shows a locked license (423 without a reason)
 once. A 419 (CSRF token of an ended session) gets one fresh token and one
-retry. What the user may do in the request's context comes from `/me`'s permission
+retry. The organization and building the user works in come from the server
+(`composables/useWorkspace.ts`): `/me`'s organizations and context,
+`GET /api/v1/tenancy/buildings` for the buildings, and a choice is a
+`PUT /api/v1/tenancy/organization|building` followed by `/me` again; platform
+staff switched into an organization see it and may leave. One
+`WorkspaceSwitcher.vue` sits in the topbar from 70rem and in the sidebar (the
+phone drawer) below. `App.vue` keys the page by the context, so a new
+organization or building loads the page again with its data.
+
+What the user may do in the request's context comes from `/me`'s permission
 codes through `composables/useCan.ts` (`can('membership.invite')`, a list
 means any one): a navigation item (`config/navigation.ts`, `permission`) and
 a route (`meta.permission`, else the access-denied page) use the same codes.

@@ -309,17 +309,43 @@
         min-height: var(--topbar-height);
     }
 
-    .topbar-select {
+    /* WorkspaceSwitcher.vue: in the topbar from 70rem, in the sidebar (and the phone drawer) below. */
+    .workspace-switcher {
+        @apply flex items-center gap-1.5;
+    }
+
+    .workspace-switcher[data-placement='topbar'] {
+        @apply hidden min-[70rem]:flex;
+    }
+
+    .workspace-switcher[data-placement='topbar'] .workspace-select {
         --density-control-height: var(--topbar-control-size);
         font-size: var(--topbar-control-text-size);
     }
 
-    .topbar-organization {
+    .workspace-switcher[data-placement='topbar'] .workspace-organization {
         width: 10.875rem;
     }
 
-    .topbar-building {
+    .workspace-switcher[data-placement='topbar'] .workspace-building {
         width: 8rem;
+    }
+
+    .workspace-switcher[data-placement='sidebar'] {
+        @apply mt-2 flex-wrap min-[70rem]:hidden;
+    }
+
+    .workspace-switcher[data-placement='sidebar'] label {
+        @apply min-w-0 grow basis-full;
+    }
+
+    .workspace-switcher[data-placement='sidebar'] .workspace-select {
+        @apply min-h-8 w-full border-nav-line bg-nav-workspace text-nav-ink;
+        font-size: var(--nav-item-text-size);
+    }
+
+    .workspace-switcher[data-placement='sidebar'] .workspace-leave {
+        @apply border-nav-line bg-nav-workspace text-nav-ink;
     }
 
     .topbar-icon {

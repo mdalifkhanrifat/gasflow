@@ -5,11 +5,11 @@ import PageHeading from '@/components/app/PageHeading.vue';
 import ThemeSwitcher from '@/components/app/navigation/ThemeSwitcher.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import { useLocale } from '@/composables/useLocale';
-import { usePreviewWorkspace } from '@/composables/usePreviewWorkspace';
+import { useWorkspace } from '@/composables/useWorkspace';
 import AppShell from '@/layouts/AppShell.vue';
 
 const { t } = useLocale();
-const { workspace } = usePreviewWorkspace();
+const { organization } = useWorkspace();
 watchEffect(() => {
     document.title = t('profile.title') + ' - GasFlow';
 });
@@ -57,7 +57,7 @@ watchEffect(() => {
                                 <dd
                                     class="mt-1 text-field-output font-medium text-ink"
                                 >
-                                    {{ workspace }}
+                                    {{ organization?.name }}
                                 </dd>
                             </div>
                             <div>

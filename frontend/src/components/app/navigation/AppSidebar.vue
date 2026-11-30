@@ -10,9 +10,11 @@ import { Ellipsis, Search } from '@lucide/vue';
 import { useRoute } from 'vue-router';
 import BrandLogo from '@/components/app/BrandLogo.vue';
 import SidebarSearch from '@/components/app/navigation/SidebarSearch.vue';
+import WorkspaceSwitcher from '@/components/app/navigation/WorkspaceSwitcher.vue';
 import { useAuth } from '@/composables/useAuth';
 import { useCan } from '@/composables/useCan';
 import { useLocale } from '@/composables/useLocale';
+import { useWorkspace } from '@/composables/useWorkspace';
 import {
     dashboardNavigationItem,
     navigation,
@@ -20,7 +22,7 @@ import {
 } from '@/config/navigation';
 import { initialsOf } from '@/lib/format';
 
-defineProps<{ workspace: string; compact?: boolean }>();
+defineProps<{ compact?: boolean }>();
 const { t } = useLocale();
 const emit = defineEmits<{
     navigate: [];
@@ -32,6 +34,7 @@ const sidebarNav = useTemplateRef<HTMLElement>('sidebarNav');
 defineExpose({ focusSearch: () => search.value?.focus() });
 
 const { currentUser } = useAuth();
+const { organization } = useWorkspace();
 const { can } = useCan();
 // A page the user may not open is left out; pages still to come stay listed.
 const groups = computed(() =>
@@ -109,7 +112,10 @@ async function revealSearchItem(entry: SearchEntry): Promise<void> {
             >
                 {{ t('navigation.workspace') }}
             </p>
-            <p class="mt-0.5 text-sm font-semibold">{{ workspace }}</p>
+            <p class="mt-0.5 truncate text-sm font-semibold">
+                {{ organization?.name ?? accountRole }}
+            </p>
+            <WorkspaceSwitcher placement="sidebar" />
         </div>
         <nav
             ref="sidebarNav"

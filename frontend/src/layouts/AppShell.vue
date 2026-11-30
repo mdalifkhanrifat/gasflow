@@ -11,14 +11,12 @@ import AppSidebar from '@/components/app/navigation/AppSidebar.vue';
 import AppTopbar from '@/components/app/navigation/AppTopbar.vue';
 import { useAdminAppearance } from '@/composables/useAdminAppearance';
 import { useLocale } from '@/composables/useLocale';
-import { usePreviewWorkspace } from '@/composables/usePreviewWorkspace';
 
 const { t } = useLocale();
 const { accent, background, heading, tableText, sidebarText } =
     useAdminAppearance();
 const copyrightYear = String(new Date().getFullYear());
 defineProps<{ pageLabel: string }>();
-const { workspace } = usePreviewWorkspace();
 const mobileOpen = ref(false);
 const drawer = useTemplateRef<HTMLDialogElement>('drawer');
 const topbar = useTemplateRef('topbar');
@@ -80,7 +78,6 @@ onUnmounted(() => desktop.removeEventListener('change', closeOnDesktop));
             <AppSidebar
                 ref="sidebar"
                 @expand-search="expandSearch"
-                :workspace="workspace"
                 :compact="!desktopOpen"
                 @profile="openProfile"
             />
@@ -126,11 +123,7 @@ onUnmounted(() => desktop.removeEventListener('change', closeOnDesktop));
                 >
                     <X />
                 </button>
-                <AppSidebar
-                    :workspace="workspace"
-                    @navigate="closeMobile"
-                    @profile="openProfile"
-                />
+                <AppSidebar @navigate="closeMobile" @profile="openProfile" />
             </div>
         </dialog>
     </div>
