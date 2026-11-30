@@ -80,6 +80,9 @@ const REVIEWED_API_ROUTES = [
     'GET|HEAD api/v1/locale' => 'anyone',
     'PUT api/v1/locale' => 'anyone, own session',
     'GET|HEAD api/v1/me' => 'signed-in user, own data',
+    'GET|HEAD api/v1/organizations' => 'signed-in user: organizations they created or are invited to / work in (OrganizationsTest)',
+    'POST api/v1/organizations' => 'platform super admin with organization.create (OrganizationsTest)',
+    'PUT api/v1/organizations/{organization}' => 'organization.update, the context organization only (below)',
     'GET|HEAD api/v1/statuses' => 'anyone, platform catalogue',
     'POST api/v1/users/{user}/two-factor-reset' => 'platform super admin with platform.two_factor_reset, recent password, users they created or members of the switched organization (TwoFactorResetTest, below)',
     'PUT api/v1/tenancy/building' => 'signed-in user, buildings of the context organization they work in (below)',
@@ -233,6 +236,26 @@ describe('an identifier of another organization', function () {
         // Assert
         expect($answers[0])->toBe($answers[1]);
         Notification::assertNothingSent();
+    })->with('access layers');
+
+    it('gets the answer of an unknown organization when its profile is edited', function (bool $rowLevelSecurity) {
+        // Arrange
+        $pair = tenantPair();
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $pair['own'], 'building_id' => null]]);
+        $foreign = publicIdIn('organizations', $pair['other']);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $answers = array_map(
+            fn (string $id) => $this->actingAs($pair['user'])->putJson("/api/v1/organizations/{$id}", ['name' => 'Taken over', 'default_locale' => 'bn'])
+                ->assertNotFound()->json(),
+            [$foreign, str_repeat('0', 26)],
+        );
+
+        // Assert
+        DB::statement('RESET ROLE');
+        expect($answers[0])->toBe($answers[1])
+            ->and(DB::table('organizations')->where('id', $pair['other'])->value('name'))->not->toBe('Taken over');
     })->with('access layers');
 
     it('shows nothing of that organization in the current user', function (bool $rowLevelSecurity) {

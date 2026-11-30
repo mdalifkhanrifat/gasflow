@@ -5,6 +5,7 @@ use App\Http\Controllers\Identity\CurrentUserController;
 use App\Http\Controllers\Identity\TwoFactorResetController;
 use App\Http\Controllers\Identity\UserDeviceController;
 use App\Http\Controllers\Lifecycle\StatusCatalogueController;
+use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
 use App\Http\Controllers\Tenancy\InvitationController;
 use App\Http\Controllers\Tenancy\MembershipController;
@@ -35,6 +36,10 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::post('users/{user}/two-factor-reset', [TwoFactorResetController::class, 'store'])
             ->middleware('password.confirm')
             ->name('api.users.two-factor-reset.store');
+
+        Route::get('organizations', [OrganizationController::class, 'index'])->name('api.organizations.index');
+        Route::post('organizations', [OrganizationController::class, 'store'])->name('api.organizations.store');
+        Route::put('organizations/{organization}', [OrganizationController::class, 'update'])->name('api.organizations.update');
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
         Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');

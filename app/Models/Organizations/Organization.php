@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -24,6 +25,13 @@ use Illuminate\Support\Facades\DB;
  * @property string $code
  * @property string $name
  * @property string $organization_type
+ * @property string|null $legal_name
+ * @property string|null $registration_no
+ * @property string|null $email
+ * @property string|null $phone
+ * @property string|null $address
+ * @property int|null $created_by
+ * @property Carbon|null $created_at
  * @property string $default_locale
  * @property string $status pending / active / suspended / closed (status_definitions)
  * @property bool $is_active
@@ -37,6 +45,23 @@ class Organization extends Model
     public function memberships(): HasMany
     {
         return $this->hasMany(OrganizationMembership::class);
+    }
+
+    /**
+     * Organizations listed for the user: those they created (the platform
+     * super admin's own, D59) and those they are invited to or work in. Never
+     * another tenant's (D58 Q4); row-level security agrees.
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function listedFor(Builder $query, int $userId): void
+    {
+        $query->where(fn (Builder $where) => $where
+            ->where('created_by', $userId)
+            ->orWhereHas('memberships', fn (Builder $membership) => $membership
+                ->where('user_id', $userId)
+                ->whereIn('status', ['invited', 'active'])));
     }
 
     /**
