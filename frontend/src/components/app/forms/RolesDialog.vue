@@ -7,8 +7,14 @@ import { useLocale } from '@/composables/useLocale';
 import { useToast } from '@/composables/useToast';
 import { roleLabel } from '@/lib/roles';
 
-// The organization roles of one member (membership.assign_role).
-defineProps<{ roles: readonly string[] }>();
+// The roles of one member: organization roles (Users & Roles) or building
+// roles of a placement (Tenancy & Building Access). The page names the
+// endpoint; the body is { roles }.
+const props = defineProps<{
+    roles: readonly string[];
+    url: (id: number) => string;
+    titleId: string;
+}>();
 const emit = defineEmits<{ saved: [] }>();
 const { t } = useLocale();
 const { notify } = useToast();
@@ -35,10 +41,9 @@ async function submit(): Promise<void> {
     clear();
     busy.value = true;
     try {
-        await writeJson(
-            `/api/v1/tenancy/memberships/${membershipId.value}/roles`,
-            { roles: chosen.value },
-        );
+        await writeJson(props.url(membershipId.value ?? 0), {
+            roles: chosen.value,
+        });
         dialog.value?.close();
         emit('saved');
     } catch (error) {
@@ -56,7 +61,7 @@ defineExpose({ open });
 <template>
     <FormDialog
         ref="dialog"
-        title-id="member-roles-title"
+        :title-id="titleId"
         :title="t('users.roles_title')"
         :description="memberName"
     >

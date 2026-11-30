@@ -10,6 +10,7 @@ import {
 import { computed, onMounted, ref, useTemplateRef, watchEffect } from 'vue';
 import { readJson, writeJson } from '@/api/client';
 import ConfirmDialog from '@/components/app/forms/ConfirmDialog.vue';
+import RolesDialog from '@/components/app/forms/RolesDialog.vue';
 import ModuleListing from '@/components/app/modules/ModuleListing.vue';
 import type { RecordCreateDefinition } from '@/components/app/modules/RecordCreateDialog.vue';
 import type { TableColumn } from '@/components/app/tables/columns';
@@ -19,7 +20,6 @@ import { useLocale } from '@/composables/useLocale';
 import { useToast } from '@/composables/useToast';
 import { roleLabel } from '@/lib/roles';
 import { serverTableSource } from '@/lib/tableQuery';
-import MemberRolesDialog from './MemberRolesDialog.vue';
 import TwoFactorResetDialog from './TwoFactorResetDialog.vue';
 
 interface Member {
@@ -283,9 +283,11 @@ async function rolesSaved(): Promise<void> {
             </template>
         </template>
     </ModuleListing>
-    <MemberRolesDialog
+    <RolesDialog
         ref="rolesDialog"
+        title-id="member-roles-title"
         :roles="organizationRoles"
+        :url="(id) => `/api/v1/tenancy/memberships/${id}/roles`"
         @saved="rolesSaved"
     />
     <ConfirmDialog ref="confirm" title-id="member-confirm-title" />
