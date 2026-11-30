@@ -158,11 +158,24 @@ describe('the permissions of the current user', function () {
         // Assert
         expect($codes)->toBe([]);
     })->with([
-        'membership invited' => ['organization_memberships', ['status' => 'invited']],
         'membership suspended' => ['organization_memberships', ['status' => 'suspended']],
         'membership switched off' => ['organization_memberships', ['is_active' => false]],
         'organization suspended' => ['organizations', ['status' => 'suspended']],
     ]);
+
+    it('hold no organization role through an invitation', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        $userId = TestRecords::user();
+        TestRecords::membershipRole(TestRecords::membership($organizationId, $userId, 'invited'), 'organization.admin');
+        workAs(['organization' => $organizationId, 'user' => $userId]);
+
+        // Act
+        $codes = currentPermissions();
+
+        // Assert
+        expect($codes)->toBe([]);
+    });
 
     it('lose a role that is switched off', function () {
         // Arrange

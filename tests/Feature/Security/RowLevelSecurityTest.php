@@ -331,7 +331,7 @@ describe('organization memberships (D52)', function () {
         useAppRole();
 
         // Act & Assert
-        expect(fn () => DB::table('organization_memberships')->insert(['organization_id' => $this->home, 'user_id' => $this->userId]))
+        expect(fn () => DB::table('organization_memberships')->insert(['organization_id' => $this->home, 'user_id' => $this->userId, 'status' => 'invited']))
             ->toThrow(QueryException::class, 'new row violates row-level security policy for table "organization_memberships"');
     });
 
@@ -576,14 +576,15 @@ describe('organizations (D59)', function () {
 
     it('are visible to an invited member (D61)', function () {
         // Arrange
-        DB::table('organization_memberships')->where(['organization_id' => $this->partner, 'user_id' => $this->user])->update(['status' => 'invited']);
+        $invitingId = TestRecords::organization();
+        TestRecords::membership($invitingId, $this->user, 'invited');
         actAs($this->user);
 
         // Act
         $visible = DB::table('organizations')->orderBy('id')->pluck('id')->all();
 
         // Assert
-        expect($visible)->toBe([$this->organization, $this->partner]);
+        expect($visible)->toBe([$this->organization, $this->partner, $invitingId]);
     });
 
     it('are hidden from a suspended or revoked member (D61)', function (string $status) {

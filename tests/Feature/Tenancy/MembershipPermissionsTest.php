@@ -53,7 +53,7 @@ describe('organization memberships', function () {
         actInStaffWorld($world);
 
         // Act
-        DB::table('organization_memberships')->insert(['organization_id' => $world['organization'], 'user_id' => $newcomerId]);
+        DB::table('organization_memberships')->insert(['organization_id' => $world['organization'], 'user_id' => $newcomerId, 'status' => 'invited']);
 
         // Assert
         expect(DB::table('organization_memberships')->where('user_id', $newcomerId)->exists())->toBeTrue();
@@ -66,7 +66,7 @@ describe('organization memberships', function () {
         actInStaffWorld($world);
 
         // Act & Assert
-        expect(fn () => DB::table('organization_memberships')->insert(['organization_id' => $world['organization'], 'user_id' => $newcomerId]))
+        expect(fn () => DB::table('organization_memberships')->insert(['organization_id' => $world['organization'], 'user_id' => $newcomerId, 'status' => 'invited']))
             ->toThrow(QueryException::class, 'organization_memberships new row: insert needs permission membership.invite');
     });
 
@@ -90,6 +90,78 @@ describe('organization memberships', function () {
         // Act & Assert
         expect(fn () => DB::table('organization_memberships')->where('id', $world['membership'])->update(['status' => 'suspended']))
             ->toThrow(QueryException::class, "organization_memberships {$world['membership']}: update needs permission membership.update");
+    });
+});
+
+describe('an invitation (D65-1)', function () {
+    beforeEach(function () {
+        $this->world = staffWorld('organization.admin');
+        $this->inviteeId = TestRecords::user();
+        $this->invitationId = (int) DB::table('organization_memberships')->insertGetId([
+            'organization_id' => $this->world['organization'], 'user_id' => $this->inviteeId, 'status' => 'invited',
+        ]);
+    });
+
+    it('is accepted by its own user without membership.update', function () {
+        // Arrange
+        setDatabaseContext(['user_id' => $this->inviteeId, 'organization_id' => $this->world['organization']]);
+        useAppRole();
+
+        // Act
+        DB::table('organization_memberships')->where('id', $this->invitationId)->update(['status' => 'active', 'joined_at' => now()]);
+
+        // Assert
+        expect(DB::table('organization_memberships')->where('id', $this->invitationId)->value('status'))->toBe('active');
+    });
+
+    it('is not accepted by an admin for the user', function () {
+        // Arrange
+        actInStaffWorld($this->world);
+
+        // Act & Assert
+        expect(fn () => DB::table('organization_memberships')->where('id', $this->invitationId)->update(['status' => 'active']))
+            ->toThrow(QueryException::class, "organization_memberships {$this->invitationId}: invited -> active only by its own user");
+    });
+
+    it('is not skipped through a suspension', function () {
+        // Arrange
+        actInStaffWorld($this->world);
+
+        // Act & Assert
+        expect(fn () => DB::table('organization_memberships')->where('id', $this->invitationId)->update(['status' => 'suspended']))
+            ->toThrow(QueryException::class, 'Status transition invited -> suspended is not allowed for organization_memberships');
+    });
+
+    it('is not skipped by adding the member as active', function () {
+        // Arrange
+        $newcomerId = TestRecords::user();
+        actInStaffWorld($this->world);
+
+        // Act & Assert
+        expect(fn () => DB::table('organization_memberships')->insert(['organization_id' => $this->world['organization'], 'user_id' => $newcomerId, 'status' => 'active']))
+            ->toThrow(QueryException::class, 'organization_memberships new row: starts as invited, only its user moves it to active');
+    });
+
+    it('is revoked by a holder of membership.update', function () {
+        // Arrange
+        actInStaffWorld($this->world);
+
+        // Act
+        DB::table('organization_memberships')->where('id', $this->invitationId)->update(['status' => 'revoked']);
+
+        // Assert
+        expect(DB::table('organization_memberships')->where('id', $this->invitationId)->value('status'))->toBe('revoked');
+    });
+
+    it('cannot be revived once revoked', function () {
+        // Arrange
+        DB::table('organization_memberships')->where('id', $this->invitationId)->update(['status' => 'revoked']);
+        setDatabaseContext(['user_id' => $this->inviteeId, 'organization_id' => $this->world['organization']]);
+        useAppRole();
+
+        // Act & Assert
+        expect(fn () => DB::table('organization_memberships')->where('id', $this->invitationId)->update(['status' => 'active']))
+            ->toThrow(QueryException::class, 'Status transition revoked -> active is not allowed for organization_memberships');
     });
 });
 

@@ -74,12 +74,23 @@ final class TestRecords
         return $buildingMembershipId;
     }
 
-    public static function membership(int $organizationId, int $userId): int
+    /**
+     * A membership in the given status. Memberships follow their transitions
+     * (V7.32): an invitation is written as one, and a suspended or revoked
+     * membership was active first.
+     */
+    public static function membership(int $organizationId, int $userId, string $status = 'active'): int
     {
-        return (int) DB::table('organization_memberships')->insertGetId([
+        $id = (int) DB::table('organization_memberships')->insertGetId([
             'organization_id' => $organizationId,
             'user_id' => $userId,
+            'status' => $status === 'invited' ? 'invited' : 'active',
         ]);
+        if (! in_array($status, ['invited', 'active'], true)) {
+            DB::table('organization_memberships')->where('id', $id)->update(['status' => $status]);
+        }
+
+        return $id;
     }
 
     /**

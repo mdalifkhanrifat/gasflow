@@ -62,8 +62,7 @@ describe('the current user', function () {
         TestRecords::membership($suspendedId, $user->id);
         DB::table('organization_memberships')->where('organization_id', $suspendedId)->update(['status' => 'suspended']);
         $invitedId = TestRecords::organization();
-        TestRecords::membership($invitedId, $user->id);
-        DB::table('organization_memberships')->where('organization_id', $invitedId)->update(['status' => 'invited']);
+        TestRecords::membership($invitedId, $user->id, 'invited');
         TestRecords::organization();
         $expected = [organizationPublicId($firstId), organizationPublicId($secondId)];
         useAppRole();

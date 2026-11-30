@@ -155,9 +155,10 @@ describe('the organization of a session (V7.29)', function () {
         // Arrange
         $organizationId = TestRecords::organization();
         $userId = User::factory()->create()->id;
-        $membershipId = TestRecords::membership($organizationId, $userId);
-        DB::table('organization_memberships')->where('id', $membershipId)
-            ->update($change === 'switched off' ? ['is_active' => false] : ['status' => $change]);
+        $membershipId = TestRecords::membership($organizationId, $userId, $change === 'switched off' ? 'active' : $change);
+        if ($change === 'switched off') {
+            DB::table('organization_memberships')->where('id', $membershipId)->update(['is_active' => false]);
+        }
         $sessionId = TestRecords::accessSession($userId);
 
         // Act & Assert

@@ -156,10 +156,21 @@ describe('no requirement for a user who', function () {
         // Assert
         expect($required)->toBeFalse();
     })->with([
-        'membership invited' => ['organization_memberships', ['status' => 'invited']],
         'membership switched off' => ['organization_memberships', ['is_active' => false]],
         'organization switched off' => ['organizations', ['is_active' => false]],
     ]);
+
+    it('is an admin only invited', function () {
+        // Arrange
+        $userId = TestRecords::user();
+        TestRecords::membershipRole(TestRecords::membership(TestRecords::organization(), $userId, 'invited'), 'organization.admin');
+
+        // Act
+        $required = requiresTwoFactor($userId);
+
+        // Assert
+        expect($required)->toBeFalse();
+    });
 
     it('is switched off', function () {
         // Arrange

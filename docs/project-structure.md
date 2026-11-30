@@ -535,6 +535,17 @@ and it never changes once saved.
   again replaces the rule. A change made for a user by a flow of theirs
   (password reset, recovery code) runs as that user (V7.32, D65). A new user
   needs `membership.invite`.
+- A status step that is the row's own user's consent (accepting an
+  invitation) gets
+  `LifecycleSchema::ownTransition('organization_memberships', 'user_id', from: 'invited', to: 'active', columns: ['joined_at'])`.
+  Only that user takes the step, the table's permission rules do not apply to
+  it, it changes only the status and the listed columns, and nobody inserts a
+  row already in `to`. The step is recorded in `status_transitions`
+  (`own_user_column`, `own_columns`), so the transition must exist there; it
+  creates `trg_<table>_own_transition`, and calling it again replaces the
+  step (V7.32, D65). Memberships follow their transitions: `invited` →
+  `active` / `revoked`, `active` ⇄ `suspended`, either → `revoked`; tests make
+  one in a status with `TestRecords::membership($organization, $user, 'invited')`.
 - Migrations run as the owner: `make migrate` (`--database=pgsql_migrations`).
   As another role a `REVOKE` or `GRANT` only warns and does nothing.
 - Status rules between a parent and its children are declared, not

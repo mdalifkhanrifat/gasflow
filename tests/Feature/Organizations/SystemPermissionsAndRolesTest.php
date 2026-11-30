@@ -37,7 +37,7 @@ describe('permission catalogue', function () {
     it('holds the permissions the status transitions name and those of Phase 4', function () {
         // Arrange
         $named = DB::table('status_transitions')->whereNotNull('permission_code')->distinct()->pluck('permission_code')->all();
-        $expected = [...$named, ...PHASE_4_PERMISSIONS];
+        $expected = array_values(array_unique([...$named, ...PHASE_4_PERMISSIONS]));
         sort($expected);
 
         // Act
@@ -148,9 +148,10 @@ describe('the role matrix (D62-3)', function () {
         expect(array_intersect($held, $organizationWrites))->toBe([]);
     });
 
-    it('gives no role a transition permission yet', function () {
-        // Arrange
-        $transitionPermissions = DB::table('status_transitions')->whereNotNull('permission_code')->distinct()->pluck('permission_code');
+    it('gives no role a transition permission of a later phase yet', function () {
+        // Arrange: Phase 4's membership transitions name its own codes (V7.32)
+        $transitionPermissions = DB::table('status_transitions')->whereNotNull('permission_code')
+            ->whereNotIn('permission_code', PHASE_4_PERMISSIONS)->distinct()->pluck('permission_code');
 
         // Act
         $granted = DB::table('role_permissions')

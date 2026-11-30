@@ -319,4 +319,36 @@ final class LifecycleSchema
             [$table, $userColumn, '{'.implode(',', $operations).'}'],
         );
     }
+
+    /**
+     * Makes a status step the own step of the row's user: only the user
+     * $userColumn names (app.user_id, the same before and after) moves a row
+     * from $from to $to, the step changes only the status and $columns, the
+     * table's permission rules do not apply to it (it is that user's own
+     * consent), and nobody inserts a row already in $to. Only the
+     * maintenance override passes; the table owner and BYPASSRLS roles are
+     * not bound, as by row-level security. The transition must exist in
+     * status_transitions, where the step is recorded.
+     *
+     *     LifecycleSchema::ownTransition('organization_memberships', 'user_id', from: 'invited', to: 'active', columns: ['joined_at']);
+     *
+     * Calls the PostgreSQL function lifecycle_own_transition(), which checks
+     * its arguments and creates the trigger trg_<table>_own_transition.
+     * Calling it again replaces the step (V7.32).
+     *
+     * @param  list<string>  $columns
+     */
+    public static function ownTransition(
+        string $table,
+        string $userColumn,
+        string $from,
+        string $to,
+        array $columns = [],
+        ?string $connection = null,
+    ): void {
+        DB::connection($connection)->statement(
+            'select lifecycle_own_transition(?::text, ?::text, ?::text, ?::text, array(select jsonb_array_elements_text(?::jsonb)))',
+            [$table, $userColumn, $from, $to, json_encode($columns, JSON_THROW_ON_ERROR)],
+        );
+    }
 }

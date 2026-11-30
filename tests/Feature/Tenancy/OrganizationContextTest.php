@@ -128,8 +128,8 @@ describe('resolving the organization', function () {
     it('drops a choice once the membership is no longer active', function (string $status) {
         // Arrange
         $chosenId = TestRecords::organization();
-        $user = tenancyMember($chosenId);
-        DB::table('organization_memberships')->where('user_id', $user->id)->update(['status' => $status]);
+        $user = User::factory()->create();
+        TestRecords::membership($chosenId, $user->id, $status);
         $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $chosenId, 'building_id' => null]]);
         useAppRole();
 
