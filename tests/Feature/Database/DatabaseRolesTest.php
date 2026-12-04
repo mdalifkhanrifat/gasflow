@@ -177,6 +177,8 @@ describe('test role', function () {
 
         // Assert (fixture 9999_12_31_000010)
         expect(array_column($grants, 'grant'))->toBe([
+            'feature_catalog DELETE', 'feature_catalog INSERT',
+            'integration_providers DELETE', 'integration_providers INSERT',
             'status_definitions DELETE', 'status_definitions INSERT', 'status_definitions UPDATE',
             'status_transitions DELETE', 'status_transitions INSERT', 'status_transitions UPDATE',
         ]);

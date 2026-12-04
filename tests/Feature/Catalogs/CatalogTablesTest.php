@@ -8,7 +8,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 describe('lifecycle registration', function () {
-    it('registers each catalogue as configuration of its module', function (string $table, string $module) {
+    it('registers each catalogue as configuration of its module', function (string $table, string $module, string $softDelete) {
         // Arrange: migration group 5 has run
 
         // Act
@@ -16,12 +16,13 @@ describe('lifecycle registration', function () {
 
         // Assert
         expect([$entity->module, $entity->record_class, $entity->soft_delete_policy, $entity->hard_delete_policy])
-            ->toBe([$module, 'configuration', 'allowed', 'forbidden']);
+            ->toBe([$module, 'configuration', $softDelete, 'forbidden']);
     })->with([
-        ['feature_catalog', 'subscriptions'],
-        ['meter_type_catalog', 'metering'],
-        ['payment_method_catalog', 'payments'],
-        ['integration_providers', 'integrations'],
+        // Features and providers name code: switched off, never hidden (D73-1).
+        ['feature_catalog', 'subscriptions', 'protected'],
+        ['meter_type_catalog', 'metering', 'allowed'],
+        ['payment_method_catalog', 'payments', 'allowed'],
+        ['integration_providers', 'integrations', 'protected'],
     ]);
 });
 
