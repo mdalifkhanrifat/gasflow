@@ -35,7 +35,7 @@ const listing = useTemplateRef('listing');
 const confirm = useTemplateRef('confirm');
 const rolesDialog = useTemplateRef('rolesDialog');
 const buildings = ref<{ id: string; name: string }[]>([]);
-const members = ref<{ id: number; name: string }[]>([]);
+const members = ref<{ id: number; name: string; email: string }[]>([]);
 const buildingRoles = ref<string[]>([]);
 
 watchEffect(() => {
@@ -51,22 +51,15 @@ onMounted(async () => {
         readJson('/api/v1/tenancy/buildings') as Promise<{
             data: { id: string; name: string }[];
         }>,
-        can('membership.view')
-            ? (readJson(
-                  '/api/v1/tenancy/memberships?filter[status]=active&per_page=100',
-              ) as Promise<{ data: { id: number; user: { name: string } }[] }>)
-            : Promise.resolve({ data: [] }),
-        can('role.view')
-            ? (readJson('/api/v1/roles?scope=building') as Promise<{
-                  data: { code: string }[];
-              }>)
-            : Promise.resolve({ data: [] }),
+        readJson('/api/v1/tenancy/placement-candidates') as Promise<{
+            data: { id: number; name: string; email: string }[];
+        }>,
+        readJson('/api/v1/roles?scope=building') as Promise<{
+            data: { code: string }[];
+        }>,
     ]);
     buildings.value = buildingList.data;
-    members.value = memberList.data.map((member) => ({
-        id: member.id,
-        name: member.user.name,
-    }));
+    members.value = memberList.data;
     buildingRoles.value = roleList.data.map((role) => role.code);
 });
 
@@ -124,7 +117,7 @@ const createRecord = computed<RecordCreateDefinition | undefined>(() =>
                       defaultValue: String(members.value[0]?.id ?? ''),
                       options: members.value.map((member) => ({
                           value: String(member.id),
-                          label: member.name,
+                          label: `${member.name} (${member.email})`,
                       })),
                   },
                   {
