@@ -17,6 +17,7 @@ use App\Http\Controllers\Tenancy\MembershipController;
 use App\Http\Controllers\Tenancy\MembershipInvitationController;
 use App\Http\Controllers\Tenancy\MembershipRoleController;
 use App\Http\Controllers\Tenancy\OrganizationContextController;
+use App\Http\Controllers\Tenancy\PlacementCandidateController;
 use App\Http\Controllers\Tenancy\PlatformSwitchController;
 use App\Http\Controllers\Tenancy\TenantContextController;
 use Illuminate\Support\Facades\Route;
@@ -76,6 +77,7 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::put('tenancy/access-grants/{grant}', [AccessGrantController::class, 'update'])
             ->whereNumber('grant')
             ->name('api.tenancy.access-grants.update');
+        Route::get('tenancy/placement-candidates', [PlacementCandidateController::class, 'index'])->name('api.tenancy.placement-candidates.index');
         Route::get('tenancy/building-memberships', [BuildingMembershipController::class, 'index'])->name('api.tenancy.building-memberships.index');
         Route::post('tenancy/building-memberships', [BuildingMembershipController::class, 'store'])->name('api.tenancy.building-memberships.store');
         Route::put('tenancy/building-memberships/{buildingMembership}', [BuildingMembershipController::class, 'update'])

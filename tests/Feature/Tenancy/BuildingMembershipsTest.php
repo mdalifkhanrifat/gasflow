@@ -6,6 +6,8 @@
  * placed in a building with building roles, roles changed and a placement
  * ended (building_membership.assign in that building). Another
  * organization's people are out of reach (D68-1). Under row-level security.
+ * A building manager picks the members and building roles to place without
+ * membership.view or role.view (D71-3).
  */
 
 use App\Models\User;
@@ -106,6 +108,67 @@ describe('the list', function () {
 
         // Act
         $response = $this->getJson('/api/v1/tenancy/building-memberships');
+
+        // Assert
+        $response->assertForbidden();
+    });
+});
+
+describe('what a building manager places', function () {
+    it('lists the organization\'s active members by name and email only', function () {
+        // Arrange
+        $suspended = TestRecords::member($this->organization);
+        DB::table('organization_memberships')->where('id', $suspended)->update(['status' => 'suspended']);
+        actWorkingIn($this->member, $this->organization, $this->building);
+
+        // Act
+        $rows = $this->getJson('/api/v1/tenancy/placement-candidates')->assertOk()->json('data');
+
+        // Assert
+        expect(array_column($rows, 'id'))->toEqualCanonicalizing([$this->membership, $this->newcomer, (int) DB::table('organization_memberships')->where('user_id', $this->admin->id)->value('id')])
+            ->and(array_keys($rows[0]))->toBe(['id', 'name', 'email']);
+    });
+
+    it('leaves out another organization\'s members', function (bool $rowLevelSecurity) {
+        // Arrange
+        TestRecords::member(TestRecords::organization());
+        actWorkingIn($this->member, $this->organization, $this->building, $rowLevelSecurity);
+
+        // Act
+        $rows = $this->getJson('/api/v1/tenancy/placement-candidates')->json('data');
+
+        // Assert
+        expect($rows)->toHaveCount(3);
+    })->with([true, false]);
+
+    it('is refused outside a building where they place people', function () {
+        // Arrange
+        actWorkingIn($this->member, $this->organization);
+
+        // Act
+        $response = $this->getJson('/api/v1/tenancy/placement-candidates');
+
+        // Assert
+        $response->assertForbidden();
+    });
+
+    it('includes the building roles to place with', function () {
+        // Arrange
+        actWorkingIn($this->member, $this->organization, $this->building);
+
+        // Act
+        $codes = array_column($this->getJson('/api/v1/roles?scope=building')->assertOk()->json('data'), 'code');
+
+        // Assert
+        expect($codes)->toContain('building.caretaker', 'building.manager');
+    });
+
+    it('does not include the organization roles', function () {
+        // Arrange
+        actWorkingIn($this->member, $this->organization, $this->building);
+
+        // Act
+        $response = $this->getJson('/api/v1/roles?scope=organization');
 
         // Assert
         $response->assertForbidden();

@@ -13,12 +13,16 @@ use Illuminate\Validation\Rule;
 class RoleController extends Controller
 {
     /**
-     * The roles of one scope (role.view), for the role pickers.
+     * The roles of one scope (role.view), for the role pickers; the building
+     * roles also for a holder of building_membership.assign, who places
+     * people with them (D71-3).
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        Gate::authorize('role.view');
         $scope = $request->validate(['scope' => ['required', Rule::in(['platform', 'organization', 'building'])]])['scope'];
+        if ($scope !== 'building' || Gate::denies('building_membership.assign')) {
+            Gate::authorize('role.view');
+        }
 
         return RoleResource::collection(Role::query()
             ->active()
