@@ -198,6 +198,25 @@ final class TestRecords
     }
 
     /**
+     * An offered (active) version of the given SaaS plan (a new plan when none
+     * is given): written as a draft with its enabled features, then activated,
+     * as the plan rules ask (V7.36).
+     *
+     * @param  list<string>  $features
+     * @param  array<string, mixed>  $overrides
+     */
+    public static function activePlanVersion(?int $planId = null, string $effectiveFrom = '2026-01-01', array $features = ['module.billing'], array $overrides = []): int
+    {
+        $versionId = self::planVersion($planId, $effectiveFrom, $overrides);
+        foreach ($features as $feature) {
+            DB::table('plan_features')->insert(['plan_version_id' => $versionId, 'feature_code' => $feature]);
+        }
+        DB::table('plan_versions')->where('id', $versionId)->update(['status' => 'active']);
+
+        return $versionId;
+    }
+
+    /**
      * A new building's subscription to a new plan version, starting now.
      *
      * @param  array<string, mixed>  $overrides
