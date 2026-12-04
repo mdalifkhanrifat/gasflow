@@ -2,12 +2,25 @@
 
 /**
  * Migration group 4, part 2: building access grants, building memberships and
- * building-scoped roles (design 02 §2, §15 and §16, V7.7).
+ * building-scoped roles (design 02 §2, §15 and §16, V7.7); a grant takes its
+ * placements with it (D71-2, V7.35).
  */
 
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\TestRecords;
+
+/**
+ * The owner's admin revokes the grant of the 'a grant that ends' world, under
+ * row-level security, then the test login reads again.
+ */
+function endGrantAsOwnerAdmin(): void
+{
+    setDatabaseContext(['user_id' => test()->ownerAdminId, 'organization_id' => test()->ownerId]);
+    useAppRole();
+    DB::table('building_access_grants')->where('id', test()->grantId)->update(['status' => 'revoked']);
+    DB::statement('RESET ROLE');
+}
 
 describe('lifecycle registration', function () {
     it('registers each table with the policies of the design', function (string $table, string $class, string $softDelete, string $hardDelete) {
@@ -345,6 +358,97 @@ describe('ending a building membership (D69)', function () {
         expect(fn () => DB::table('building_memberships')->where('id', $this->buildingMembershipId)->update(['status' => 'revoked', $column => $values[$column]]))
             ->toThrow(QueryException::class);
     })->with(['building_id', 'organization_membership_id']);
+});
+
+describe('a grant that ends (D71-2, V7.35)', function () {
+    beforeEach(function () {
+        $this->ownerId = TestRecords::organization();
+        $this->buildingId = TestRecords::building($this->ownerId);
+        $this->granteeId = TestRecords::organization();
+        $this->grantId = TestRecords::accessGrant($this->buildingId, $this->granteeId);
+        $this->granteeMembershipId = TestRecords::member($this->granteeId);
+        $this->placementId = TestRecords::buildingRole($this->granteeMembershipId, $this->buildingId, 'building.manager');
+        $this->ownerAdminId = TestRecords::user();
+        TestRecords::membershipRole(TestRecords::membership($this->ownerId, $this->ownerAdminId), 'organization.admin');
+    });
+
+    it('ends the grantee\'s placements there when the owner\'s admin revokes it', function () {
+        // Act
+        endGrantAsOwnerAdmin();
+
+        // Assert
+        $placement = DB::table('building_memberships')->where('id', $this->placementId)->first();
+        expect([$placement->status, $placement->valid_to !== null])->toBe(['revoked', true]);
+    });
+
+    it('ends them when the grant expires', function () {
+        // Act
+        DB::table('building_access_grants')->where('id', $this->grantId)->update(['status' => 'expired']);
+
+        // Assert
+        expect(DB::table('building_memberships')->where('id', $this->placementId)->value('status'))->toBe('revoked');
+    });
+
+    it('gives the old building roles nothing back through a new grant', function () {
+        // Arrange
+        endGrantAsOwnerAdmin();
+        TestRecords::accessGrant($this->buildingId, $this->granteeId, ['access_role' => 'auditor']);
+        $memberId = (int) DB::table('organization_memberships')->where('id', $this->granteeMembershipId)->value('user_id');
+        setDatabaseContext(['user_id' => $memberId, 'organization_id' => $this->granteeId]);
+
+        // Act
+        $codes = array_map(fn ($row) => $row->code, DB::select('select app_current_user_permissions(?) as code', [$this->buildingId]));
+
+        // Assert
+        expect($codes)->not->toContain('building_membership.assign');
+    });
+
+    it('keeps them while another running grant covers the building', function () {
+        // Arrange
+        TestRecords::accessGrant($this->buildingId, $this->granteeId, ['access_role' => 'auditor']);
+
+        // Act
+        endGrantAsOwnerAdmin();
+
+        // Assert
+        expect(DB::table('building_memberships')->where('id', $this->placementId)->value('status'))->toBe('active');
+    });
+
+    it('leaves the grantee\'s placements in its other buildings', function () {
+        // Arrange
+        $otherPlacementId = TestRecords::buildingRole($this->granteeMembershipId, TestRecords::building($this->granteeId), 'building.manager');
+
+        // Act
+        endGrantAsOwnerAdmin();
+
+        // Assert
+        expect(DB::table('building_memberships')->where('id', $otherPlacementId)->value('status'))->toBe('active');
+    });
+
+    it('leaves the owner\'s own placements in the building', function () {
+        // Arrange
+        $ownPlacementId = TestRecords::buildingRole(TestRecords::member($this->ownerId), $this->buildingId, 'building.manager');
+
+        // Act
+        endGrantAsOwnerAdmin();
+
+        // Assert
+        expect(DB::table('building_memberships')->where('id', $ownPlacementId)->value('status'))->toBe('active');
+    });
+
+    it('keeps an end that has already passed', function () {
+        // Arrange
+        DB::table('building_memberships')->where('id', $this->placementId)->update([
+            'valid_from' => DB::raw("now() - interval '2 hours'"), 'valid_to' => DB::raw("now() - interval '1 hour'"),
+        ]);
+        $end = DB::table('building_memberships')->where('id', $this->placementId)->value('valid_to');
+
+        // Act
+        endGrantAsOwnerAdmin();
+
+        // Assert
+        expect(DB::table('building_memberships')->where('id', $this->placementId)->value('valid_to'))->toBe($end);
+    });
 });
 
 describe('building roles', function () {

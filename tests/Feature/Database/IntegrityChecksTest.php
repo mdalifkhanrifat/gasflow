@@ -8,8 +8,11 @@ use Tests\Support\IntegrityChecks;
 /*
  * Integrity checks run as gasflow_integrity (decision D52): a trigger that
  * reads another table must see every row it compares, whatever row-level
- * security hides from the caller.
+ * security hides from the caller. The role writes only where a decision says
+ * so: a grant that ends ends its grantee's placements (D72, V7.35).
  */
+
+const INTEGRITY_WRITERS = ['end_placements_after_grant'];
 
 describe('integrity checks', function () {
     it('runs every trigger function that reads another table as the integrity role', function () {
@@ -46,7 +49,7 @@ describe('integrity checks', function () {
         // Act: a lookup is a STABLE function that is not a trigger (D59)
         $others = DB::table('pg_proc')
             ->whereRaw("proowner = 'gasflow_integrity'::regrole")
-            ->whereNotIn('proname', $checks)
+            ->whereNotIn('proname', [...$checks, ...INTEGRITY_WRITERS])
             ->where(fn ($query) => $query
                 ->whereRaw("prorettype = 'trigger'::regtype")
                 ->orWhere('provolatile', 'v'))
@@ -54,6 +57,29 @@ describe('integrity checks', function () {
 
         // Assert
         expect($others->all())->toBe([]);
+    });
+
+    it('tells a check that updates through an alias from a read-only one', function () {
+        // Act
+        $checks = IntegrityChecks::readingTriggerFunctions();
+
+        // Assert
+        expect($checks)->not->toContain('end_placements_after_grant');
+    });
+
+    it('lets the integrity role change only the status and end of a building membership besides locks', function () {
+        // Act
+        $columns = array_map(fn ($row) => $row->col, DB::select(<<<'SQL'
+            SELECT c.relname || '.' || a.attname AS col
+              FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+             WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+               AND a.attnum > 0 AND NOT a.attisdropped AND a.attname <> 'id'
+               AND has_column_privilege('gasflow_integrity', c.oid, a.attnum, 'UPDATE')
+             ORDER BY 1
+            SQL));
+
+        // Assert
+        expect($columns)->toBe(['building_memberships.status', 'building_memberships.valid_to']);
     });
 
     it('lets the integrity role lock the rows its checks lock', function () {

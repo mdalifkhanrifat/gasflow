@@ -40,7 +40,7 @@ final class IntegrityChecks
         SELECT f.proname
         FROM fn f
         WHERE f.is_trigger AND f.oid IN (SELECT oid FROM reads)
-          AND f.src !~* '\m(insert\s+into|delete\s+from)\M|\mupdate\s+[a-z_.%]+\s+set\M'
+          AND f.src !~* '\m(insert\s+into|delete\s+from)\M|\mupdate\s+[a-z_.%]+(\s+(as\s+)?[a-z_]+)?\s+set\M'
         ORDER BY 1
         SQL;
 }
