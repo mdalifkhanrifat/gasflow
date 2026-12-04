@@ -40,14 +40,14 @@ function hiddenCode(string $code): void
 
 describe('tables', function () {
     it('include only tables whose rows the app may hide and restore', function () {
-        // Arrange: among the fixture tables only codes and items allow it
+        // Arrange: among the fixture tables only these allow it
 
         // Act
         $entities = array_keys(recycleBin()->entities());
 
         // Assert
         expect(array_values(array_filter($entities, fn (string $entity) => str_starts_with($entity, 'lifecycle_test_'))))
-            ->toBe(['lifecycle_test_batch_items', 'lifecycle_test_codes', 'lifecycle_test_items', 'lifecycle_test_period_lines']);
+            ->toBe(['lifecycle_test_batch_items', 'lifecycle_test_codes', 'lifecycle_test_items', 'lifecycle_test_period_lines', 'lifecycle_test_soft_permits', 'lifecycle_test_soft_tags']);
     });
 
     it('include the users table, whose rows are hidden and never removed', function () {
@@ -72,7 +72,7 @@ describe('tables', function () {
 
         // Assert
         expect(array_filter($summary, fn (string $entity) => str_starts_with($entity, 'lifecycle_test_'), ARRAY_FILTER_USE_KEY))
-            ->toBe(['lifecycle_test_batch_items' => 0, 'lifecycle_test_codes' => 1, 'lifecycle_test_items' => 2, 'lifecycle_test_period_lines' => 0]);
+            ->toBe(['lifecycle_test_batch_items' => 0, 'lifecycle_test_codes' => 1, 'lifecycle_test_items' => 2, 'lifecycle_test_period_lines' => 0, 'lifecycle_test_soft_permits' => 0, 'lifecycle_test_soft_tags' => 0]);
     });
 });
 

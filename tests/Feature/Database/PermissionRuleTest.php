@@ -448,6 +448,66 @@ describe('a write under the rule', function () {
             ->toThrow(QueryException::class, 'needs permission organization.update');
     });
 
+    it('checks hiding a row as the caller\'s delete', function () {
+        // Arrange
+        $world = permissionWorld('organization.vendor_staff');
+        $permitId = (int) DB::table('lifecycle_test_soft_permits')->insertGetId(['note' => 'first']);
+        workAs($world);
+
+        // Act & Assert
+        expect(fn () => DB::table('lifecycle_test_soft_permits')->where('id', $permitId)->delete())
+            ->toThrow(QueryException::class, "lifecycle_test_soft_permits {$permitId}: delete needs permission organization.update");
+    });
+
+    it('hides a row with the permission', function () {
+        // Arrange
+        $world = permissionWorld('organization.admin');
+        $permitId = (int) DB::table('lifecycle_test_soft_permits')->insertGetId(['note' => 'first']);
+        workAs($world);
+
+        // Act
+        DB::table('lifecycle_test_soft_permits')->where('id', $permitId)->delete();
+
+        // Assert
+        expect(DB::table('lifecycle_test_soft_permits')->where('id', $permitId)->value('is_deleted'))->toBeTrue();
+    });
+
+    it('checks restoring a hidden row as the caller\'s delete', function () {
+        // Arrange
+        $world = permissionWorld('organization.vendor_staff');
+        $tagId = (int) DB::table('lifecycle_test_soft_tags')->insertGetId(['note' => 'first']);
+        DB::table('lifecycle_test_soft_tags')->where('id', $tagId)->delete();
+        workAs($world);
+
+        // Act & Assert
+        expect(fn () => DB::table('lifecycle_test_soft_tags')->where('id', $tagId)->update(['is_deleted' => false, 'deleted_at' => null]))
+            ->toThrow(QueryException::class, "lifecycle_test_soft_tags {$tagId}: delete needs permission organization.update");
+    });
+
+    it('checks the soft delete of a rule named for DELETE only', function () {
+        // Arrange
+        $world = permissionWorld('organization.vendor_staff');
+        $tagId = (int) DB::table('lifecycle_test_soft_tags')->insertGetId(['note' => 'first']);
+        workAs($world);
+
+        // Act & Assert
+        expect(fn () => DB::table('lifecycle_test_soft_tags')->where('id', $tagId)->delete())
+            ->toThrow(QueryException::class, 'needs permission organization.update');
+    });
+
+    it('leaves other changes free under a rule named for DELETE only', function () {
+        // Arrange
+        $world = permissionWorld('organization.vendor_staff');
+        $tagId = (int) DB::table('lifecycle_test_soft_tags')->insertGetId(['note' => 'first']);
+        workAs($world);
+
+        // Act
+        DB::table('lifecycle_test_soft_tags')->where('id', $tagId)->update(['note' => 'second', 'is_deleted' => false]);
+
+        // Assert
+        expect(DB::table('lifecycle_test_soft_tags')->where('id', $tagId)->value('note'))->toBe('second');
+    });
+
     it('passes with the maintenance override', function () {
         // Arrange
         $operator = DB::connection('pgsql_maintenance');
