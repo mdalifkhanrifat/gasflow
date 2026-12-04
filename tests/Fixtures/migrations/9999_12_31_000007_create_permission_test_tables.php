@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\DB;
  * RefreshPostgresDatabase, never in production): a permit of a building
  * needs a building permission there to be added or removed, and an
  * organization permission to be changed; a note on a permit needs a
- * permission in the permit's building.
+ * permission in the permit's building. A note whose text starts with
+ * "copy:" is copied into its permit by a trigger (a write made by a rule).
  */
 return new class extends Migration
 {
@@ -29,6 +30,16 @@ return new class extends Migration
               note TEXT
             );
             GRANT SELECT, INSERT, UPDATE, DELETE ON lifecycle_test_permits, lifecycle_test_permit_notes TO gasflow_app;
+
+            CREATE OR REPLACE FUNCTION lifecycle_test_copy_note() RETURNS TRIGGER LANGUAGE plpgsql AS $$
+            BEGIN
+              IF NEW.note LIKE 'copy:%' THEN
+                UPDATE lifecycle_test_permits SET note = NEW.note WHERE id = NEW.permit_id;
+              END IF;
+              RETURN NULL;
+            END; $$;
+            CREATE TRIGGER trg_lifecycle_test_permit_notes_copy AFTER INSERT ON lifecycle_test_permit_notes
+              FOR EACH ROW EXECUTE FUNCTION lifecycle_test_copy_note();
             SQL);
 
         foreach (['lifecycle_test_permits', 'lifecycle_test_permit_notes'] as $table) {
@@ -43,6 +54,7 @@ return new class extends Migration
     {
         DB::unprepared(<<<'SQL'
             DROP TABLE IF EXISTS lifecycle_test_permit_notes, lifecycle_test_permits;
+            DROP FUNCTION IF EXISTS lifecycle_test_copy_note();
             DELETE FROM lifecycle_entities WHERE entity_name IN ('lifecycle_test_permits', 'lifecycle_test_permit_notes');
             SQL);
     }

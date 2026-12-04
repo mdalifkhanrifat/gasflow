@@ -6,6 +6,7 @@
  * the rule on the fixture tables: a permit needs building_membership.assign
  * in its building to be added or removed and organization.update to be
  * changed; a note needs building_membership.view in its permit's building.
+ * A write made by another rule's trigger is left to that rule (D72).
  */
 
 use App\Services\Lifecycle\LifecycleSchema;
@@ -419,6 +420,32 @@ describe('a write under the rule', function () {
         // Assert
         expect(fn () => DB::table('lifecycle_test_permit_notes')->insert(['permit_id' => $otherPermitId, 'note' => 'checked']))
             ->toThrow(QueryException::class, 'lifecycle_test_permit_notes new row: insert needs permission building_membership.view');
+    });
+
+    it('leaves a write made inside another trigger to the rule that made it', function () {
+        // Arrange
+        $world = permissionWorld('organization.vendor_staff');
+        setDatabaseContext(['user_id' => $world['user'], 'organization_id' => $world['organization']]);
+        $permitId = newPermit($world['building']);
+        useAppRole();
+
+        // Act
+        DB::table('lifecycle_test_permit_notes')->insert(['permit_id' => $permitId, 'note' => 'copy: checked']);
+
+        // Assert
+        expect(DB::table('lifecycle_test_permits')->where('id', $permitId)->value('note'))->toBe('copy: checked');
+    });
+
+    it('still checks the same change made directly', function () {
+        // Arrange
+        $world = permissionWorld('organization.vendor_staff');
+        setDatabaseContext(['user_id' => $world['user'], 'organization_id' => $world['organization']]);
+        $permitId = newPermit($world['building']);
+        useAppRole();
+
+        // Act & Assert
+        expect(fn () => DB::table('lifecycle_test_permits')->where('id', $permitId)->update(['note' => 'copy: checked']))
+            ->toThrow(QueryException::class, 'needs permission organization.update');
     });
 
     it('passes with the maintenance override', function () {
