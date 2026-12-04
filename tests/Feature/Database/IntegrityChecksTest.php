@@ -88,7 +88,8 @@ describe('integrity checks', function () {
             (SELECT DISTINCT split_part(encode(t.tgargs, 'escape'), '\000', 1) AS locked
                FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
               WHERE p.proname IN ('lifecycle_guard_closed_parent', 'lifecycle_guard_parent_status',
-                                  'lifecycle_guard_parent_frozen_columns', 'lifecycle_guard_children_status')
+                                  'lifecycle_guard_parent_frozen_columns', 'lifecycle_guard_children_status',
+                                  'lifecycle_guard_required_children')
              UNION SELECT unnest(array['invoices', 'payments', 'licenses'])) locks
             SQL))
             ->whereRaw("not has_column_privilege('gasflow_integrity', locked::regclass, 'id', 'UPDATE')")

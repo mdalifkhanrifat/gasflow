@@ -161,6 +161,36 @@ final class LifecycleSchema
     }
 
     /**
+     * Lets a parent enter the given statuses (created in them or moved into
+     * them) only while it has a visible child, or one whose boolean
+     * $childFlag column is true. Checked on entering only; keep the children
+     * fixed afterwards with freezeWhenParentClosed() where that matters.
+     *
+     *     LifecycleSchema::requireChildren('plan_versions', child: 'plan_features',
+     *         foreignKey: 'plan_version_id', whenStatuses: ['active'], childFlag: 'enabled');
+     *
+     * Calls lifecycle_require_children(), which creates
+     * trg_<parent>_needs_<name> (name defaults to the child table). Calling
+     * it again with the same name replaces the rule (V7.36).
+     *
+     * @param  list<string>  $whenStatuses  statuses of the parent that need a child
+     */
+    public static function requireChildren(
+        string $parent,
+        string $child,
+        string $foreignKey,
+        array $whenStatuses,
+        ?string $childFlag = null,
+        ?string $name = null,
+        ?string $connection = null,
+    ): void {
+        DB::connection($connection)->statement(
+            'select lifecycle_require_children(?::text, ?::text, ?::text, ?::text, array(select jsonb_array_elements_text(?::jsonb)), ?::text)',
+            [$parent, $name ?? $child, $child, $foreignKey, json_encode($whenStatuses, JSON_THROW_ON_ERROR), $childFlag],
+        );
+    }
+
+    /**
      * Freezes columns once a row leaves its editable statuses: an UPDATE that
      * changes one of them is refused while the row's current status is not
      * editable (only the maintenance override may still correct it).

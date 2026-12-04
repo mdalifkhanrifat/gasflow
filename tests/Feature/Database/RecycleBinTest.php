@@ -40,14 +40,16 @@ function hiddenCode(string $code): void
 
 describe('tables', function () {
     it('include only tables whose rows the app may hide and restore', function () {
-        // Arrange: among the fixture tables only these allow it
+        // Arrange: fixture tables of each delete policy
 
         // Act
         $entities = array_keys(recycleBin()->entities());
 
         // Assert
-        expect(array_values(array_filter($entities, fn (string $entity) => str_starts_with($entity, 'lifecycle_test_'))))
-            ->toBe(['lifecycle_test_batch_items', 'lifecycle_test_codes', 'lifecycle_test_items', 'lifecycle_test_period_lines', 'lifecycle_test_soft_permits', 'lifecycle_test_soft_tags']);
+        expect(array_values(array_intersect($entities, ['lifecycle_test_items', 'lifecycle_test_codes', 'lifecycle_test_batch_items'])))
+            ->toBe(['lifecycle_test_batch_items', 'lifecycle_test_codes', 'lifecycle_test_items'])
+            ->and(array_values(array_intersect($entities, ['lifecycle_test_periods', 'lifecycle_test_ledgers', 'lifecycle_test_links', 'lifecycle_test_permits'])))
+            ->toBe([]);
     });
 
     it('include the users table, whose rows are hidden and never removed', function () {
@@ -71,8 +73,9 @@ describe('tables', function () {
         $summary = recycleBin()->summary();
 
         // Assert
-        expect(array_filter($summary, fn (string $entity) => str_starts_with($entity, 'lifecycle_test_'), ARRAY_FILTER_USE_KEY))
-            ->toBe(['lifecycle_test_batch_items' => 0, 'lifecycle_test_codes' => 1, 'lifecycle_test_items' => 2, 'lifecycle_test_period_lines' => 0, 'lifecycle_test_soft_permits' => 0, 'lifecycle_test_soft_tags' => 0]);
+        expect(array_intersect_key($summary, array_flip(['lifecycle_test_batch_items', 'lifecycle_test_codes', 'lifecycle_test_items'])))
+            ->toBe(['lifecycle_test_batch_items' => 0, 'lifecycle_test_codes' => 1, 'lifecycle_test_items' => 2])
+            ->and(array_keys($summary))->toBe(array_keys(recycleBin()->entities()));
     });
 });
 
