@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\TestLicense;
+use Tests\Support\TestRecords;
 
 const NEW_PASSWORD = 'a much longer new passphrase';
 
@@ -142,6 +143,34 @@ describe('setting a new password', function () {
 
         // Assert
         expect(storedUserValue($user, 'remember_token'))->not->toBe('old-remember-token');
+    });
+
+    it('signs every open session of the user out', function () {
+        // Arrange
+        $user = User::factory()->create(['email' => 'rahim@example.com']);
+        $session = TestRecords::accessSession($user->id);
+        useAppRole();
+        $token = resetToken($user);
+
+        // Act
+        resetPassword($token)->assertOk();
+
+        // Assert
+        DB::statement('reset role');
+        expect(DB::table('access_sessions')->where('id', $session)->value('status'))->toBe('revoked');
+    });
+
+    it('leaves the sessions of other users open', function () {
+        // Arrange
+        $user = User::factory()->create(['email' => 'rahim@example.com']);
+        $other = TestRecords::accessSession(User::factory()->create()->id);
+        $token = resetToken($user);
+
+        // Act
+        resetPassword($token)->assertOk();
+
+        // Assert
+        expect(DB::table('access_sessions')->where('id', $other)->value('status'))->toBe('active');
     });
 
     it('refuses a wrong token and keeps the password', function () {

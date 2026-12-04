@@ -56,6 +56,34 @@ describe('the password', function () {
         expect(Hash::check('a brand new password 2026', (string) DB::table('users')->where('id', $this->user->id)->value('password')))->toBeTrue();
     });
 
+    it('signs the user\'s other sessions out when changed', function () {
+        // Arrange
+        asAccountOwner();
+
+        // Act
+        $this->putJson('/api/v1/auth/user/password', [
+            'current_password' => ACCOUNT_PASSWORD, 'password' => 'a brand new password 2026', 'password_confirmation' => 'a brand new password 2026',
+        ])->assertOk();
+
+        // Assert
+        DB::statement('RESET ROLE');
+        expect(DB::table('access_sessions')->where('id', $this->otherSession)->value('status'))->toBe('revoked');
+    });
+
+    it('keeps this session open when changed', function () {
+        // Arrange
+        asAccountOwner();
+
+        // Act
+        $this->putJson('/api/v1/auth/user/password', [
+            'current_password' => ACCOUNT_PASSWORD, 'password' => 'a brand new password 2026', 'password_confirmation' => 'a brand new password 2026',
+        ])->assertOk();
+
+        // Assert
+        DB::statement('RESET ROLE');
+        expect(DB::table('access_sessions')->where('id', $this->currentSession)->value('status'))->toBe('active');
+    });
+
     it('is not changed with a wrong current one', function () {
         // Arrange
         asAccountOwner();

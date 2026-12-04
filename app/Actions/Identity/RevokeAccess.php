@@ -12,7 +12,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * The Profile page signs the user out elsewhere: one of their other open
- * sessions, or a device (revoked for good, with its open sessions). The
+ * sessions, or a device (revoked for good, with its open sessions); a new
+ * password signs out every other session (D71-1). The
  * remember-me token is renewed too, so no remember cookie brings a revoked
  * session back; the next request of a revoked session is signed out
  * (TrackAccessSession). Only the user's own rows (the database refuses any
@@ -60,6 +61,20 @@ final class RevokeAccess
             ->where('user_id', $user->id)
             ->where('user_device_id', $device->id)
             ->whereNull('ended_at')
+            ->pluck('id')
+            ->all(), $user);
+    }
+
+    /**
+     * After a new password every open session of the user ends but the kept
+     * one: the current session after a change, none after a reset by email.
+     */
+    public function otherSessions(User $user, ?int $keptSessionId): void
+    {
+        $this->end(AccessSession::query()
+            ->where('user_id', $user->id)
+            ->whereNull('ended_at')
+            ->when($keptSessionId !== null, fn ($query) => $query->whereKeyNot($keptSessionId))
             ->pluck('id')
             ->all(), $user);
     }
