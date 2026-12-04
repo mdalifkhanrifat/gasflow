@@ -587,7 +587,13 @@ and it never changes once saved.
   oneself, `000119` ending a placement after its member left. Phase 4F
   (V7.35, D71–D72): `000120` a write made inside another trigger is left to
   the rule that made it, `000121` a grant that ends ends its grantee's
-  placements in that building.
+  placements in that building. Phase 5A (V7.36, D73): `000122` the
+  `platform.catalogue.manage` permission, `000123` the status catalogue
+  read-only at runtime, `000124` hiding a row checked as the caller's delete,
+  `000125` the catalogues guarded by their permission (codes frozen;
+  features and providers only reworded or switched off), `000126` the
+  generic `requireChildren()`, `000127` plans and versions fixed once
+  offered.
 - Data every environment needs (statuses, catalogues, permissions, system
   roles) is seeded by a migration. Laravel seeders are for development and
   demo data only, and they write tenant rows in each organization's context
@@ -650,7 +656,10 @@ and it never changes once saved.
   maintenance override passes, and like row-level security it binds neither
   the table owner nor BYPASSRLS roles. A write made inside another trigger
   (`pg_trigger_depth() > 1`) is left to the rule that made it: the statement
-  that set it off was checked (V7.35, D72). It creates `trg_<table>_perm_<code>` and
+  that set it off was checked (V7.35, D72). Hiding or restoring a row (a
+  change of `is_deleted`, which is how the lifecycle guard carries out a
+  DELETE) is always checked as the caller's delete, and a rule named for
+  DELETE only also fires on it (V7.36). It creates `trg_<table>_perm_<code>` and
   refuses a name longer than PostgreSQL's 63 characters (V7.30).
 - Rows that only their own user may change (a user account) get
   `LifecycleSchema::ownRowOnly('users', 'id', ['UPDATE', 'DELETE'])`: the
@@ -673,6 +682,14 @@ and it never changes once saved.
   one in a status with `TestRecords::membership($organization, $user, 'invited')`.
 - Migrations run as the owner: `make migrate` (`--database=pgsql_migrations`).
   As another role a `REVOKE` or `GRANT` only warns and does nothing.
+- Catalogues that name code are read-only at runtime (changed only by a
+  migration): roles, permissions and the role matrix (V7.30), statuses and
+  workflow steps (V7.36). Features and integration providers are only
+  reworded or switched off at runtime. The editable catalogues (plans,
+  versions, features, default feature sets, meter types, payment methods)
+  need `platform.catalogue.manage`, and their codes are frozen
+  (`freezeColumns(..., [])`). A new catalogue entry that code depends on is a
+  migration.
 - Status rules between a parent and its children are declared, not
   hand-written, with one call each (calling it again with the same name
   replaces the rule, so a later migration can change the statuses):
@@ -685,6 +702,11 @@ and it never changes once saved.
     - `LifecycleSchema::requireChildrenStatus('billing_cycles', child: 'invoices', foreignKey: 'billing_cycle_id', whenStatuses: ['cancelled'], childStatuses: ['void'])`:
       the parent enters those statuses only when every visible child is in an
       allowed one (`trg_<parent>_children_<name>`)
+    - `LifecycleSchema::requireChildren('plan_versions', child: 'plan_features', foreignKey: 'plan_version_id', whenStatuses: ['active'], childFlag: 'enabled')`:
+      the parent enters those statuses (created in them or moved into them)
+      only with a visible child, or one whose boolean flag is true; checked on
+      entering only, so freeze the children afterwards where it matters
+      (`trg_<parent>_needs_<name>`, V7.36)
     - `LifecycleSchema::freezeColumnsWithParent('installation_installments', parent: 'installation_agreements', foreignKey: 'installation_agreement_id', columns: [...], closedStatuses: [...])`:
       the listed columns of a child stop changing once its parent has one of
       the statuses; its other columns (status, paid amount) still change
@@ -1017,7 +1039,10 @@ tests/
 - Feature tests run inside a rolled-back transaction, with an active license
   signed by a throw-away key (`Tests\TestCase`). They log in as `gasflow_test`:
   the privileges of `gasflow_app` without row-level security, so a test can
-  arrange rows of several organizations without a context. A test of a policy
+  arrange rows of several organizations without a context. Its only grants of
+  its own let it arrange the catalogues the runtime role only reads (fixture
+  `9999_12_31_000010`, pinned by `DatabaseRolesTest`), so a test that checks
+  such a refusal runs under `useAppRole()`. A test of a policy
   or of the runtime role calls `useAppRole()` (`SET LOCAL ROLE gasflow_app`) and
   sets the context with `setDatabaseContext()`; the operator connection
   (`pgsql_maintenance`) works inside an organization too
