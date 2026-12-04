@@ -138,6 +138,8 @@
     "workspace.choose_organization": "Choose an organization",
     "workspace.leave_switch": "Leave this organization",
     "workspace.change_failed": "The workspace could not be changed. Try again.",
+    "workspace.choose_description": "You are a member of more than one organization. Choose one to open this page; you can change it later in the list at the top.",
+    "workspace.your_organizations": "Your organizations",
     "topbar.use_light": "Switch to light mode",
     "topbar.use_dark": "Switch to dark mode",
     "topbar.account": "Account options",

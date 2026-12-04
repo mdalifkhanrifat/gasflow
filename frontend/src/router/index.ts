@@ -13,6 +13,7 @@ import {
 import { useCan } from '@/composables/useCan';
 import { useLocale } from '@/composables/useLocale';
 import { useToast } from '@/composables/useToast';
+import { useWorkspace } from '@/composables/useWorkspace';
 import ServiceNotice from '@/pages/errors/ServiceNotice.vue';
 
 declare module 'vue-router' {
@@ -141,6 +142,11 @@ const router = createRouter({
             meta: { navigationRoute: 'customer-invoices' },
         },
         {
+            path: '/choose-workspace',
+            name: 'choose-workspace',
+            component: () => import('@/pages/workspace/ChooseOrganization.vue'),
+        },
+        {
             path: '/profile',
             name: 'account-profile',
             component: () => import('@/pages/profile/Index.vue'),
@@ -191,7 +197,18 @@ router.beforeEach(async (to) => {
             : afterSignInTarget(to.query.redirect);
     }
 
-    return useCan().can(to.meta.permission) ? true : { name: 'access-denied' };
+    if (useCan().can(to.meta.permission)) {
+        return true;
+    }
+
+    // Without a chosen organization a member of several is asked to choose
+    // one, not told they have no access (D71-4).
+    const { organization, organizations, platformSwitch } = useWorkspace();
+    return !organization.value &&
+        !platformSwitch.value &&
+        organizations.value.length > 1
+        ? { name: 'choose-workspace', query: { redirect: to.fullPath } }
+        : { name: 'access-denied' };
 });
 
 // Failures every page shares: an ended sign-in (401) goes back to the
