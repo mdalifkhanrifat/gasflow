@@ -166,16 +166,20 @@ describe('test role', function () {
         expect($roles->all())->toBe(['gasflow_app']);
     });
 
-    it('has no grants of its own', function () {
+    it('has no grants of its own beyond arranging the read-only catalogues', function () {
         // Act
-        $grants = DB::selectOne(<<<'SQL'
-            select count(*) as total
+        $grants = DB::select(<<<'SQL'
+            select c.relname || ' ' || a.privilege_type as grant
             from pg_class c, aclexplode(c.relacl) a
             where c.relnamespace = 'public'::regnamespace and a.grantee = 'gasflow_test'::regrole
-            SQL)->total;
+            order by 1
+            SQL);
 
-        // Assert
-        expect($grants)->toBe(0);
+        // Assert (fixture 9999_12_31_000010)
+        expect(array_column($grants, 'grant'))->toBe([
+            'status_definitions DELETE', 'status_definitions INSERT', 'status_definitions UPDATE',
+            'status_transitions DELETE', 'status_transitions INSERT', 'status_transitions UPDATE',
+        ]);
     });
 });
 
