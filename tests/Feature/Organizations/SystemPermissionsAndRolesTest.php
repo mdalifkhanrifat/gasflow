@@ -10,13 +10,15 @@
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
-const PHASE_4_PERMISSIONS = [
+/** Codes added with their pages (Phase 4 and on), not named by a status transition. */
+const PAGE_PERMISSIONS = [
     'organization.view', 'organization.create', 'organization.update',
     'membership.view', 'membership.invite', 'membership.update', 'membership.assign_role',
     'role.view',
     'building_access.view', 'building_access.grant', 'building_access.revoke',
     'building_membership.view', 'building_membership.assign',
     'platform_role.assign', 'platform.organization_switch', 'platform.two_factor_reset',
+    'platform.catalogue.manage',
 ];
 
 /**
@@ -37,14 +39,14 @@ describe('permission catalogue', function () {
     it('holds the permissions the status transitions name and those of Phase 4', function () {
         // Arrange
         $named = DB::table('status_transitions')->whereNotNull('permission_code')->distinct()->pluck('permission_code')->all();
-        $expected = array_values(array_unique([...$named, ...PHASE_4_PERMISSIONS]));
+        $expected = array_values(array_unique([...$named, ...PAGE_PERMISSIONS]));
         sort($expected);
 
         // Act
         $seeded = DB::table('permissions')->orderBy('code')->pluck('code')->all();
 
         // Assert
-        expect($seeded)->toHaveCount(46)->toBe($expected);
+        expect($seeded)->toHaveCount(47)->toBe($expected);
     });
 
     it('describes every permission', function () {
@@ -119,7 +121,7 @@ describe('the role matrix (D62-3)', function () {
     })->with([
         'super admin' => ['platform.super_admin', [
             'organization.view', 'organization.create', 'role.view', 'platform_role.assign', 'platform.organization_switch', 'membership.view',
-            'platform.two_factor_reset',
+            'platform.two_factor_reset', 'platform.catalogue.manage',
         ]],
         'organization admin' => ['organization.admin', [
             'organization.view', 'organization.update',
@@ -150,9 +152,9 @@ describe('the role matrix (D62-3)', function () {
     });
 
     it('gives no role a transition permission of a later phase yet', function () {
-        // Arrange: Phase 4's membership transitions name its own codes (V7.32)
+        // Arrange: the membership transitions name page codes (V7.32)
         $transitionPermissions = DB::table('status_transitions')->whereNotNull('permission_code')
-            ->whereNotIn('permission_code', PHASE_4_PERMISSIONS)->distinct()->pluck('permission_code');
+            ->whereNotIn('permission_code', PAGE_PERMISSIONS)->distinct()->pluck('permission_code');
 
         // Act
         $granted = DB::table('role_permissions')
