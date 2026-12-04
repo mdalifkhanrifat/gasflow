@@ -182,7 +182,10 @@ Laravel session, `Services/Tenancy/TenantChoice`) while they hold an active,
 switched-on membership of it and it is available; otherwise their only such
 organization; otherwise none (row-level security then shows no tenant rows).
 A client never names its organization per request, and every request checks
-the choice again, so a revoked membership ends it at once.
+the choice again, so a revoked membership ends it at once. A member of
+several organizations who has chosen none and opens a page that needs a
+permission is asked to choose (`/choose-workspace`, then on to the page)
+instead of a 403 (D71-4).
 `SetPostgresTenantContext` sets `app.organization_id` and moves the access
 session into the organization. A building chosen with
 `PUT /api/v1/tenancy/building` stays only while the organization may access it
@@ -244,6 +247,14 @@ building roles (`building_membership.assign` in that building; an ended
 placement is reused), `PUT …/{id}` `{roles}` changes the roles and `DELETE …/{id}`
 ends it (`revoked`, until now; also after the member left)
 (`Actions/Tenancy/ManageBuildingMembership`, `Models/Tenancy/BuildingMembership`).
+The place dialog picks from `GET /api/v1/tenancy/placement-candidates`
+(`building_membership.assign` in the context: the organization's active
+members by name and email only) and the building roles of `GET /api/v1/roles?scope=building`
+(`role.view`, or `building_membership.assign`), so a building manager
+places people without `membership.view` (D71-3). When a grant is revoked or
+expires, the database ends the grantee's placements in that building unless
+another running grant covers it (V7.35, D71-2): a new grant never brings old
+building roles back.
 Another organization's people are out of reach, in the database too (D68-1).
 `GET /api/v1/tenancy/buildings` says `owned` for the organization's own buildings.
 
@@ -293,7 +304,8 @@ first) and devices (`GET /api/v1/me/devices`) and signs out elsewhere
 its sessions; `Actions/Identity/RevokeAccess`), renewing the remember-me
 token; the current session and device are left to sign-out. A password is
 changed with the current one (`PUT /api/v1/auth/user/password`, Fortify,
-`UpdateUserPassword`). Only its user writes a session; the
+`UpdateUserPassword`), which signs every other session out; a reset by email
+signs them all out (`RevokeAccess::otherSessions()`, D71-1). Only its user writes a session; the
 organization's sessions are visible to a holder of `membership.view` there
 (V7.32, D65).
 
@@ -572,7 +584,10 @@ and it never changes once saved.
   building memberships and their roles only in their membership's
   organization, `000117` a grant fixed once given (transitions, frozen
   columns, no overlap), `000118` grantors from the request and no grant to
-  oneself, `000119` ending a placement after its member left.
+  oneself, `000119` ending a placement after its member left. Phase 4F
+  (V7.35, D71–D72): `000120` a write made inside another trigger is left to
+  the rule that made it, `000121` a grant that ends ends its grantee's
+  placements in that building.
 - Data every environment needs (statuses, catalogues, permissions, system
   roles) is seeded by a migration. Laravel seeders are for development and
   demo data only, and they write tenant rows in each organization's context
@@ -633,7 +648,9 @@ and it never changes once saved.
   row) for a permission in the row's building. The write is refused unless the
   context user holds the code (`app_current_user_permissions()`); only the
   maintenance override passes, and like row-level security it binds neither
-  the table owner nor BYPASSRLS roles. It creates `trg_<table>_perm_<code>` and
+  the table owner nor BYPASSRLS roles. A write made inside another trigger
+  (`pg_trigger_depth() > 1`) is left to the rule that made it: the statement
+  that set it off was checked (V7.35, D72). It creates `trg_<table>_perm_<code>` and
   refuses a name longer than PostgreSQL's 63 characters (V7.30).
 - Rows that only their own user may change (a user account) get
   `LifecycleSchema::ownRowOnly('users', 'id', ['UPDATE', 'DELETE'])`: the
@@ -682,7 +699,10 @@ and it never changes once saved.
   `gasflow_integrity`, `SECURITY DEFINER`, `search_path = public, pg_temp`).
   Under row-level security it would otherwise see only the caller's rows and
   accept another tenant's id. `CREATE OR REPLACE` of an adopted function
-  resets it, so adopt it again. A check only reads and refuses; if it locks
+  resets it, so adopt it again. A check only reads and refuses (the one
+  owner-approved writer: `end_placements_after_grant()`, which may change
+  `building_memberships.status` and `valid_to`, V7.35; a new one is added to
+  `INTEGRITY_WRITERS` in `IntegrityChecksTest` with its column grant); if it locks
   rows (`FOR SHARE` / `FOR UPDATE`), grant the lock with
   `SELECT lifecycle_allow_integrity_lock('table')` (the generic parent and
   children rules do it themselves). The helpers stay `SECURITY INVOKER`, so
@@ -920,6 +940,10 @@ names come from `lib/roles.ts` (`roleLabel()`, the code when unknown). Roles
 of a member (organization roles on Users & Roles, building roles of a
 placement) are chosen in `components/app/forms/RolesDialog.vue`, which takes
 the role codes and the endpoint (`url(id)`, body `{ roles }`).
+
+A page that needs a chosen organization sends a member of several without a
+choice to `pages/workspace/ChooseOrganization.vue` (the router guard keeps
+the target in `redirect`); a 403 is left for a missing permission.
 
 A page with two lists (Tenancy & Building Access, `pages/access/`) renders one
 `ModuleListing` at a time, chosen by the URL (`?view=people`), and puts link
