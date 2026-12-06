@@ -220,8 +220,9 @@ describe('saas invoice amounts', function () {
     ]);
 
     it('still let an issued invoice be paid or given more time', function () {
-        // Arrange
+        // Arrange: paid in full (the status follows the payments, V7.37)
         $id = TestRecords::saasInvoice();
+        TestRecords::saasPayment(['saas_invoice_id' => $id, 'amount' => 1500, 'status' => 'succeeded']);
 
         // Act
         DB::table('saas_invoices')->where('id', $id)->update(['status' => 'paid', 'due_at' => '2026-12-31 23:59:59+06']);

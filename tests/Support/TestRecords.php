@@ -249,8 +249,9 @@ final class TestRecords
 
     /**
      * An issued SaaS invoice of 1,500 BDT for a new building subscription.
-     * A status after issued is reached through the enforced transitions
-     * (V7.37).
+     * A status after issued is reached through the enforced transitions, and
+     * paid or partially paid with a succeeded payment of all or 500 of the
+     * total, as the status must match the payments (V7.37).
      *
      * @param  array<string, mixed>  $overrides
      */
@@ -266,6 +267,12 @@ final class TestRecords
             ...$overrides,
             'status' => $status === 'draft' ? 'draft' : 'issued',
         ]);
+        if (in_array($status, ['paid', 'partially_paid'], true)) {
+            $total = (string) DB::table('saas_invoices')->where('id', $id)->value('total');
+            self::saasPayment(['saas_invoice_id' => $id, 'status' => 'succeeded', 'paid_at' => now(),
+                'currency' => DB::table('saas_invoices')->where('id', $id)->value('currency'),
+                'amount' => $status === 'paid' ? $total : '500.00']);
+        }
         if (! in_array($status, ['draft', 'issued'], true)) {
             DB::table('saas_invoices')->where('id', $id)->update(['status' => $status]);
         }
@@ -275,6 +282,8 @@ final class TestRecords
 
     /**
      * A pending SaaS payment of 500 BDT by bKash for a new issued SaaS invoice.
+     * A succeeded one needs its invoice moved in the same transaction (the
+     * status check runs at COMMIT, V7.37).
      *
      * @param  array<string, mixed>  $overrides
      */
