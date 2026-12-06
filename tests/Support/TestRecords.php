@@ -249,6 +249,21 @@ final class TestRecords
     }
 
     /**
+     * A pending SaaS payment of 500 BDT by bKash for a new issued SaaS invoice.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    public static function saasPayment(array $overrides = []): int
+    {
+        return (int) DB::table('saas_payments')->insertGetId([
+            'saas_invoice_id' => self::saasInvoice(),
+            'amount' => 500,
+            'method' => 'bkash',
+            ...$overrides,
+        ]);
+    }
+
+    /**
      * A flat in the given building (a new building when none is given).
      *
      * @param  array<string, mixed>  $overrides
