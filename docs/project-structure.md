@@ -593,7 +593,14 @@ and it never changes once saved.
   `000125` the catalogues guarded by their permission (codes frozen;
   features and providers only reworded or switched off), `000126` the
   generic `requireChildren()`, `000127` plans and versions fixed once
-  offered.
+  offered. Phase 5B (V7.37, D73): `000128` the subscription permissions,
+  `000129` SaaS records read by the building owner and the platform, written
+  by the platform only, `000130` one running subscription per building on an
+  offered plan, `000131` SaaS invoices for a running subscription in its
+  plan's currency, `000132` SaaS payments that settle their invoice
+  (`saas_invoice_balance()`, status checked at COMMIT), `000133` the
+  entitlement lookup `building_features()` / `building_has_feature()` and the
+  generic `requireFeature()`.
 - Data every environment needs (statuses, catalogues, permissions, system
   roles) is seeded by a migration. Laravel seeders are for development and
   demo data only, and they write tenant rows in each organization's context
@@ -661,6 +668,24 @@ and it never changes once saved.
   DELETE) is always checked as the caller's delete, and a rule named for
   DELETE only also fires on it (V7.36). It creates `trg_<table>_perm_<code>` and
   refuses a name longer than PostgreSQL's 63 characters (V7.30).
+- Writes of a module's tables that need the building's subscription get
+  `LifecycleSchema::requireFeature('gas_supply_receipts', 'module.gas_supply', ['INSERT', 'UPDATE'], 'building_id')`
+  (or a column pointing to a parent table with `building_id`). The write is
+  refused unless the plan of the building's running subscription enables the
+  feature (`building_features()`, an integrity lookup also told to a grantee
+  and to the platform). It binds whom the permission rule binds, leaves a
+  nested write to its rule, and creates `trg_<table>_feature_<code>` (V7.37).
+  Each module adds it to its tables in its own phase; tests then need a
+  subscription for the building.
+- SaaS records (building subscriptions, SaaS invoices, SaaS payments) are the
+  platform's: written only with `platform.subscription.manage`, read by the
+  platform in any organization and by the building's owner with
+  `subscription.view`. Tests make them with
+  `TestRecords::buildingSubscription(['status' => ...])`,
+  `TestRecords::saasInvoice(['status' => ...])` (paid ones with their
+  payment) and `TestRecords::saasPayment()`; a succeeded payment needs its
+  invoice moved in the same transaction (checked at COMMIT: in a test run
+  `SET CONSTRAINTS ALL IMMEDIATE` to see it).
 - Rows that only their own user may change (a user account) get
   `LifecycleSchema::ownRowOnly('users', 'id', ['UPDATE', 'DELETE'])`: the
   write is refused unless the column names the context user before and after
