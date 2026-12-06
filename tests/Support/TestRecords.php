@@ -249,19 +249,28 @@ final class TestRecords
 
     /**
      * An issued SaaS invoice of 1,500 BDT for a new building subscription.
+     * A status after issued is reached through the enforced transitions
+     * (V7.37).
      *
      * @param  array<string, mixed>  $overrides
      */
     public static function saasInvoice(array $overrides = []): int
     {
-        return (int) DB::table('saas_invoices')->insertGetId([
+        $status = $overrides['status'] ?? 'issued';
+        $id = (int) DB::table('saas_invoices')->insertGetId([
             'building_subscription_id' => self::buildingSubscription(),
             'invoice_no' => 'SINV-'.Str::upper(Str::random(10)),
             'subtotal' => 1500,
             'total' => 1500,
             'issued_at' => now(),
             ...$overrides,
+            'status' => $status === 'draft' ? 'draft' : 'issued',
         ]);
+        if (! in_array($status, ['draft', 'issued'], true)) {
+            DB::table('saas_invoices')->where('id', $id)->update(['status' => $status]);
+        }
+
+        return $id;
     }
 
     /**

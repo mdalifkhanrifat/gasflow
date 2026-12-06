@@ -236,7 +236,7 @@ describe('saas invoice amounts', function () {
 
         // Act & Assert
         expect(fn () => DB::table('saas_invoices')->where('id', $id)->update(['status' => 'draft']))
-            ->toThrow(QueryException::class, 'cannot return to draft');
+            ->toThrow(QueryException::class, 'Status transition issued -> draft is not allowed');
     });
 
     it('let the maintenance override correct an issued invoice', function () {
