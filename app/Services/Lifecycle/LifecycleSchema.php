@@ -329,6 +329,37 @@ final class LifecycleSchema
     }
 
     /**
+     * Makes a write need a feature of the row's building: an operation in
+     * $operations is refused unless building_has_feature() holds for the
+     * building in $buildingColumn (or, with $parentTable, for the building_id
+     * of the parent row the column points to), that is, unless the plan of the
+     * building's running subscription has the feature enabled. Only the
+     * maintenance override passes; the table owner and BYPASSRLS roles are not
+     * bound, and a write made by another rule is that rule's.
+     *
+     *     LifecycleSchema::requireFeature('gas_supply_receipts', 'module.gas_supply', ['INSERT', 'UPDATE'], 'building_id');
+     *
+     * Calls the PostgreSQL function lifecycle_require_feature(), which checks
+     * its arguments and creates the trigger trg_<table>_feature_<code>.
+     * Calling it again replaces the rule (V7.37).
+     *
+     * @param  list<'INSERT'|'UPDATE'|'DELETE'>  $operations
+     */
+    public static function requireFeature(
+        string $table,
+        string $feature,
+        array $operations,
+        string $buildingColumn = 'building_id',
+        ?string $parentTable = null,
+        ?string $connection = null,
+    ): void {
+        DB::connection($connection)->statement(
+            'select lifecycle_require_feature(?::text, ?::text, ?::text[], ?::text, ?::text)',
+            [$table, $feature, '{'.implode(',', $operations).'}', $buildingColumn, $parentTable],
+        );
+    }
+
+    /**
      * Makes a row change only by its own user: an operation in $operations
      * is refused unless $userColumn names the context user (app.user_id),
      * before and after the change. Only the maintenance override passes; the
