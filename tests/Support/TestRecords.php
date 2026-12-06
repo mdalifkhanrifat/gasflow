@@ -217,18 +217,34 @@ final class TestRecords
     }
 
     /**
-     * A new building's subscription to a new plan version, starting now.
+     * A new building's subscription to a new offered plan version, starting
+     * now. A status other than trial or active is reached through the
+     * enforced transitions (V7.37): past_due and grace from active,
+     * cancelled and expired from trial.
      *
      * @param  array<string, mixed>  $overrides
      */
     public static function buildingSubscription(array $overrides = []): int
     {
-        return (int) DB::table('building_subscriptions')->insertGetId([
+        $status = $overrides['status'] ?? 'trial';
+        $id = (int) DB::table('building_subscriptions')->insertGetId([
             'building_id' => self::building(),
-            'plan_version_id' => self::planVersion(),
+            'plan_version_id' => self::activePlanVersion(),
             'starts_at' => now(),
             ...$overrides,
+            'status' => in_array($status, ['active', 'past_due', 'grace'], true) ? 'active' : 'trial',
         ]);
+        $path = match ($status) {
+            'past_due' => ['past_due'],
+            'grace' => ['past_due', 'grace'],
+            'cancelled', 'expired' => [$status],
+            default => [],
+        };
+        foreach ($path as $next) {
+            DB::table('building_subscriptions')->where('id', $id)->update(['status' => $next]);
+        }
+
+        return $id;
     }
 
     /**

@@ -56,8 +56,8 @@ describe('building subscriptions', function () {
     });
 
     it('keep the building working while payment is late', function (string $status) {
-        // Arrange
-        $id = TestRecords::buildingSubscription(['status' => 'active']);
+        // Arrange: grace follows past due (V7.37)
+        $id = TestRecords::buildingSubscription(['status' => $status === 'grace' ? 'past_due' : 'active']);
 
         // Act
         DB::table('building_subscriptions')->where('id', $id)->update(['status' => $status]);
@@ -255,6 +255,9 @@ describe('saas invoice amounts', function () {
         $versionId = $operator->table('plan_versions')->insertGetId(
             ['saas_plan_id' => $planId, 'version_no' => 1, 'billing_interval' => 'monthly', 'price' => 1500, 'effective_from' => '2026-01-01'],
         );
+        $operator->table('saas_plans')->where('id', $planId)->update(['status' => 'active']);
+        $operator->table('plan_features')->insert(['plan_version_id' => $versionId, 'feature_code' => 'module.billing']);
+        $operator->table('plan_versions')->where('id', $versionId)->update(['status' => 'active']);
         $subscriptionId = $operator->table('building_subscriptions')->insertGetId(
             ['building_id' => $buildingId, 'plan_version_id' => $versionId, 'starts_at' => now()],
         );
