@@ -63,7 +63,6 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         // The platform's organization directory: every organization, read through narrow lookups (D73-4).
         Route::get('platform/organizations', [OrganizationDirectoryController::class, 'index'])->name('api.platform.organizations.index');
         Route::get('platform/organizations/{organization}/buildings', [OrganizationDirectoryBuildingController::class, 'index'])
-            ->whereUlid('organization')
             ->name('api.platform.organizations.buildings.index');
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');

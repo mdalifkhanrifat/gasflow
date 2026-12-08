@@ -312,8 +312,9 @@ describe('the buildings of an organization', function () {
         $response->assertNotFound();
     })->with(['deleted', 'unknown']);
 
-    it('does not route a malformed organization id', function () {
+    it('does not find an id that is no organization\'s', function () {
         // Arrange
+        TestRecords::organization();
         browseOrganizationDirectoryAs(organizationDirectoryStaff());
 
         // Act
@@ -321,6 +322,19 @@ describe('the buildings of an organization', function () {
 
         // Assert
         $response->assertNotFound();
+    });
+
+    it('finds an organization whose public id is not a ULID', function () {
+        // Arrange
+        $organizationId = TestRecords::organization(['public_id' => '01kcdp0000000000000000org2']);
+        TestRecords::building($organizationId, ['code' => 'OLD-ID']);
+        browseOrganizationDirectoryAs(organizationDirectoryStaff());
+
+        // Act
+        $codes = listedDirectoryBuildingCodes('01kcdp0000000000000000org2');
+
+        // Assert
+        expect($codes)->toBe(['OLD-ID']);
     });
 
     it('is refused to an organization admin, even for its own organization', function (bool $rowLevelSecurity) {
