@@ -63,7 +63,7 @@ app/
 ├── Jobs/<Domain>/               queued work; Jobs/Middleware for job middleware
 ├── Logging/                     log channel taps and processors (redaction)
 ├── Mail/, Notifications/
-├── Models/<Domain>/             Eloquent models; Models/Concerns for model traits (HasLifecycle, HasPublicId)
+├── Models/<Domain>/             Eloquent models; Models/Concerns for model traits (HasLifecycle, HasPublicId, IsReadOnly)
 ├── Policies/<Domain>/           one per model (found automatically)
 ├── Providers/                   AppServiceProvider + one provider per domain that needs one
 ├── Queries/<Domain>/            read-only queries too big for a model scope
@@ -81,7 +81,7 @@ and packages expect it there.
 | `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session, who must use two-factor), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password; Fortify's two-factor steps: new secret, confirmation with its limit, turning off, a used recovery code; the super admin's two-factor reset), `Policies/UserPolicy`, `Policies/Identity` (who sees the organization's active sessions), `Console/Commands/Identity` (the console two-factor reset, the idle session sweep), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`GET /api/v1/me`, `PUT /api/v1/devices/{uuid}`, the two-factor challenge request), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out; second factor, remember token and audit entries of two-factor), `Http/Middleware/TrackAccessSession`, `RequireRecentPassword`, `RequireTwoFactorEnrolment`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes under `/api/v1/auth`, active users only, two-factor limits and bindings) |
 | `Tenancy`        | `Services/Tenancy` (the request's organization and building, the choice kept in the Laravel session, the signed invitation link), `Models/Tenancy` (organization membership), `Policies/Tenancy`, `Actions/Tenancy` (choose an organization or building, platform staff switch in and out, invite a member, open and accept an invitation), `Notifications/Tenancy` (the invitation email), `Http/Middleware/ResolveOrganizationContext` + `SetPostgresTenantContext` + `ResolveBuildingContext`, `Http/Controllers/Tenancy` + `Requests/Tenancy` + `Resources/Tenancy` (`/api/v1/tenancy/...`) |
 | `Authorization`  | `Services/Authorization/Permissions` (the request user's permission codes from the database lookup), `Models/Authorization` (role, read-only), `Http/Controllers/Authorization` + `Resources/Authorization` (`GET /api/v1/roles`), the Gate for every code (`Providers/AppServiceProvider`), `Policies/<Domain>/` (organization, membership, building)                                                                                       |
-| `Organizations`  | `Models/Organizations` (organization), `Actions/Organizations` (create with the first admin, edit the profile), `Http/Controllers/Organizations` + `Requests/Organizations` + `Resources/Organizations` (`/api/v1/organizations`), `Policies/Organizations`                                                                                                                                                                                                                    |
+| `Organizations`  | `Models/Organizations` (organization; the platform directory's read-only `OrganizationDirectoryEntry` and `OrganizationDirectoryBuilding` over its lookups), `Actions/Organizations` (create with the first admin, edit the profile), `Http/Controllers/Organizations` + `Requests/Organizations` + `Resources/Organizations` (`/api/v1/organizations`, `/api/v1/platform/organizations`), `Policies/Organizations`                                                                                                                                                                                                                    |
 | `Buildings`      | `Models/Buildings` (building), `Resources/Buildings`, `Policies/Buildings`                                                                                                                                                                                                                                   |
 | `Audit`          | `Models/Audit` (audit log), `Actions/Audit` (record an entry within its organization)                                                                                                                                                                                                                        |
 | `Licensing`      | `Services/Licensing` (verifier, state, license, `Issuing/` signer and key file), `Enums/Licensing`, `Exceptions/Licensing`, `Console/Commands/Licensing`, `Http/Middleware/EnsureLicensed`, `Jobs/Middleware/LicensedJob`, `Providers/LicensingServiceProvider`                                              |
@@ -139,6 +139,7 @@ Generators accept the subfolder: `php artisan make:model Billing/Invoice`,
 | a business operation (create, approve) | `app/Actions/<Domain>/<Verb><Noun>.php`                                                   |
 | a page or endpoint                     | controller + form request under `<Domain>/`, route in `routes/web/<domain>.php`           |
 | a list endpoint (search, filter, sort) | a form request extending `App\Http\Requests\TableRequest` that allow-lists its columns     |
+| a list over a database lookup          | a read-only model (`IsReadOnly`) whose query is `fromRaw('lookup() as <its $table>')`     |
 | a permission check                     | the model's policy in `app/Policies/<Domain>/`                                            |
 | background work                        | a job in `app/Jobs/<Domain>/`                                                             |
 | a scheduled task                       | `routes/console.php`, inside the licensed group unless it protects data                   |
@@ -266,6 +267,21 @@ agent), and every request checks the switch again; a switch the lookup no
 longer allows ends and is forgotten. Choosing an own organization ends a
 switch. Still one organization at a time, never a cross-tenant read, and
 inside staff only read (only view codes and the platform's own count).
+
+Platform staff holding `platform.organization_directory` find every
+organization without switching (D73-4, V7.39): `GET
+/api/v1/platform/organizations` (search by name and code, filter by type and
+status, sort by name, code, creation, members, buildings; `summary` beside the
+page: organizations by status, working members and owned buildings of the
+whole directory) and `GET /api/v1/platform/organizations/{public id}/buildings`
+(an organization's own buildings with the running subscription and plan; an
+organization outside the directory is 404; any public id, not only a ULID).
+Both read the integrity lookups `platform_organization_directory()` and
+`platform_organization_buildings()` through the read-only models
+`OrganizationDirectoryEntry::listing()` and `OrganizationDirectoryBuilding::of()`
+(`Models/Concerns/IsReadOnly`: save and delete throw), so no tenant row is
+opened; the request's `authorize()` asks the Gate for the code, and the
+directory stays open while switched in (`platform.*` is kept there).
 
 Authorization (design 01 §12.2, V7.30, D62): `permissions.code` is the
 capability key and `role_permissions` (seeded by migration, read-only at
@@ -1011,6 +1027,18 @@ figures in `ModuleListing`'s `#intro` slot, the open sessions as a server
 list, status badges in `#row-actions`, refreshed every minute (interval
 cleared on unmount). Relative times ("3 minutes ago") come from
 `formatRelativeTime()` in `lib/format.ts`.
+
+The Organizations page (`pages/organizations/`) has two lists, like Access:
+the user's own organizations (`OrganizationsListing.vue`) and, for
+`platform.organization_directory`, every organization
+(`DirectoryListing.vue`, `?view=directory`; tabs in `OrganizationViews.vue`
+only for someone who may open both). The directory's own table source reads
+the page and its `summary` (the `StatCard` figures) in one request;
+`DirectoryBuildingsSheet.vue` (a `FormDialog` sheet) lists an organization's
+buildings with their running subscription, and the read-only switch
+(`useWorkspace().switchInto()`) runs from the row or the sheet. Organization
+types and their labels come from `organizationTypes.ts`, the directory's
+shapes from `directory.ts`.
 
 An action that is hard to undo (suspend, remove) asks first with
 `components/app/forms/ConfirmDialog.vue` (`await confirm.ask({...})`). Role
