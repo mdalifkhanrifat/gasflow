@@ -4,6 +4,8 @@ use App\Http\Controllers\Authorization\RoleController;
 use App\Http\Controllers\I18n\LocaleController;
 use App\Http\Controllers\Identity\AccountDeviceController;
 use App\Http\Controllers\Identity\AccountSessionController;
+use App\Http\Controllers\Identity\ActiveSessionController;
+use App\Http\Controllers\Identity\ActiveSessionCountController;
 use App\Http\Controllers\Identity\CurrentUserController;
 use App\Http\Controllers\Identity\TwoFactorResetController;
 use App\Http\Controllers\Identity\UserDeviceController;
@@ -61,6 +63,8 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::get('tenancy/buildings', [BuildingContextController::class, 'index'])->name('api.tenancy.buildings.index');
         Route::put('tenancy/building', [BuildingContextController::class, 'update'])->name('api.tenancy.building.update');
         Route::get('roles', [RoleController::class, 'index'])->name('api.roles.index');
+        Route::get('tenancy/active-sessions', [ActiveSessionController::class, 'index'])->name('api.tenancy.active-sessions.index');
+        Route::get('tenancy/active-session-counts', [ActiveSessionCountController::class, 'index'])->name('api.tenancy.active-session-counts.index');
         Route::get('tenancy/memberships', [MembershipController::class, 'index'])->name('api.tenancy.memberships.index');
         Route::post('tenancy/memberships', [MembershipController::class, 'store'])->name('api.tenancy.memberships.store');
         Route::put('tenancy/memberships/{membership}', [MembershipController::class, 'update'])

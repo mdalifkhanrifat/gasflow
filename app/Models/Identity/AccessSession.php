@@ -48,6 +48,9 @@ class AccessSession extends Model
 {
     use HasLifecycle;
 
+    /** Seen within this many minutes: online now (as v_active_users_now). */
+    public const int ONLINE_MINUTES = 15;
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
