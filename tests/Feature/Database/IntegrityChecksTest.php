@@ -9,10 +9,11 @@ use Tests\Support\IntegrityChecks;
  * Integrity checks run as gasflow_integrity (decision D52): a trigger that
  * reads another table must see every row it compares, whatever row-level
  * security hides from the caller. The role writes only where a decision says
- * so: a grant that ends ends its grantee's placements (D72, V7.35).
+ * so: a grant that ends ends its grantee's placements (D72, V7.35), and the
+ * idle sweep expires access sessions (D74, V7.38).
  */
 
-const INTEGRITY_WRITERS = ['end_placements_after_grant'];
+const INTEGRITY_WRITERS = ['end_placements_after_grant', 'expire_idle_access_sessions'];
 
 describe('integrity checks', function () {
     it('runs every trigger function that reads another table as the integrity role', function () {
@@ -42,7 +43,7 @@ describe('integrity checks', function () {
             ->not->toContain('lifecycle_guard', 'lifecycle_log_change', 'lifecycle_guard_frozen_columns');
     });
 
-    it('gives the integrity role nothing but read-only checks and lookups', function () {
+    it('gives the integrity role nothing but read-only checks and lookups besides its writers', function () {
         // Arrange
         $checks = IntegrityChecks::readingTriggerFunctions();
 
@@ -67,7 +68,7 @@ describe('integrity checks', function () {
         expect($checks)->not->toContain('end_placements_after_grant');
     });
 
-    it('lets the integrity role change only the status and end of a building membership besides locks', function () {
+    it('lets the integrity role change only the status and end of a building membership and an access session besides locks', function () {
         // Act
         $columns = array_map(fn ($row) => $row->col, DB::select(<<<'SQL'
             SELECT c.relname || '.' || a.attname AS col
@@ -79,7 +80,10 @@ describe('integrity checks', function () {
             SQL));
 
         // Assert
-        expect($columns)->toBe(['building_memberships.status', 'building_memberships.valid_to']);
+        expect($columns)->toBe([
+            'access_sessions.end_reason', 'access_sessions.ended_at', 'access_sessions.status',
+            'building_memberships.status', 'building_memberships.valid_to',
+        ]);
     });
 
     it('lets the integrity role lock the rows its checks lock', function () {
@@ -182,7 +186,7 @@ describe('integrity lookups (D59, D61, D62, D63, D73)', function () {
     it('are the sign-in, platform staff, staff switch, permission, two-factor, grantee, grant partner and entitlement lookups', function () {
         // Act
         $lookups = DB::table('pg_proc')
-            ->whereRaw("proowner = 'gasflow_integrity'::regrole and prorettype <> 'trigger'::regtype")
+            ->whereRaw("proowner = 'gasflow_integrity'::regrole and prorettype <> 'trigger'::regtype and provolatile <> 'v'")
             ->orderBy('proname')
             ->pluck('proname');
 
@@ -192,6 +196,61 @@ describe('integrity lookups (D59, D61, D62, D63, D73)', function () {
             'app_current_user_permissions', 'app_current_user_requires_mfa', 'auth_user_id_for_email', 'building_features',
             'organization_id_for_public_id', 'platform_switch_organization_id',
         ]);
+    });
+});
+
+describe('integrity tasks (D74)', function () {
+    it('are the idle session sweep', function () {
+        // Act
+        $tasks = DB::table('pg_proc')
+            ->whereRaw("proowner = 'gasflow_integrity'::regrole and prorettype <> 'trigger'::regtype and provolatile = 'v'")
+            ->orderBy('proname')
+            ->pluck('proname');
+
+        // Assert
+        expect($tasks->all())->toBe(['expire_idle_access_sessions']);
+    });
+});
+
+describe('adopting a task', function () {
+    beforeEach(function () {
+        $this->owner = DB::connection('pgsql_migrations');
+        $this->owner->beginTransaction();
+    });
+
+    afterEach(function () {
+        $this->owner->rollBack();
+    });
+
+    it('hands a writing function to the integrity role', function () {
+        // Arrange
+        $this->owner->unprepared('CREATE FUNCTION integrity_test_task() RETURNS BIGINT LANGUAGE sql AS $$ SELECT 1::bigint $$');
+
+        // Act
+        $this->owner->select("select adopt_integrity_task('integrity_test_task()')");
+
+        // Assert
+        $function = $this->owner->selectOne(
+            "select proowner::regrole::text as owner, prosecdef, proconfig from pg_proc where proname = 'integrity_test_task'",
+        );
+        expect($function->owner)->toBe('gasflow_integrity')
+            ->and($function->prosecdef)->toBeTrue()
+            ->and($function->proconfig)->toBe('{"search_path=public, pg_temp"}');
+    });
+
+    it('refuses a function that only reads', function () {
+        // Arrange
+        $this->owner->unprepared('CREATE FUNCTION integrity_test_reader() RETURNS BIGINT LANGUAGE sql STABLE AS $$ SELECT 1::bigint $$');
+
+        // Act & Assert
+        expect(fn () => $this->owner->select("select adopt_integrity_task('integrity_test_reader()')"))
+            ->toThrow(QueryException::class, 'integrity_test_reader() does not write');
+    });
+
+    it('refuses a trigger function', function () {
+        // Act & Assert
+        expect(fn () => $this->owner->select("select adopt_integrity_task('lifecycle_guard()')"))
+            ->toThrow(QueryException::class, 'lifecycle_guard() is a trigger function');
     });
 });
 
@@ -245,5 +304,6 @@ describe('integrity helpers', function () {
         "select adopt_integrity_check('lifecycle_guard()')",
         "select lifecycle_allow_integrity_lock('invoices')",
         "select adopt_integrity_lookup('app_current_user_id()')",
+        "select adopt_integrity_task('app_current_user_id()')",
     ]);
 });
