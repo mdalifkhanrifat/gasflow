@@ -89,7 +89,7 @@ describe('the permissions of the current user', function () {
         // Assert
         expect($codes)->toBe([
             'building_access.view', 'building_membership.view', 'membership.view', 'organization.create', 'organization.view',
-            'platform.catalogue.manage', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view',
+            'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view',
             'platform.two_factor_reset', 'platform_role.assign', 'role.view',
         ]);
     });
@@ -145,7 +145,7 @@ describe('the permissions of the current user', function () {
         $codes = currentPermissions();
 
         // Assert
-        expect($codes)->toBe(['membership.view', 'organization.create', 'organization.view', 'platform.catalogue.manage', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'platform_role.assign', 'role.view']);
+        expect($codes)->toBe(['membership.view', 'organization.create', 'organization.view', 'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'platform_role.assign', 'role.view']);
     });
 
     it('lose an organization role while the membership is not active', function (string $table, array $change) {

@@ -136,7 +136,7 @@ describe('the current user', function () {
 
         // Assert
         expect([$response->json('data.platform_roles'), $response->json('data.permissions'), $response->json('data.tenancy.platform_switch')])
-            ->toBe([['platform.super_admin'], ['membership.view', 'organization.view', 'platform.catalogue.manage', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'role.view'], true]);
+            ->toBe([['platform.super_admin'], ['membership.view', 'organization.view', 'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'role.view'], true]);
     });
 
     it('leaves out a platform role that is switched off', function () {

@@ -20,6 +20,7 @@ const PAGE_PERMISSIONS = [
     'platform_role.assign', 'platform.organization_switch', 'platform.two_factor_reset',
     'platform.catalogue.manage',
     'platform.subscription.manage', 'platform.subscription.view', 'subscription.view',
+    'platform.organization_directory',
 ];
 
 /**
@@ -47,7 +48,7 @@ describe('permission catalogue', function () {
         $seeded = DB::table('permissions')->orderBy('code')->pluck('code')->all();
 
         // Assert
-        expect($seeded)->toHaveCount(50)->toBe($expected);
+        expect($seeded)->toHaveCount(51)->toBe($expected);
     });
 
     it('describes every permission', function () {
@@ -123,6 +124,7 @@ describe('the role matrix (D62-3)', function () {
         'super admin' => ['platform.super_admin', [
             'organization.view', 'organization.create', 'role.view', 'platform_role.assign', 'platform.organization_switch', 'membership.view',
             'platform.two_factor_reset', 'platform.catalogue.manage', 'platform.subscription.manage', 'platform.subscription.view',
+            'platform.organization_directory',
         ]],
         'organization admin' => ['organization.admin', [
             'organization.view', 'organization.update',
