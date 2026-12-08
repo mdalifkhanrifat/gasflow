@@ -109,7 +109,7 @@ describe('schedule', function () {
         Artisan::call('schedule:list');
 
         // Assert
-        expect(Artisan::output())->toMatch('~10 3 \* \* \*\s+php artisan audit:change-log-partitions~');
+        expect(Artisan::output())->toMatch('~10\s+3 \* \* \*\s+php artisan audit:change-log-partitions~');
     });
 });
 

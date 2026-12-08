@@ -6,7 +6,9 @@
  * the idle time, across organizations and users, without a request context.
  */
 
+use App\Services\Identity\IdleSessions;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\TestRecords;
 
@@ -129,5 +131,81 @@ describe('the idle sweep', function () {
 
         // Assert
         expect($allowed)->toBeFalse();
+    });
+});
+
+describe('identity:expire-idle-sessions', function () {
+    it('expires the sessions idle longer than the configured time', function () {
+        // Arrange
+        config(['identity.idle_session_minutes' => 45]);
+        $idle = idleSessionSeenMinutesAgo(46);
+        $recent = idleSessionSeenMinutesAgo(44);
+
+        // Act
+        $this->artisan('identity:expire-idle-sessions')
+            ->expectsOutputToContain('1 access session(s) idle for more than 45 minutes expired.')
+            ->assertSuccessful();
+
+        // Assert
+        expect(DB::table('access_sessions')->whereIn('id', [$idle, $recent])->orderBy('id')->pluck('status')->all())
+            ->toBe(['expired', 'active']);
+    });
+
+    it('takes another time from the operator', function () {
+        // Arrange
+        config(['identity.idle_session_minutes' => 120]);
+        $sessionId = idleSessionSeenMinutesAgo(61);
+
+        // Act
+        $this->artisan('identity:expire-idle-sessions', ['--minutes' => '60'])->assertSuccessful();
+
+        // Assert
+        expect(DB::table('access_sessions')->where('id', $sessionId)->value('status'))->toBe('expired');
+    });
+
+    it('reports a time the database refuses', function () {
+        // Act & Assert
+        $this->artisan('identity:expire-idle-sessions', ['--minutes' => '5'])
+            ->expectsOutputToContain('An idle access session expires after 15 minutes at the earliest, not 00:05:00')
+            ->assertFailed();
+    });
+
+    it('refuses minutes that are not a whole number', function () {
+        // Act & Assert
+        $this->artisan('identity:expire-idle-sessions', ['--minutes' => '1.5'])
+            ->expectsOutputToContain('--minutes must be a whole number of minutes.')
+            ->assertFailed();
+    });
+
+    it('reads the idle time from its one setting', function () {
+        // Arrange
+        config(['identity.idle_session_minutes' => 30]);
+
+        // Act
+        $minutes = app(IdleSessions::class)->minutes();
+
+        // Assert
+        expect($minutes)->toBe(30);
+    });
+
+    it('falls back to two hours without a setting', function () {
+        // Arrange
+        config(['identity.idle_session_minutes' => null]);
+
+        // Act
+        $minutes = app(IdleSessions::class)->minutes();
+
+        // Assert
+        expect($minutes)->toBe(120);
+    });
+});
+
+describe('the idle sweep schedule', function () {
+    it('runs every five minutes', function () {
+        // Act
+        Artisan::call('schedule:list');
+
+        // Assert
+        expect(Artisan::output())->toMatch('~\*/5\s+\* \* \* \*\s+php artisan identity:expire-idle-sessions~');
     });
 });

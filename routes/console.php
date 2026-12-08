@@ -14,6 +14,10 @@ Artisan::command('inspire', function () {
 // Runs even without a valid license: a missed month could never get its partition.
 Schedule::command('audit:change-log-partitions')->dailyAt('03:10')->onOneServer()->withoutOverlapping();
 
+// Idle access sessions expire (D74, V7.38). Security housekeeping, so it runs even
+// without a valid license: a locked installation still signs idle users out.
+Schedule::command('identity:expire-idle-sessions')->everyFiveMinutes()->onOneServer()->withoutOverlapping();
+
 // Everything else is background work a locked installation does not do (design 09 §3).
 Schedule::when(fn (): bool => app(LicenseState::class)->allowsOperation())->group(function (): void {
     // DB-IP publishes the City Lite database at the start of each month.

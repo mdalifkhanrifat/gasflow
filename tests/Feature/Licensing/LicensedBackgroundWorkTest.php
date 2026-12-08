@@ -113,10 +113,10 @@ describe('scheduler', function () {
         $commands = scheduledCommandsAllowedToRun();
 
         // Assert
-        expect($commands)->toBe(['audit:change-log-partitions', 'audit:geoip-update']);
+        expect($commands)->toBe(['audit:change-log-partitions', 'identity:expire-idle-sessions', 'audit:geoip-update']);
     });
 
-    it('runs only the change-log partition task when locked', function () {
+    it('runs only the change-log partition and idle session tasks when locked', function () {
         // Arrange
         TestLicense::remove($this->app);
 
@@ -124,6 +124,6 @@ describe('scheduler', function () {
         $commands = scheduledCommandsAllowedToRun();
 
         // Assert
-        expect($commands)->toBe(['audit:change-log-partitions']);
+        expect($commands)->toBe(['audit:change-log-partitions', 'identity:expire-idle-sessions']);
     });
 });
