@@ -31,7 +31,11 @@ final class TrackAccessSession
         $tracked = $request->hasSession() ? TrackedAccessSession::from($request->session()) : null;
 
         if ($tracked !== null && ! $this->isOpen($tracked)) {
-            Auth::guard('web')->logout();
+            // Only this device: the user's remember-me token stays, so their other
+            // devices stay signed in (an idle session that expired, D74). The
+            // session is invalidated before LifecycleContext reads the user, so no
+            // Logout listener is needed here.
+            Auth::guard('web')->logoutCurrentDevice();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 

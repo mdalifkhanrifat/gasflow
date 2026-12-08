@@ -272,6 +272,24 @@ describe('a session that is no longer open (D65-5)', function () {
         expect($context['session_id'])->toBe('');
     });
 
+    it('signs out only its own device (D74)', function (string $status) {
+        // Arrange
+        $user = sessionUser();
+        signInFromLaptop();
+        $token = DB::table('users')->where('id', $user->id)->value('remember_token');
+        DB::table('access_sessions')->where('user_id', $user->id)
+            ->update(['status' => $status, 'ended_at' => now(), 'end_reason' => $status]);
+        nextRequest();
+
+        // Act
+        $this->getJson('/api/v1/me');
+
+        // Assert: the remember-me token of the user's other devices is still valid
+        DB::statement('RESET ROLE');
+        expect($token)->not->toBeNull()
+            ->and(DB::table('users')->where('id', $user->id)->value('remember_token'))->toBe($token);
+    })->with(['expired', 'revoked']);
+
     it('keeps an open session signed in', function () {
         // Arrange
         sessionUser();
