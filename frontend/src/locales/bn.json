@@ -45,6 +45,7 @@
     "navigation.organizations": "প্রতিষ্ঠান",
     "navigation.plans": "প্ল্যান ও সাবস্ক্রিপশন",
     "navigation.users": "ব্যবহারকারী ও ভূমিকা",
+    "navigation.active_users": "সক্রিয় ব্যবহারকারী",
     "navigation.buildings": "ভবন ও ফ্ল্যাট",
     "navigation.readings": "রিডিং সংগ্রহ",
     "navigation.reconciliation": "মিটার হিসাব যাচাই",
@@ -423,5 +424,18 @@
     "access.member": "সদস্য",
     "access.end": "ভবন থেকে সরান",
     "access.end_title": "এই ভবন থেকে সরাবেন?",
-    "access.end_message": "{name} এই ভূমিকায় আর {building}-এ কাজ করবেন না।"
+    "access.end_message": "{name} এই ভূমিকায় আর {building}-এ কাজ করবেন না।",
+    "active_users.intro": "এই প্রতিষ্ঠানে এখন কে কে সাইন ইন করে আছেন। তালিকা প্রতি মিনিটে নিজে থেকে হালনাগাদ হয়। কাউকে সাইন আউট করাতে \"ব্যবহারকারী ও ভূমিকা\" থেকে তার সদস্যপদ স্থগিত করুন।",
+    "active_users.online_users": "এখন অনলাইন",
+    "active_users.online_note": "শেষ {minutes} মিনিটে দেখা গেছে",
+    "active_users.open_sessions": "খোলা সেশন",
+    "active_users.computers": "কম্পিউটারে",
+    "active_users.phones": "ফোন ও ট্যাবলেটে",
+    "active_users.device": "ডিভাইস",
+    "active_users.place": "স্থান",
+    "active_users.signed_in": "সাইন ইন",
+    "active_users.last_seen": "শেষ দেখা",
+    "active_users.this_session": "এই সেশন",
+    "active_users.online": "অনলাইন",
+    "active_users.idle": "নিষ্ক্রিয়"
 }

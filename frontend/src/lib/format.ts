@@ -59,6 +59,34 @@ export function formatMonth(value: string, locale: Locale): string {
 }
 
 // Up to two initials for an avatar: "Rahim Uddin" -> "RU".
+const relativeTimes = {
+    bn: new Intl.RelativeTimeFormat(locales.bn, { numeric: 'auto' }),
+    en: new Intl.RelativeTimeFormat(locales.en, { numeric: 'auto' }),
+};
+const relativeUnits: readonly [Intl.RelativeTimeFormatUnit, number][] = [
+    ['day', 86_400],
+    ['hour', 3_600],
+    ['minute', 60],
+];
+
+// "3 minutes ago", "2 hours ago"; under a minute "this minute".
+export function formatRelativeTime(
+    value: string,
+    locale: Locale,
+    now: number = Date.now(),
+): string {
+    const seconds = (new Date(value).getTime() - now) / 1000;
+    for (const [unit, size] of relativeUnits) {
+        if (Math.abs(seconds) >= size) {
+            return relativeTimes[locale].format(
+                Math.trunc(seconds / size),
+                unit,
+            );
+        }
+    }
+    return relativeTimes[locale].format(0, 'minute');
+}
+
 export function initialsOf(name: string | null | undefined): string {
     return (name ?? '')
         .split(/\s+/)

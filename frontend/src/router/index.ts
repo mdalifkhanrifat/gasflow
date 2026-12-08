@@ -114,6 +114,12 @@ const router = createRouter({
             meta: { permission: ['membership.view'] },
         },
         {
+            path: '/active-users',
+            name: 'active-users',
+            component: () => import('@/pages/active-users/Index.vue'),
+            meta: { permission: ['membership.view'] },
+        },
+        {
             path: '/access',
             name: 'access',
             component: () => import('@/pages/access/Index.vue'),

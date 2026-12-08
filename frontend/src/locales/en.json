@@ -45,6 +45,7 @@
     "navigation.organizations": "Organizations",
     "navigation.plans": "Plans and subscriptions",
     "navigation.users": "Users and roles",
+    "navigation.active_users": "Active users",
     "navigation.buildings": "Buildings and flats",
     "navigation.readings": "Reading collection",
     "navigation.reconciliation": "Meter reconciliation",
@@ -423,5 +424,18 @@
     "access.member": "Member",
     "access.end": "Remove from building",
     "access.end_title": "Remove from this building?",
-    "access.end_message": "{name} will no longer work in {building} with these roles."
+    "access.end_message": "{name} will no longer work in {building} with these roles.",
+    "active_users.intro": "Who is signed in to this organization right now. The list refreshes every minute. To sign someone out, suspend their membership in Users and roles.",
+    "active_users.online_users": "Online now",
+    "active_users.online_note": "Seen in the last {minutes} minutes",
+    "active_users.open_sessions": "Open sessions",
+    "active_users.computers": "On computers",
+    "active_users.phones": "On phones and tablets",
+    "active_users.device": "Device",
+    "active_users.place": "Place",
+    "active_users.signed_in": "Signed in",
+    "active_users.last_seen": "Last seen",
+    "active_users.this_session": "This session",
+    "active_users.online": "Online",
+    "active_users.idle": "Idle"
 }
