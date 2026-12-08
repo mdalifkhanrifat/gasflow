@@ -78,7 +78,7 @@ and packages expect it there.
 
 | Domain           | Files                                                                                                                                                                                                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session, who must use two-factor), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password; Fortify's two-factor steps: new secret, confirmation with its limit, turning off, a used recovery code; the super admin's two-factor reset), `Policies/UserPolicy`, `Console/Commands/Identity` (the console two-factor reset), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`GET /api/v1/me`, `PUT /api/v1/devices/{uuid}`, the two-factor challenge request), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out; second factor, remember token and audit entries of two-factor), `Http/Middleware/TrackAccessSession`, `RequireRecentPassword`, `RequireTwoFactorEnrolment`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes under `/api/v1/auth`, active users only, two-factor limits and bindings) |
+| `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session, who must use two-factor), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password; Fortify's two-factor steps: new secret, confirmation with its limit, turning off, a used recovery code; the super admin's two-factor reset), `Policies/UserPolicy`, `Policies/Identity` (who sees the organization's active sessions), `Console/Commands/Identity` (the console two-factor reset, the idle session sweep), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`GET /api/v1/me`, `PUT /api/v1/devices/{uuid}`, the two-factor challenge request), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out; second factor, remember token and audit entries of two-factor), `Http/Middleware/TrackAccessSession`, `RequireRecentPassword`, `RequireTwoFactorEnrolment`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes under `/api/v1/auth`, active users only, two-factor limits and bindings) |
 | `Tenancy`        | `Services/Tenancy` (the request's organization and building, the choice kept in the Laravel session, the signed invitation link), `Models/Tenancy` (organization membership), `Policies/Tenancy`, `Actions/Tenancy` (choose an organization or building, platform staff switch in and out, invite a member, open and accept an invitation), `Notifications/Tenancy` (the invitation email), `Http/Middleware/ResolveOrganizationContext` + `SetPostgresTenantContext` + `ResolveBuildingContext`, `Http/Controllers/Tenancy` + `Requests/Tenancy` + `Resources/Tenancy` (`/api/v1/tenancy/...`) |
 | `Authorization`  | `Services/Authorization/Permissions` (the request user's permission codes from the database lookup), `Models/Authorization` (role, read-only), `Http/Controllers/Authorization` + `Resources/Authorization` (`GET /api/v1/roles`), the Gate for every code (`Providers/AppServiceProvider`), `Policies/<Domain>/` (organization, membership, building)                                                                                       |
 | `Organizations`  | `Models/Organizations` (organization), `Actions/Organizations` (create with the first admin, edit the profile), `Http/Controllers/Organizations` + `Requests/Organizations` + `Resources/Organizations` (`/api/v1/organizations`), `Policies/Organizations`                                                                                                                                                                                                                    |
@@ -307,7 +307,20 @@ changed with the current one (`PUT /api/v1/auth/user/password`, Fortify,
 `UpdateUserPassword`), which signs every other session out; a reset by email
 signs them all out (`RevokeAccess::otherSessions()`, D71-1). Only its user writes a session; the
 organization's sessions are visible to a holder of `membership.view` there
-(V7.32, D65).
+(V7.32, D65). An ended session is final (V7.38: `active → ended / expired /
+revoked`, end and reason written once, matching the status). Idle sessions
+expire: `identity:expire-idle-sessions` runs every five minutes (also when
+the license is locked) through `Services/Identity/IdleSessions`, the one
+place that reads the idle time (`config/identity.php`,
+`identity.idle_session_minutes`, default the session lifetime, at least 15),
+and the database task `expire_idle_access_sessions(idle)`; the next request
+of an ended session signs out only its own device (`logoutCurrentDevice()`,
+D74). The Active users page reads `GET /api/v1/tenancy/active-sessions`
+(`ActiveSessionTableRequest`: search by name, email, city; filter by client
+and device kind; sort by name, last seen, sign-in) and
+`/tenancy/active-session-counts` (`AccessSessionPolicy::viewAny`,
+`membership.view` in the context organization; online = seen within
+`AccessSession::ONLINE_MINUTES`).
 
 The app registers each install once with `PUT /api/v1/devices/{uuid}` (the
 UUID it keeps and sends as `X-Device-Id`): one `user_devices` row per user and
@@ -600,7 +613,10 @@ and it never changes once saved.
   plan's currency, `000132` SaaS payments that settle their invoice
   (`saas_invoice_balance()`, status checked at COMMIT), `000133` the
   entitlement lookup `building_features()` / `building_has_feature()` and the
-  generic `requireFeature()`.
+  generic `requireFeature()`. Phase 5C (V7.38, D73-5, D74): `000134` ended
+  access sessions stay ended, `000135` the integrity task
+  `adopt_integrity_task()` and the idle sweep
+  `expire_idle_access_sessions(idle)`.
 - Data every environment needs (statuses, catalogues, permissions, system
   roles) is seeded by a migration. Laravel seeders are for development and
   demo data only, and they write tenant rows in each organization's context
@@ -763,6 +779,15 @@ and it never changes once saved.
   grant `EXECUTE` to `gasflow_app`, and call
   `SELECT adopt_integrity_lookup('lookup_x(text)')` in the same migration
   (V7.27, D59). `IntegrityChecksTest` lists the lookups.
+- A function that must write across row-level security for a scheduled job
+  (expire idle access sessions; later expire access grants) is an integrity
+  task: a `VOLATILE` function, `EXECUTE` for `gasflow_app` only, adopted with
+  `SELECT adopt_integrity_task('task_x(interval)')`, and a column grant for
+  exactly what it writes (`GRANT UPDATE (status, …) ON t TO
+  gasflow_integrity`). Take any tunable value (a time, a limit) as a
+  parameter from the application's one setting and refuse an unsafe one in
+  the function (V7.38, D74). Add it to `INTEGRITY_WRITERS` and the task list
+  in `IntegrityChecksTest`.
 
 - Row-level security (group 15, V7.25, D52). Every tenant table has one
   policy for all commands, with ENABLE and FORCE (the owner is filtered too):
@@ -980,6 +1005,12 @@ The Profile page (`pages/profile/`) is the user's own account: password,
 two-step sign-in (on with `TwoFactorEnrolment`, a new secret, off where the
 role allows; a setting that answers 423 `password_confirmation_required`
 asks for the password and runs again), and where they are signed in.
+
+The Active users page (`pages/active-users/`) is read-only: `StatCard`
+figures in `ModuleListing`'s `#intro` slot, the open sessions as a server
+list, status badges in `#row-actions`, refreshed every minute (interval
+cleared on unmount). Relative times ("3 minutes ago") come from
+`formatRelativeTime()` in `lib/format.ts`.
 
 An action that is hard to undo (suspend, remove) asks first with
 `components/app/forms/ConfirmDialog.vue` (`await confirm.ask({...})`). Role
