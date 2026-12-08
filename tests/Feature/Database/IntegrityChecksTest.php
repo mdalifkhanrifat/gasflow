@@ -183,7 +183,7 @@ describe('integrity lookups (D59, D61, D62, D63, D73)', function () {
         expect($wrong->all())->toBe([]);
     });
 
-    it('are the sign-in, platform staff, staff switch, permission, two-factor, grantee, grant partner and entitlement lookups', function () {
+    it('are the sign-in, platform staff, staff switch, permission, two-factor, grantee, grant partner, entitlement and organization directory lookups', function () {
         // Act
         $lookups = DB::table('pg_proc')
             ->whereRaw("proowner = 'gasflow_integrity'::regrole and prorettype <> 'trigger'::regtype and provolatile <> 'v'")
@@ -194,7 +194,8 @@ describe('integrity lookups (D59, D61, D62, D63, D73)', function () {
         expect($lookups->all())->toBe([
             'access_grant_partner', 'app_current_user_has_platform_role', 'app_current_user_is_platform_admin',
             'app_current_user_permissions', 'app_current_user_requires_mfa', 'auth_user_id_for_email', 'building_features',
-            'organization_id_for_public_id', 'platform_switch_organization_id',
+            'organization_id_for_public_id', 'platform_organization_buildings', 'platform_organization_directory',
+            'platform_switch_organization_id',
         ]);
     });
 });
