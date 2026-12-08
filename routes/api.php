@@ -11,6 +11,8 @@ use App\Http\Controllers\Identity\TwoFactorResetController;
 use App\Http\Controllers\Identity\UserDeviceController;
 use App\Http\Controllers\Lifecycle\StatusCatalogueController;
 use App\Http\Controllers\Organizations\OrganizationController;
+use App\Http\Controllers\Organizations\OrganizationDirectoryBuildingController;
+use App\Http\Controllers\Organizations\OrganizationDirectoryController;
 use App\Http\Controllers\Tenancy\AccessGrantController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
 use App\Http\Controllers\Tenancy\BuildingMembershipController;
@@ -57,6 +59,12 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::get('organizations', [OrganizationController::class, 'index'])->name('api.organizations.index');
         Route::post('organizations', [OrganizationController::class, 'store'])->name('api.organizations.store');
         Route::put('organizations/{organization}', [OrganizationController::class, 'update'])->name('api.organizations.update');
+
+        // The platform's organization directory: every organization, read through narrow lookups (D73-4).
+        Route::get('platform/organizations', [OrganizationDirectoryController::class, 'index'])->name('api.platform.organizations.index');
+        Route::get('platform/organizations/{organization}/buildings', [OrganizationDirectoryBuildingController::class, 'index'])
+            ->whereUlid('organization')
+            ->name('api.platform.organizations.buildings.index');
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
         Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');
