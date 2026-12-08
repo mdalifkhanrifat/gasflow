@@ -260,6 +260,113 @@ describe('the organization of a session (V7.29)', function () {
     });
 });
 
+describe('an ended session (D73-5, D74, V7.38)', function () {
+    it('is inserted active only', function (string $status) {
+        // Arrange
+        $userId = TestRecords::user();
+        setDatabaseContext(['user_id' => $userId]);
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->insert([
+            'user_id' => $userId, 'client_type' => 'browser', 'status' => $status, 'ended_at' => now(), 'end_reason' => $status,
+        ]))->toThrow(QueryException::class, "Status \"{$status}\" is not an initial status for access_sessions");
+    })->with(['expired', 'revoked']);
+
+    it('ends from active', function (string $status, string $reason) {
+        // Arrange
+        $sessionId = TestRecords::accessSession();
+
+        // Act
+        $changed = DB::table('access_sessions')->where('id', $sessionId)
+            ->update(['status' => $status, 'ended_at' => now(), 'end_reason' => $reason]);
+
+        // Assert
+        expect($changed)->toBe(1);
+    })->with([
+        'signed out' => ['ended', 'logout'],
+        'replaced' => ['ended', 'replaced'],
+        'idle' => ['expired', 'expired'],
+        'revoked' => ['revoked', 'revoked'],
+    ]);
+
+    it('never becomes active again', function (string $status) {
+        // Arrange
+        $sessionId = TestRecords::accessSession(overrides: ['status' => $status]);
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $sessionId)
+            ->update(['status' => 'active', 'ended_at' => null, 'end_reason' => null]))
+            ->toThrow(QueryException::class, "Status transition {$status} -> active is not allowed for access_sessions");
+    })->with(['ended', 'expired', 'revoked']);
+
+    it('does not move to another end', function () {
+        // Arrange
+        $sessionId = TestRecords::accessSession(overrides: ['status' => 'expired']);
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $sessionId)
+            ->update(['status' => 'revoked', 'end_reason' => 'revoked']))
+            ->toThrow(QueryException::class, 'Status transition expired -> revoked is not allowed for access_sessions');
+    });
+
+    it('keeps when it ended', function () {
+        // Arrange
+        $sessionId = TestRecords::accessSession(overrides: ['status' => 'ended']);
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $sessionId)->update(['ended_at' => now()->subDays(3)]))
+            ->toThrow(QueryException::class, "access_sessions {$sessionId}: ended_at is written once");
+    });
+
+    it('keeps why it ended', function () {
+        // Arrange
+        $sessionId = TestRecords::accessSession(overrides: ['status' => 'ended']);
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $sessionId)->update(['end_reason' => 'replaced']))
+            ->toThrow(QueryException::class, "access_sessions {$sessionId}: end_reason is written once");
+    });
+
+    it('keeps its last activity', function () {
+        // Arrange
+        $sessionId = TestRecords::accessSession(overrides: ['status' => 'ended']);
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $sessionId)->update(['last_seen_at' => now()->addDay()]))
+            ->toThrow(QueryException::class, "access_sessions {$sessionId} is ended: last_seen_at can no longer change");
+    });
+
+    it('records activity while it is active', function () {
+        // Arrange
+        $sessionId = TestRecords::accessSession();
+
+        // Act
+        $changed = DB::table('access_sessions')->where('id', $sessionId)->update(['last_seen_at' => now()->addMinute()]);
+
+        // Assert
+        expect($changed)->toBe(1);
+    });
+
+    it('refuses an end that disagrees with its status', function (string $status, ?string $reason) {
+        // Arrange
+        $sessionId = TestRecords::accessSession();
+
+        // Act & Assert
+        expect(fn () => DB::table('access_sessions')->where('id', $sessionId)
+            ->update(['status' => $status, 'ended_at' => $reason === null ? null : now(), 'end_reason' => $reason]))
+            ->toThrow(QueryException::class, 'ck_access_sessions_end_matches_status');
+    })->with([
+        'active with an end' => ['active', 'logout'],
+        'ended without an end' => ['ended', null],
+        'ended as revoked' => ['ended', 'revoked'],
+        'ended as expired' => ['ended', 'expired'],
+        'expired as signed out' => ['expired', 'logout'],
+        'expired as revoked' => ['expired', 'revoked'],
+        'revoked as expired' => ['revoked', 'expired'],
+        'revoked as replaced' => ['revoked', 'replaced'],
+    ]);
+});
+
 describe('row-level security', function () {
     it('shows a user their own sessions', function () {
         // Arrange
@@ -361,7 +468,7 @@ describe('live user counts', function () {
         $this->organizationId = TestRecords::organization(['code' => 'ACT']);
         TestRecords::accessSession(overrides: ['organization_id' => $this->organizationId, 'client_type' => 'pwa', 'device_kind' => 'mobile', 'ip_city' => 'Dhaka']);
         TestRecords::accessSession(overrides: ['organization_id' => $this->organizationId, 'client_type' => 'browser', 'device_kind' => 'desktop', 'ip_city' => 'Dhaka']);
-        TestRecords::accessSession(overrides: ['organization_id' => $this->organizationId, 'client_type' => 'browser', 'device_kind' => 'desktop', 'ended_at' => now(), 'end_reason' => 'logout']);
+        TestRecords::accessSession(overrides: ['organization_id' => $this->organizationId, 'client_type' => 'browser', 'device_kind' => 'desktop', 'status' => 'ended']);
         setDatabaseContext(['organization_id' => $this->organizationId, 'user_id' => 0]);
     });
 

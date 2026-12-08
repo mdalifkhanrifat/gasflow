@@ -1072,6 +1072,9 @@ final class TestRecords
      * security lets a session be written by its own user, so app.user_id is
      * set for this transaction. A session in an organization needs its user to
      * work there (V7.29), so the user gets an active membership of it first.
+     * A session is inserted active; an ended, expired or revoked one gets
+     * there through its transition, with the end and the reason its status
+     * needs (V7.38).
      *
      * @param  array<string, mixed>  $overrides
      */
@@ -1085,11 +1088,23 @@ final class TestRecords
         }
         DB::select("select set_config('app.user_id', ?, true)", [(string) $userId]);
 
-        return (int) DB::table('access_sessions')->insertGetId([
+        $status = $overrides['status'] ?? 'active';
+        $end = array_intersect_key($overrides, array_flip(['ended_at', 'end_reason']));
+        $id = (int) DB::table('access_sessions')->insertGetId([
             'user_id' => $userId,
             'client_type' => 'browser',
-            ...$overrides,
+            ...array_diff_key($overrides, ['status' => true, 'ended_at' => true, 'end_reason' => true]),
+            ...($status === 'active' ? $end : []),
         ]);
+        if ($status !== 'active') {
+            DB::table('access_sessions')->where('id', $id)->update([
+                'status' => $status,
+                'ended_at' => $end['ended_at'] ?? now(),
+                'end_reason' => $end['end_reason'] ?? ($status === 'ended' ? 'logout' : $status),
+            ]);
+        }
+
+        return $id;
     }
 
     /**
