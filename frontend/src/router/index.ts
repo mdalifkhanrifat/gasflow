@@ -105,7 +105,13 @@ const router = createRouter({
             path: '/organizations',
             name: 'organizations',
             component: () => import('@/pages/organizations/Index.vue'),
-            meta: { permission: ['organization.view', 'organization.create'] },
+            meta: {
+                permission: [
+                    'organization.view',
+                    'organization.create',
+                    'platform.organization_directory',
+                ],
+            },
         },
         {
             path: '/users',

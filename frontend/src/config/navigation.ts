@@ -50,7 +50,11 @@ export const navigation = [
                 label: 'navigation.organizations',
                 icon: Building2,
                 route: 'organizations',
-                permission: ['organization.view', 'organization.create'],
+                permission: [
+                    'organization.view',
+                    'organization.create',
+                    'platform.organization_directory',
+                ],
             },
             {
                 label: 'navigation.access',
