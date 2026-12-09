@@ -15,6 +15,8 @@ use App\Http\Controllers\Organizations\OrganizationDirectoryBuildingController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryController;
 use App\Http\Controllers\Subscriptions\FeatureController;
 use App\Http\Controllers\Subscriptions\PlanController;
+use App\Http\Controllers\Subscriptions\PlanStatusController;
+use App\Http\Controllers\Subscriptions\PlanTemplateController;
 use App\Http\Controllers\Tenancy\AccessGrantController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
 use App\Http\Controllers\Tenancy\BuildingMembershipController;
@@ -70,7 +72,13 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         // The plan catalogue (D75): offered plans for every signed-in user, drafts and writes for the platform.
         Route::get('features', [FeatureController::class, 'index'])->name('api.features.index');
         Route::get('plans', [PlanController::class, 'index'])->name('api.plans.index');
-        Route::get('plans/{plan}', [PlanController::class, 'show'])->where('plan', '[A-Z0-9_]+')->name('api.plans.show');
+        Route::post('plans', [PlanController::class, 'store'])->name('api.plans.store');
+        Route::where(['plan' => '[A-Z0-9_]+'])->group(function (): void {
+            Route::get('plans/{plan}', [PlanController::class, 'show'])->name('api.plans.show');
+            Route::put('plans/{plan}', [PlanController::class, 'update'])->name('api.plans.update');
+            Route::put('plans/{plan}/status', [PlanStatusController::class, 'update'])->name('api.plans.status.update');
+            Route::put('plans/{plan}/templates', [PlanTemplateController::class, 'update'])->name('api.plans.templates.update');
+        });
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
         Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');

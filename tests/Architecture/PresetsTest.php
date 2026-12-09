@@ -9,9 +9,11 @@
  *
  * App\Jobs\Middleware holds job middleware, as the Laravel docs suggest; it is
  * not a job, so the "jobs are queueable" rule does not apply there.
+ * App\Http\Requests\Concerns holds traits shared by form requests (as
+ * Models\Concerns does for models); a trait is not a request with rules().
  */
 arch('php')->preset()->php();
 
 arch('security')->preset()->security();
 
-arch('laravel')->preset()->laravel()->ignoring('App\Jobs\Middleware');
+arch('laravel')->preset()->laravel()->ignoring(['App\Jobs\Middleware', 'App\Http\Requests\Concerns']);

@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -80,6 +81,16 @@ class SaasPlan extends Model
             $user->can('platform.catalogue.manage'),
             $user->can('platform.subscription.view'),
         );
+    }
+
+    /**
+     * One plan of the catalogue by its code, as the user may read it.
+     *
+     * @throws ModelNotFoundException<self> for a plan the user may not read
+     */
+    public static function readableBy(User $user, string $code): self
+    {
+        return self::catalogueFor($user)->where('code', $code)->firstOrFail();
     }
 
     /**
