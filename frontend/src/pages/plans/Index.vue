@@ -1,0 +1,113 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, useTemplateRef, watchEffect } from 'vue';
+import { readJson } from '@/api/client';
+import StatePanel from '@/components/app/feedback/StatePanel.vue';
+import PageHeading from '@/components/app/PageHeading.vue';
+import { useCan } from '@/composables/useCan';
+import { useLocale } from '@/composables/useLocale';
+import AppShell from '@/layouts/AppShell.vue';
+import PlanCard from './PlanCard.vue';
+import PlanSheet from './PlanSheet.vue';
+import { dataOf, type Feature, type Plan } from './plans';
+
+// Plans and feature entitlements (D75): every signed-in user reads the
+// offered plans, a catalogue manager (platform.catalogue.manage) also sees
+// drafts and changes them. A building's features follow the version it runs
+// on; the server checks every entitlement again.
+const { t } = useLocale();
+const { can } = useCan();
+const canManage = computed(() => can('platform.catalogue.manage'));
+const plans = ref<Plan[]>([]);
+const features = ref<Feature[]>([]);
+const state = ref<'loading' | 'error' | 'ready'>('loading');
+const selectedCode = ref<string>();
+const selected = computed(() =>
+    plans.value.find((plan) => plan.code === selectedCode.value),
+);
+const sheet = useTemplateRef('sheet');
+
+watchEffect(() => {
+    document.title = t('plans.title') + ' - GasFlow';
+});
+
+async function load(): Promise<void> {
+    state.value = 'loading';
+    try {
+        const [planPayload, featurePayload] = await Promise.all([
+            readJson('/api/v1/plans'),
+            readJson('/api/v1/features'),
+        ]);
+        plans.value = dataOf<Plan[]>(planPayload);
+        features.value = dataOf<Feature[]>(featurePayload);
+        state.value = 'ready';
+    } catch {
+        state.value = 'error';
+    }
+}
+
+function open(plan: Plan): void {
+    selectedCode.value = plan.code;
+    sheet.value?.open();
+}
+
+onMounted(load);
+</script>
+
+<template>
+    <AppShell :page-label="t('plans.title')">
+        <div class="grid gap-4">
+            <PageHeading
+                :eyebrow="t('plans.eyebrow')"
+                :title="t('plans.title')"
+                :description="t('plans.description')"
+            />
+
+            <StatePanel
+                v-if="state === 'loading'"
+                state="loading"
+                :title="t('module.loading')"
+            />
+            <StatePanel
+                v-else-if="state === 'error'"
+                state="error"
+                :title="t('module.load_failed')"
+            >
+                <button type="button" class="ui-button" @click="load">
+                    {{ t('module.retry') }}
+                </button>
+            </StatePanel>
+            <StatePanel
+                v-else-if="!plans.length"
+                state="empty"
+                :title="t('plans.none')"
+            />
+            <div
+                v-else
+                class="grid items-stretch gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+            >
+                <PlanCard
+                    v-for="plan in plans"
+                    :key="plan.code"
+                    :plan="plan"
+                    :features="features"
+                    :can-manage="canManage"
+                    @open="open(plan)"
+                />
+            </div>
+
+            <p
+                v-if="state === 'ready'"
+                class="rounded-panel border border-line bg-surface-muted px-4 py-3 text-sm text-ink-muted"
+            >
+                {{ t('plans.entitlement_note') }}
+            </p>
+        </div>
+
+        <PlanSheet
+            ref="sheet"
+            :plan="selected"
+            :features="features"
+            :can-manage="canManage"
+        />
+    </AppShell>
+</template>

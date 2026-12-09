@@ -5,17 +5,24 @@ const numbers = {
     bn: new Intl.NumberFormat(locales.bn),
     en: new Intl.NumberFormat(locales.en),
 };
-const currency = {
-    style: 'currency',
-    currency: 'BDT',
-    currencyDisplay: 'narrowSymbol',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-} as const;
-const amounts = {
-    bn: new Intl.NumberFormat(locales.bn, currency),
-    en: new Intl.NumberFormat(locales.en, currency),
-};
+// One formatter per language and currency, made on first use.
+const amounts = new Map<string, Intl.NumberFormat>();
+
+function amountFormat(locale: Locale, currency: string): Intl.NumberFormat {
+    const key = `${locale}:${currency}`;
+    let format = amounts.get(key);
+    if (!format) {
+        format = new Intl.NumberFormat(locales[locale], {
+            style: 'currency',
+            currency,
+            currencyDisplay: 'narrowSymbol',
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2,
+        });
+        amounts.set(key, format);
+    }
+    return format;
+}
 const date = { day: 'numeric', month: 'short', timeZone: 'UTC' } as const;
 const dates = {
     bn: new Intl.DateTimeFormat(locales.bn, date),
@@ -42,8 +49,13 @@ export function formatNumber(value: number, locale: Locale): string {
     return numbers[locale].format(value);
 }
 
-export function formatMoney(value: number, locale: Locale): string {
-    return amounts[locale].format(value);
+// An amount in its currency (ISO 4217), taka unless another is given.
+export function formatMoney(
+    value: number,
+    locale: Locale,
+    currency = 'BDT',
+): string {
+    return amountFormat(locale, currency).format(value);
 }
 
 export function formatDate(

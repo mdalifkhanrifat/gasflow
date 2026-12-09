@@ -137,6 +137,12 @@ const router = createRouter({
             },
         },
         {
+            // Every signed-in user reads the offered plans (D75-7).
+            path: '/plans',
+            name: 'plans',
+            component: () => import('@/pages/plans/Index.vue'),
+        },
+        {
             path: '/billing/cycles',
             name: 'billing-cycles',
             component: () => import('@/pages/billing/cycles/Index.vue'),

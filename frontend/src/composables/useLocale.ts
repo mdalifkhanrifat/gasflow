@@ -4,7 +4,7 @@ import bangla from '@/locales/bn.json';
 import english from '@/locales/en.json';
 
 export const locales = ['bn', 'en'] as const;
-type Locale = (typeof locales)[number];
+export type Locale = (typeof locales)[number];
 type MessageKey = keyof typeof english;
 
 const dictionaries: Record<Locale, Record<MessageKey, string>> = {

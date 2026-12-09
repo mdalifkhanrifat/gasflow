@@ -65,7 +65,7 @@ export const navigation = [
                     'building_membership.view',
                 ],
             },
-            { label: 'navigation.plans', icon: Package },
+            { label: 'navigation.plans', icon: Package, route: 'plans' },
             { label: 'navigation.saas_invoices', icon: ReceiptText },
             { label: 'navigation.licensing', icon: BadgeCheck },
             {
