@@ -84,6 +84,7 @@
 
     /* Form controls, focus rings, list filters, and pagination. */
     --control-padding-inline: 0.75rem;
+    --control-padding-block: 0.5rem;
     --control-focus-width: 2px;
     --control-focus-offset: 2px;
     --pagination-button-size: max(2.25rem, var(--module-control-size));

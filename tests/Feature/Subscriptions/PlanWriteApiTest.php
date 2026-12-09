@@ -82,6 +82,18 @@ describe('a new plan', function () {
         $response->assertUnprocessable()->assertJsonValidationErrors(['name.en']);
     });
 
+    it('names a missing field in the user\'s language, not by its key', function () {
+        // Arrange
+        Readers::signIn(Readers::platformStaff());
+
+        // Act
+        $response = $this->postJson('/api/v1/plans', ['code' => 'METER_ONLY', 'name' => ['bn' => 'শুধু মিটার']]);
+
+        // Assert
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['name.en' => 'ইংরেজি নাম']);
+    });
+
     it('is refused to an organization admin', function (bool $rowLevelSecurity) {
         // Arrange
         [$admin, $organizationId] = Readers::organizationAdmin();

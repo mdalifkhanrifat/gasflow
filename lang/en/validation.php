@@ -197,6 +197,16 @@ return [
     |
     */
 
-    'attributes' => [],
+    'attributes' => [
+        'billing_interval' => 'interval',
+        'copy_from' => 'version to copy',
+        'description.bn' => 'Bangla description',
+        'description.en' => 'English description',
+        'effective_from' => 'first day',
+        'features.*.limit' => 'limit',
+        'name.bn' => 'Bangla name',
+        'name.en' => 'English name',
+        'trial_days' => 'trial days',
+    ],
 
 ];

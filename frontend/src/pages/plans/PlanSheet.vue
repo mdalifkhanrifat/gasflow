@@ -1,21 +1,35 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue';
+import { Archive, PencilLine, Send } from '@lucide/vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
+import ConfirmDialog from '@/components/app/forms/ConfirmDialog.vue';
 import FormDialog from '@/components/app/forms/FormDialog.vue';
 import StatusBadge from '@/components/app/StatusBadge.vue';
 import { useLocale } from '@/composables/useLocale';
 import { formatNumber } from '@/lib/format';
 import PlanVersionItem from './PlanVersionItem.vue';
-import { billingIntervals, type Feature, type Plan, textIn } from './plans';
+import {
+    billingIntervals,
+    type Feature,
+    type Plan,
+    planUrl,
+    textIn,
+} from './plans';
+import { usePlanWrites } from './usePlanWrites';
 
-// One plan: its versions by interval (newest first) and, for a catalogue
-// manager, the default features a new version starts from.
+// One plan: its versions by interval (newest first) and the default features
+// a new version starts from. A catalogue manager also renames it, offers a
+// draft plan, retires an offered one and switches the defaults until then.
 const props = defineProps<{
     plan: Plan | undefined;
     features: Feature[];
     canManage: boolean;
 }>();
+const emit = defineEmits<{ changed: [plan: Plan]; editNames: [plan: Plan] }>();
 const { t, locale } = useLocale();
 const dialog = useTemplateRef('dialog');
+const confirm = useTemplateRef('confirm');
+const { busy, write } = usePlanWrites((plan) => emit('changed', plan));
+const chosenDefaults = ref<string[]>([]);
 
 const groups = computed(() =>
     billingIntervals.map((interval) => ({
@@ -26,16 +40,76 @@ const groups = computed(() =>
     })),
 );
 
-const defaults = computed(() => {
-    const enabled = new Set(
-        (props.plan?.templates ?? [])
-            .filter((row) => row.enabled)
-            .map((row) => row.feature),
-    );
-    return props.features
-        .filter((feature) => enabled.has(feature.code))
-        .map((feature) => textIn(feature.description, locale.value));
+const savedDefaults = computed(() =>
+    (props.plan?.templates ?? [])
+        .filter((row) => row.enabled)
+        .map((row) => row.feature),
+);
+
+const defaultLabels = computed(() =>
+    props.features
+        .filter((feature) => savedDefaults.value.includes(feature.code))
+        .map((feature) => textIn(feature.description, locale.value)),
+);
+
+const canEditDefaults = computed(
+    () => props.canManage && props.plan?.status !== 'retired',
+);
+
+const defaultsChanged = computed(
+    () =>
+        chosenDefaults.value.length !== savedDefaults.value.length ||
+        chosenDefaults.value.some(
+            (code) => !savedDefaults.value.includes(code),
+        ),
+);
+
+watch(savedDefaults, (codes) => (chosenDefaults.value = [...codes]), {
+    immediate: true,
 });
+
+const name = computed(() =>
+    props.plan ? textIn(props.plan.name, locale.value) : '',
+);
+
+async function moveTo(status: 'active' | 'retired'): Promise<void> {
+    const plan = props.plan;
+    if (
+        !plan ||
+        !(await confirm.value?.ask({
+            title: t(`plans.move.${status}.title`).replace(
+                '{plan}',
+                name.value,
+            ),
+            message: t(`plans.move.${status}.message`),
+            confirm: t(`plans.move.${status}.confirm`),
+            danger: status === 'retired',
+        }))
+    ) {
+        return;
+    }
+    await write(
+        planUrl(plan, '/status'),
+        { status },
+        t(`plans.move.${status}.done`),
+    );
+}
+
+async function saveDefaults(): Promise<void> {
+    if (!props.plan) {
+        return;
+    }
+    await write(
+        planUrl(props.plan, '/templates'),
+        {
+            features: props.features.map((feature) => ({
+                feature: feature.code,
+                enabled: chosenDefaults.value.includes(feature.code),
+            })),
+        },
+        t('plans.defaults_saved'),
+    );
+}
 
 function open(): void {
     dialog.value?.open();
@@ -67,6 +141,37 @@ defineExpose({ open });
                         )
                     }}
                 </span>
+            </div>
+
+            <div v-if="canManage" class="mb-5 flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    class="ui-button"
+                    @click="emit('editNames', plan)"
+                >
+                    <PencilLine />
+                    {{ t('plans.edit_names') }}
+                </button>
+                <button
+                    v-if="plan.status === 'draft'"
+                    type="button"
+                    class="ui-button ui-button-primary"
+                    :disabled="busy"
+                    @click="moveTo('active')"
+                >
+                    <Send />
+                    {{ t('plans.move.active.confirm') }}
+                </button>
+                <button
+                    v-else-if="plan.status === 'active'"
+                    type="button"
+                    class="ui-button"
+                    :disabled="busy"
+                    @click="moveTo('retired')"
+                >
+                    <Archive />
+                    {{ t('plans.move.retired.confirm') }}
+                </button>
             </div>
 
             <section
@@ -105,10 +210,38 @@ defineExpose({ open });
                 <p class="mb-2 text-xs text-ink-muted">
                     {{ t('plans.defaults_description') }}
                 </p>
-                <p class="text-sm text-ink">
+                <form
+                    v-if="canEditDefaults"
+                    class="grid gap-2"
+                    @submit.prevent="saveDefaults"
+                >
+                    <label
+                        v-for="feature in features"
+                        :key="feature.code"
+                        class="flex items-center gap-2 text-sm text-ink"
+                    >
+                        <input
+                            v-model="chosenDefaults"
+                            type="checkbox"
+                            class="ui-checkbox"
+                            :value="feature.code"
+                        />
+                        {{ textIn(feature.description, locale) }}
+                    </label>
+                    <div>
+                        <button
+                            type="submit"
+                            class="ui-button"
+                            :disabled="busy || !defaultsChanged"
+                        >
+                            {{ t('plans.save_defaults') }}
+                        </button>
+                    </div>
+                </form>
+                <p v-else class="text-sm text-ink">
                     {{
-                        defaults.length
-                            ? defaults.join(' · ')
+                        defaultLabels.length
+                            ? defaultLabels.join(' · ')
                             : t('plans.no_features')
                     }}
                 </p>
@@ -125,4 +258,5 @@ defineExpose({ open });
             </div>
         </template>
     </FormDialog>
+    <ConfirmDialog ref="confirm" title-id="plan-confirm-title" />
 </template>

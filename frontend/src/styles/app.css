@@ -498,6 +498,11 @@
         font-size: var(--control-text-size);
     }
 
+    .ui-textarea {
+        padding-block: var(--control-padding-block);
+        resize: vertical;
+    }
+
     /* FormField marks a control with an error. */
     .ui-control[aria-invalid='true'] {
         border-color: var(--danger);

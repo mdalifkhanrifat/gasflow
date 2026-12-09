@@ -31,6 +31,11 @@ export class ApiValidationError extends ApiError {
         super(422, payload);
         this.name = 'ApiValidationError';
     }
+
+    // The first message, for an action without a form to show it on.
+    get firstMessage(): string | null {
+        return Object.values(this.errors).flat()[0] ?? null;
+    }
 }
 
 function fieldErrors(payload: unknown): Record<string, string[]> {

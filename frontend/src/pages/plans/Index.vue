@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Plus } from '@lucide/vue';
 import { computed, onMounted, ref, useTemplateRef, watchEffect } from 'vue';
 import { readJson } from '@/api/client';
 import StatePanel from '@/components/app/feedback/StatePanel.vue';
@@ -7,6 +8,7 @@ import { useCan } from '@/composables/useCan';
 import { useLocale } from '@/composables/useLocale';
 import AppShell from '@/layouts/AppShell.vue';
 import PlanCard from './PlanCard.vue';
+import PlanDialog from './PlanDialog.vue';
 import PlanSheet from './PlanSheet.vue';
 import { dataOf, type Feature, type Plan } from './plans';
 
@@ -25,6 +27,7 @@ const selected = computed(() =>
     plans.value.find((plan) => plan.code === selectedCode.value),
 );
 const sheet = useTemplateRef('sheet');
+const planDialog = useTemplateRef('planDialog');
 
 watchEffect(() => {
     document.title = t('plans.title') + ' - GasFlow';
@@ -50,6 +53,22 @@ function open(plan: Plan): void {
     sheet.value?.open();
 }
 
+// Every write answers with the whole plan: put it in its place.
+function changed(plan: Plan): void {
+    plans.value = plans.value.some((row) => row.code === plan.code)
+        ? plans.value.map((row) => (row.code === plan.code ? plan : row))
+        : [...plans.value, plan];
+}
+
+// A new plan opens at once, to give it its first version.
+function saved(plan: Plan): void {
+    const isNew = !plans.value.some((row) => row.code === plan.code);
+    changed(plan);
+    if (isNew) {
+        open(plan);
+    }
+}
+
 onMounted(load);
 </script>
 
@@ -60,7 +79,17 @@ onMounted(load);
                 :eyebrow="t('plans.eyebrow')"
                 :title="t('plans.title')"
                 :description="t('plans.description')"
-            />
+            >
+                <button
+                    v-if="canManage"
+                    type="button"
+                    class="ui-button ui-button-primary"
+                    @click="planDialog?.open()"
+                >
+                    <Plus />
+                    {{ t('plans.new_plan') }}
+                </button>
+            </PageHeading>
 
             <StatePanel
                 v-if="state === 'loading'"
@@ -108,6 +137,14 @@ onMounted(load);
             :plan="selected"
             :features="features"
             :can-manage="canManage"
+            @changed="changed"
+            @edit-names="planDialog?.open($event)"
+        />
+        <PlanDialog
+            v-if="canManage"
+            ref="planDialog"
+            :features="features"
+            @saved="saved"
         />
     </AppShell>
 </template>
