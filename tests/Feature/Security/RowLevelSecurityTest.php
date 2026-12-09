@@ -79,7 +79,7 @@ describe('the policies', function () {
         // Assert
         expect($security->enabled)->toBeTrue()
             ->and($security->forced)->toBeTrue();
-    })->with(array_keys(RowLevelSecurity::policies()));
+    })->with(array_keys(RowLevelSecurity::allPolicies()));
 
     it('give the table exactly its policy, for every command', function (string $table, string $policy) {
         // Act
@@ -92,11 +92,11 @@ describe('the policies', function () {
         expect($policies->pluck('policyname')->all())->toBe([$policy])
             ->and($policies->first()->cmd)->toBe('ALL')
             ->and($policies->first()->permissive)->toBe('PERMISSIVE');
-    })->with(fn () => collect(RowLevelSecurity::policies())->map(fn ($policy, $table) => [$table, $policy])->values()->all());
+    })->with(fn () => collect(RowLevelSecurity::allPolicies())->map(fn ($policy, $table) => [$table, $policy])->values()->all());
 });
 
 describe('the tables', function () {
-    it('are exactly the design\'s and the ones D52 and D59 added', function () {
+    it('are exactly the design\'s, the ones D52 and D59 added and the plan catalogue (D75)', function () {
         // Act
         $tables = DB::table('pg_class')
             ->whereRaw("relnamespace = 'public'::regnamespace and relrowsecurity")
@@ -104,7 +104,7 @@ describe('the tables', function () {
             ->pluck('relname');
 
         // Assert
-        expect($tables->all())->toBe(array_keys(RowLevelSecurity::policies()));
+        expect($tables->all())->toBe(array_keys(RowLevelSecurity::allPolicies()));
     });
 });
 

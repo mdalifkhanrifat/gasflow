@@ -48,15 +48,29 @@ describe('the guarded catalogues', function () {
         'add a plan' => [fn () => DB::table('saas_plans')->insert(['code' => 'FREE', 'name' => 'Free'])],
         'rename a plan' => [fn (int $planId) => DB::table('saas_plans')->where('id', $planId)->update(['name' => 'Cheap'])],
         'add a plan version' => [fn (int $planId) => DB::table('plan_versions')->insert(['saas_plan_id' => $planId, 'version_no' => 9, 'billing_interval' => 'yearly', 'price' => 1, 'effective_from' => '2026-01-01'])],
-        'price a plan version' => [fn (int $planId, int $versionId) => DB::table('plan_versions')->where('id', $versionId)->update(['price' => 1])],
         'add a plan feature' => [fn (int $planId, int $versionId) => DB::table('plan_features')->insert(['plan_version_id' => $versionId, 'feature_code' => 'module.billing'])],
-        'switch a module on in a package' => [fn () => DB::table('plan_feature_templates')->where('feature_code', 'module.gas_supply')->update(['enabled' => true])],
         'add a meter type' => [fn () => DB::table('meter_type_catalog')->insert(['code' => 'bulk', 'name' => 'Bulk'])],
         'rename a meter type' => [fn () => DB::table('meter_type_catalog')->where('code', 'main')->update(['name' => 'Big'])],
         'hide a meter type' => [fn () => DB::table('meter_type_catalog')->where('code', 'main')->delete()],
         'add a payment method' => [fn () => DB::table('payment_method_catalog')->insert(['code' => 'rocket', 'name' => 'Rocket', 'method_type' => 'wallet'])],
         'reword a feature' => [fn () => DB::table('feature_catalog')->where('feature_code', 'module.billing')->update(['description' => 'X'])],
         'switch a provider off' => [fn () => DB::table('integration_providers')->where('code', 'bkash')->update(['is_active' => false])],
+    ]);
+
+    it('hide drafts and package templates from anyone without platform.catalogue.manage, so nothing changes', function (Closure $write) {
+        // Arrange
+        $planId = (int) DB::table('saas_plans')->where('code', 'BILLING_ONLY')->value('id');
+        $versionId = TestRecords::planVersion($planId);
+        actAsCatalogueReader();
+
+        // Act
+        $changed = $write($versionId);
+
+        // Assert
+        expect($changed)->toBe(0);
+    })->with([
+        'price a draft plan version' => [fn (int $versionId) => DB::table('plan_versions')->where('id', $versionId)->update(['price' => 1])],
+        'switch a module on in a package' => [fn () => DB::table('plan_feature_templates')->where('feature_code', 'module.gas_supply')->update(['enabled' => true])],
     ]);
 
     it('are maintained by the platform super admin', function (Closure $write, Closure $read, mixed $expected) {

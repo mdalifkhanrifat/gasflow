@@ -101,7 +101,34 @@ final class RowLevelSecurity
     ];
 
     /**
-     * Every table under row-level security: table => policy.
+     * Decision D75-7 (V7.40): the shared plan catalogue, read by any
+     * signed-in user (drafts and templates only by the platform). Not a
+     * tenant's rows, so the two-tenant checks leave it out.
+     *
+     * @var array<string, string>
+     */
+    public const array CATALOGUE_POLICIES = [
+        'plan_feature_templates' => 'plan_feature_templates_scope',
+        'plan_features' => 'plan_features_scope',
+        'plan_versions' => 'plan_versions_scope',
+        'saas_plans' => 'saas_plans_scope',
+    ];
+
+    /**
+     * Every table under row-level security, the shared catalogue included.
+     *
+     * @return array<string, string>
+     */
+    public static function allPolicies(): array
+    {
+        $policies = [...self::policies(), ...self::CATALOGUE_POLICIES];
+        ksort($policies);
+
+        return $policies;
+    }
+
+    /**
+     * Every tenant table under row-level security: table => policy.
      *
      * @return array<string, string>
      */
