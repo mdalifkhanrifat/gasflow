@@ -10,7 +10,7 @@ import AppShell from '@/layouts/AppShell.vue';
 import PlanCard from './PlanCard.vue';
 import PlanDialog from './PlanDialog.vue';
 import PlanSheet from './PlanSheet.vue';
-import { dataOf, type Feature, type Plan } from './plans';
+import { dataOf, type Feature, type Plan, plansOf } from './plans';
 
 // Plans and feature entitlements (D75): every signed-in user reads the
 // offered plans, a catalogue manager (platform.catalogue.manage) also sees
@@ -40,7 +40,7 @@ async function load(): Promise<void> {
             readJson('/api/v1/plans'),
             readJson('/api/v1/features'),
         ]);
-        plans.value = dataOf<Plan[]>(planPayload);
+        plans.value = plansOf(planPayload);
         features.value = dataOf<Feature[]>(featurePayload);
         state.value = 'ready';
     } catch {

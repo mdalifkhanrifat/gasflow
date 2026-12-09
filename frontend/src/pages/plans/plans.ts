@@ -51,7 +51,7 @@ export interface Plan {
     is_active: boolean;
     // Newest first within each interval.
     versions: PlanVersion[];
-    // Only for platform.catalogue.manage.
+    // Only for platform.catalogue.manage; empty for anyone else.
     templates: { feature: string; enabled: boolean }[];
     running_subscriptions?: number;
 }
@@ -136,4 +136,28 @@ export function dataOf<T>(payload: unknown): T {
         throw new Error('Invalid plan catalogue response');
     }
     return payload.data as T;
+}
+
+// One plan of an answer. The API leaves out what the reader may not see
+// (templates without platform.catalogue.manage); the page always gets lists.
+function readPlan(value: unknown): Plan {
+    const plan = value as Partial<Plan> & Pick<Plan, 'code'>;
+    return {
+        ...plan,
+        versions: (plan.versions ?? []).map((version) => ({
+            ...version,
+            features: version.features ?? [],
+        })),
+        templates: plan.templates ?? [],
+    } as Plan;
+}
+
+// The plan of a write's answer ({ data: plan }).
+export function planOf(payload: unknown): Plan {
+    return readPlan(dataOf<unknown>(payload));
+}
+
+// The catalogue's plans ({ data: [plan, ...] }).
+export function plansOf(payload: unknown): Plan[] {
+    return dataOf<unknown[]>(payload).map(readPlan);
 }

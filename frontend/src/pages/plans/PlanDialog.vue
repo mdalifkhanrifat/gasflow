@@ -9,7 +9,7 @@ import { useFormErrors } from '@/composables/useFormErrors';
 import { type Locale, locales, useLocale } from '@/composables/useLocale';
 import { useToast } from '@/composables/useToast';
 import {
-    dataOf,
+    planOf,
     type Feature,
     type Plan,
     planUrl,
@@ -87,7 +87,7 @@ async function submit(): Promise<void> {
                   },
                   'POST',
               );
-        const plan = dataOf<Plan>(payload);
+        const plan = planOf(payload);
         dialog.value?.close();
         notify(t(editing.value ? 'plans.names_saved' : 'plans.plan_created'));
         emit('saved', plan);

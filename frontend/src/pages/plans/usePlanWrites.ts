@@ -2,7 +2,7 @@ import { ref } from 'vue';
 import { ApiValidationError, writeJson } from '@/api/client';
 import { useLocale } from '@/composables/useLocale';
 import { useToast } from '@/composables/useToast';
-import { dataOf, type Plan } from './plans';
+import { type Plan, planOf } from './plans';
 
 // A plan write outside a form (status, defaults, discard): every answer is
 // the whole plan, handed to `changed`; a refusal shows the server's reason
@@ -20,7 +20,7 @@ export function usePlanWrites(changed: (plan: Plan) => void) {
     ): Promise<Plan | null> {
         busy.value = true;
         try {
-            const plan = dataOf<Plan>(await writeJson(path, data, method));
+            const plan = planOf(await writeJson(path, data, method));
             changed(plan);
             notify(done);
             return plan;

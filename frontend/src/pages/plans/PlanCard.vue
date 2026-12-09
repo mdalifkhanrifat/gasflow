@@ -46,10 +46,13 @@ const prices = computed(() =>
 
 const shown = computed(() => featuresShown(props.plan));
 
+// Nothing the reader may see says what the plan sells: no list at all,
+// rather than every feature shown as not included.
 const rows = computed(() => {
-    const sold = new Map(
-        (shown.value?.features ?? []).map((row) => [row.feature, row]),
-    );
+    if (!shown.value) {
+        return [];
+    }
+    const sold = new Map(shown.value.features.map((row) => [row.feature, row]));
     return props.features.map((feature) => {
         const row = sold.get(feature.code);
         return {

@@ -12,7 +12,7 @@ import { formatNumber } from '@/lib/format';
 import {
     type BillingInterval,
     billingIntervals,
-    dataOf,
+    planOf,
     type Feature,
     type Plan,
     type PlanVersion,
@@ -156,7 +156,7 @@ async function submit(): Promise<void> {
 
 // Opens the draft and stays open on it, for its features.
 async function openVersion(): Promise<void> {
-    const plan = dataOf<Plan>(
+    const plan = planOf(
         await writeJson(
             planUrl(props.plan, '/versions'),
             {
@@ -183,7 +183,7 @@ async function openVersion(): Promise<void> {
 }
 
 async function saveDraft(version: PlanVersion): Promise<void> {
-    const plan = dataOf<Plan>(
+    const plan = planOf(
         await writeJson(versionUrl(props.plan, version), {
             price: text(price.value),
             currency: text(currency.value).toUpperCase(),
