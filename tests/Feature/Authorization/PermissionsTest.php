@@ -177,6 +177,36 @@ describe('a permission code as a Gate ability', function () {
         expect($answers)->toBe([true, false]);
     });
 
+    it('is allowed for a held code of more than two parts', function () {
+        // Arrange
+        $user = User::factory()->withTwoFactor()->create();
+        DB::table('platform_user_roles')->insert(['user_id' => $user->id, 'role_id' => TestRecords::roleId('platform.super_admin')]);
+        useAppRole();
+        app(DatabaseContext::class)->put('user_id', $user->id);
+        $this->actingAs($user);
+
+        // Act
+        $answers = [
+            Gate::forUser($user)->allows('platform.catalogue.manage'),
+            Gate::forUser($user)->allows('platform.subscription.view'),
+        ];
+
+        // Assert
+        expect($answers)->toBe([true, true]);
+    });
+
+    it('is denied for a code of more than two parts that is not held', function () {
+        // Arrange
+        $world = requestMember('organization.admin');
+        workAsRequestMember($world);
+
+        // Act
+        $allowed = Gate::forUser($world['user'])->allows('platform.catalogue.manage');
+
+        // Assert
+        expect($allowed)->toBeFalse();
+    });
+
     it('is denied for anyone but the request\'s user', function () {
         // Arrange
         $world = requestMember('organization.admin');

@@ -31,11 +31,12 @@ final class Permissions
     ) {}
 
     /**
-     * Whether an ability name is a permission code (domain.action).
+     * Whether an ability name is a permission code (domain.action, or more
+     * parts such as platform.catalogue.manage).
      */
     public static function isCode(string $ability): bool
     {
-        return preg_match('/^[a-z_]+\.[a-z_]+$/', $ability) === 1;
+        return preg_match('/^[a-z_]+(\.[a-z_]+)+$/', $ability) === 1;
     }
 
     /**
