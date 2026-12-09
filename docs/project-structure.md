@@ -57,13 +57,13 @@ app/
 ├── Http/
 │   ├── Controllers/<Domain>/    thin: authorize, validate, call an Action, respond
 │   ├── Middleware/              all HTTP middleware, in one place
-│   ├── Requests/<Domain>/       form requests (validation)
+│   ├── Requests/<Domain>/       form requests (validation); Requests/Concerns for shared rules (translations, plan version terms)
 │   ├── Resources/<Domain>/      API resources for /api/v1
 │   └── Responses/<Domain>/      responses that replace a package's own (Fortify)
 ├── Jobs/<Domain>/               queued work; Jobs/Middleware for job middleware
 ├── Logging/                     log channel taps and processors (redaction)
 ├── Mail/, Notifications/
-├── Models/<Domain>/             Eloquent models; Models/Concerns for model traits (HasLifecycle, HasPublicId, IsReadOnly)
+├── Models/<Domain>/             Eloquent models; Models/Concerns for model traits (HasLifecycle, HasPublicId, IsReadOnly, HasTranslations)
 ├── Policies/<Domain>/           one per model (found automatically)
 ├── Providers/                   AppServiceProvider + one provider per domain that needs one
 ├── Queries/<Domain>/            read-only queries too big for a model scope
@@ -76,17 +76,18 @@ and packages expect it there.
 
 ### What is in use now
 
-| Domain           | Files                                                                                                                                                                                                                                                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Domain           | Files                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Identity`       | `Services/Identity` (row-level security user provider, the access session kept in the Laravel session, who must use two-factor), `Models/Identity` (access session, user device), `Actions/Identity` (start and end an access session, register a device, reset a password; Fortify's two-factor steps: new secret, confirmation with its limit, turning off, a used recovery code; the super admin's two-factor reset), `Policies/UserPolicy`, `Policies/Identity` (who sees the organization's active sessions), `Console/Commands/Identity` (the console two-factor reset, the idle session sweep), `Http/Controllers/Identity` + `Requests/Identity` + `Resources/Identity` (`GET /api/v1/me`, `PUT /api/v1/devices/{uuid}`, the two-factor challenge request), `Http/Responses/Identity` (Fortify responses), `Listeners/Identity` (database user and access session on sign-in and sign-out; second factor, remember token and audit entries of two-factor), `Http/Middleware/TrackAccessSession`, `RequireRecentPassword`, `RequireTwoFactorEnrolment`, `Providers/FortifyServiceProvider` (sign-in rules: JSON routes under `/api/v1/auth`, active users only, two-factor limits and bindings) |
-| `Tenancy`        | `Services/Tenancy` (the request's organization and building, the choice kept in the Laravel session, the signed invitation link), `Models/Tenancy` (organization membership), `Policies/Tenancy`, `Actions/Tenancy` (choose an organization or building, platform staff switch in and out, invite a member, open and accept an invitation), `Notifications/Tenancy` (the invitation email), `Http/Middleware/ResolveOrganizationContext` + `SetPostgresTenantContext` + `ResolveBuildingContext`, `Http/Controllers/Tenancy` + `Requests/Tenancy` + `Resources/Tenancy` (`/api/v1/tenancy/...`) |
-| `Authorization`  | `Services/Authorization/Permissions` (the request user's permission codes from the database lookup), `Models/Authorization` (role, read-only), `Http/Controllers/Authorization` + `Resources/Authorization` (`GET /api/v1/roles`), the Gate for every code (`Providers/AppServiceProvider`), `Policies/<Domain>/` (organization, membership, building)                                                                                       |
-| `Organizations`  | `Models/Organizations` (organization; the platform directory's read-only `OrganizationDirectoryEntry` and `OrganizationDirectoryBuilding` over its lookups), `Actions/Organizations` (create with the first admin, edit the profile), `Http/Controllers/Organizations` + `Requests/Organizations` + `Resources/Organizations` (`/api/v1/organizations`, `/api/v1/platform/organizations`), `Policies/Organizations`                                                                                                                                                                                                                    |
-| `Buildings`      | `Models/Buildings` (building), `Resources/Buildings`, `Policies/Buildings`                                                                                                                                                                                                                                   |
-| `Audit`          | `Models/Audit` (audit log), `Actions/Audit` (record an entry within its organization)                                                                                                                                                                                                                        |
-| `Licensing`      | `Services/Licensing` (verifier, state, license, `Issuing/` signer and key file), `Enums/Licensing`, `Exceptions/Licensing`, `Console/Commands/Licensing`, `Http/Middleware/EnsureLicensed`, `Jobs/Middleware/LicensedJob`, `Providers/LicensingServiceProvider`                                              |
-| `Lifecycle`      | `Services/Lifecycle` (schema helper, status registry, database context, `RecycleBin/`), `Models/Concerns/HasLifecycle`, `Enums/Lifecycle`, `Exceptions/Lifecycle`, `Console/Commands/Lifecycle` (partitions, maintenance override), `Http/Middleware/LifecycleContext`, `Providers/LifecycleServiceProvider` |
-| `RequestContext` | `Services/RequestContext` (device detection, IP city lookup), `Console/Commands/RequestContext`, `Http/Middleware/RequestContext`, `Providers/RequestContextServiceProvider`                                                                                                                                 |
+| `Tenancy`        | `Services/Tenancy` (the request's organization and building, the choice kept in the Laravel session, the signed invitation link), `Models/Tenancy` (organization membership), `Policies/Tenancy`, `Actions/Tenancy` (choose an organization or building, platform staff switch in and out, invite a member, open and accept an invitation), `Notifications/Tenancy` (the invitation email), `Http/Middleware/ResolveOrganizationContext` + `SetPostgresTenantContext` + `ResolveBuildingContext`, `Http/Controllers/Tenancy` + `Requests/Tenancy` + `Resources/Tenancy` (`/api/v1/tenancy/...`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `Authorization`  | `Services/Authorization/Permissions` (the request user's permission codes from the database lookup), `Models/Authorization` (role, read-only), `Http/Controllers/Authorization` + `Resources/Authorization` (`GET /api/v1/roles`), the Gate for every code (`Providers/AppServiceProvider`), `Policies/<Domain>/` (organization, membership, building)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `Organizations`  | `Models/Organizations` (organization; the platform directory's read-only `OrganizationDirectoryEntry` and `OrganizationDirectoryBuilding` over its lookups), `Actions/Organizations` (create with the first admin, edit the profile), `Http/Controllers/Organizations` + `Requests/Organizations` + `Resources/Organizations` (`/api/v1/organizations`, `/api/v1/platform/organizations`), `Policies/Organizations`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `Subscriptions`  | `Models/Subscriptions` (plan, version, feature, default feature template keyed by plan and feature, feature catalogue, building subscription), `Actions/Subscriptions` (`ManagePlans`, `ManagePlanVersions`), `Http/Controllers/Subscriptions` + `Requests/Subscriptions` + `Resources/Subscriptions` (`/api/v1/plans`, `/api/v1/features`), `lang/*/subscriptions.php`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `Buildings`      | `Models/Buildings` (building), `Resources/Buildings`, `Policies/Buildings`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `Audit`          | `Models/Audit` (audit log), `Actions/Audit` (record an entry within its organization)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `Licensing`      | `Services/Licensing` (verifier, state, license, `Issuing/` signer and key file), `Enums/Licensing`, `Exceptions/Licensing`, `Console/Commands/Licensing`, `Http/Middleware/EnsureLicensed`, `Jobs/Middleware/LicensedJob`, `Providers/LicensingServiceProvider`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `Lifecycle`      | `Services/Lifecycle` (schema helper, status registry, database context, `RecycleBin/`), `Models/Concerns/HasLifecycle`, `Models/Concerns/HasTranslations` + `Http/Requests/Concerns/ValidatesTranslations` (catalogue text in every language), `Enums/Lifecycle`, `Exceptions/Lifecycle`, `Console/Commands/Lifecycle` (partitions, maintenance override), `Http/Middleware/LifecycleContext`, `Providers/LifecycleServiceProvider`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `RequestContext` | `Services/RequestContext` (device detection, IP city lookup), `Console/Commands/RequestContext`, `Http/Middleware/RequestContext`, `Providers/RequestContextServiceProvider`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 `Lifecycle` and `RequestContext` are used by every domain: the status / is_active
 / is_deleted standard and the who / when / device / place trail.
@@ -132,26 +133,26 @@ Generators accept the subfolder: `php artisan make:model Billing/Invoice`,
 
 ## Where does it go?
 
-| I am adding...                         | Put it in                                                                                 |
-| -------------------------------------- | ----------------------------------------------------------------------------------------- |
-| a table                                | `database/migrations/`, ending with `LifecycleSchema::attach()`                           |
-| a model                                | `app/Models/<Domain>/` with `HasLifecycle` (+ `HasPublicId` if the table has `public_id`) |
-| a business operation (create, approve) | `app/Actions/<Domain>/<Verb><Noun>.php`                                                   |
-| a page or endpoint                     | controller + form request under `<Domain>/`, route in `routes/web/<domain>.php`           |
-| a list endpoint (search, filter, sort) | a form request extending `App\Http\Requests\TableRequest` that allow-lists its columns     |
-| a list over a database lookup          | a read-only model (`IsReadOnly`) whose query is `fromRaw('lookup() as <its $table>')`     |
-| a permission check                     | the model's policy in `app/Policies/<Domain>/`                                            |
-| background work                        | a job in `app/Jobs/<Domain>/`                                                             |
-| a scheduled task                       | `routes/console.php`, inside the licensed group unless it protects data                   |
-| an artisan command                     | `app/Console/Commands/<Domain>/`                                                          |
-| HTTP middleware                        | `app/Http/Middleware/`, registered in `bootstrap/app.php`                                 |
-| an event listener                      | `app/Listeners/<Domain>/` (found automatically by its `handle()` type hint)               |
-| a status                               | an enum case in `app/Enums/<Domain>/` and a row in `status_definitions` (its migration)   |
-| a permission or system role            | a row in a migration (every environment needs it); demo data in `DemoSeeder` (local only) |
-| a setting                              | a `config/` file; secrets only through `.env`                                             |
-| a UI translation                       | the same key in `frontend/src/locales/bn.json` and `en.json` (checked by `npm run check`) |
+| I am adding...                            | Put it in                                                                                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a table                                   | `database/migrations/`, ending with `LifecycleSchema::attach()`                                                                                               |
+| a model                                   | `app/Models/<Domain>/` with `HasLifecycle` (+ `HasPublicId` if the table has `public_id`)                                                                     |
+| a business operation (create, approve)    | `app/Actions/<Domain>/<Verb><Noun>.php`                                                                                                                       |
+| a page or endpoint                        | controller + form request under `<Domain>/`, route in `routes/web/<domain>.php`                                                                               |
+| a list endpoint (search, filter, sort)    | a form request extending `App\Http\Requests\TableRequest` that allow-lists its columns                                                                        |
+| a list over a database lookup             | a read-only model (`IsReadOnly`) whose query is `fromRaw('lookup() as <its $table>')`                                                                         |
+| a permission check                        | the model's policy in `app/Policies/<Domain>/`                                                                                                                |
+| background work                           | a job in `app/Jobs/<Domain>/`                                                                                                                                 |
+| a scheduled task                          | `routes/console.php`, inside the licensed group unless it protects data                                                                                       |
+| an artisan command                        | `app/Console/Commands/<Domain>/`                                                                                                                              |
+| HTTP middleware                           | `app/Http/Middleware/`, registered in `bootstrap/app.php`                                                                                                     |
+| an event listener                         | `app/Listeners/<Domain>/` (found automatically by its `handle()` type hint)                                                                                   |
+| a status                                  | an enum case in `app/Enums/<Domain>/` and a row in `status_definitions` (its migration)                                                                       |
+| a permission or system role               | a row in a migration (every environment needs it); demo data in `DemoSeeder` (local only)                                                                     |
+| a setting                                 | a `config/` file; secrets only through `.env`                                                                                                                 |
+| a UI translation                          | the same key in `frontend/src/locales/bn.json` and `en.json` (checked by `npm run check`)                                                                     |
 | a server message (API, validation, email) | the same key in `lang/en/*.php` and `lang/bn/*.php` (checked by `ServerMessagesTest`); an English sentence used with `__()` gets its Bangla in `lang/bn.json` |
-| a test                                 | `tests/Feature/<Domain>/` or `tests/Unit/<Domain>/`                                       |
+| a test                                    | `tests/Feature/<Domain>/` or `tests/Unit/<Domain>/`                                                                                                           |
 
 ## Request flow
 
@@ -283,6 +284,28 @@ Both read the integrity lookups `platform_organization_directory()` and
 opened; the request's `authorize()` asks the Gate for the code, and the
 directory stays open while switched in (`platform.*` is kept there).
 
+The plan catalogue (Phase 5D-1, D75): `GET /api/v1/plans` and
+`/plans/{code}` give plans with their versions (by interval, newest first) and
+features to any signed-in user; drafts and the default feature templates only
+with `platform.catalogue.manage`, each version's and plan's
+`running_subscriptions` only with `platform.subscription.view`
+(`SaasPlan::catalogueFor($user)`, the same rule as row-level security, V7.40).
+`GET /api/v1/features` lists the feature catalogue. Writes need
+`platform.catalogue.manage`: `POST /plans` (a draft with a template row per
+feature), `PUT /plans/{code}` (names), `/status` (draft → active → retired;
+retiring waits for the offered versions), `/templates` (until retired).
+`POST /plans/{code}/versions` opens a draft (D75-5): the offered version of the
+interval ends the day before, the number is above every version of the
+interval (hidden ones too), and features come from the template, a given
+version or by default the latest one. `PUT …/versions/{id}` changes a draft
+(price, currency, trial days, start — moving the followed version's end —
+features), `DELETE` discards it (the followed version runs on), `/status` offers
+or retires it (subscribers keep their price). Every version answer is the whole
+plan. The checks in `Actions/Subscriptions` answer in the user's language
+(`lang/*/subscriptions.php`); the database rules of V7.36/V7.40 stay the
+second layer. Catalogue text is `{"en": …, "bn": …}` on both sides
+(`HasTranslations::translated()` / `setTranslated()`, `ValidatesTranslations`).
+
 Authorization (design 01 §12.2, V7.30, D62): `permissions.code` is the
 capability key and `role_permissions` (seeded by migration, read-only at
 runtime) maps roles to codes. A user holds the union of their roles: active
@@ -294,8 +317,8 @@ may name a bootstrap code (`permissions.bootstrap_permission_code`): while no
 invited or active member of the context organization holds it, a holder of
 the bootstrap code holds it there too. So the platform super admin
 (`organization.create`) invites the first admin of an organization without one,
-and holds nothing there once an admin is invited (V7.32, D65). Every code is a
-Gate ability (`$user->can('membership.invite')`,
+and holds nothing there once an admin is invited (V7.32, D65). Every code (two parts or more,
+`platform.catalogue.manage`) is a Gate ability (`$user->can('membership.invite')`,
 `$user->can('building_membership.assign', $building)`), answered for the
 request's user only. A policy per model adds the record check: the record
 belongs to the request's organization, so another organization's record is out
@@ -1167,12 +1190,22 @@ tests/
   (`TestRecords::role('platform')`, fixture `9999_12_31_000006`). A write to
   memberships, their roles or access grants under `useAppRole()` needs a
   context user holding the permission.
+- An API test of the plan catalogue signs in through
+  `Tests\Support\PlanCatalogueReaders` (platform staff, an organization
+  admin, both layers as a dataset). The default language is Bangla: assert
+  messages with `__('subscriptions.…')`, and after a refused request read the
+  result through the API (the database context of the request is gone).
+  Global helper functions of test files share one namespace: give each a name
+  of its own.
+- The whole suite runs in one PHP process with 1G memory (`phpunit.xml`);
+  requests keep 256M.
 - Database behaviour is tested on the test-only tables in
   `tests/Fixtures/migrations`, so a test does not depend on a business table.
 - Architecture tests (`tests/Architecture`) fail the suite when code breaks a
   rule:
     - Pest's `php`, `security` and `laravel` presets: no debug leftovers, no weak
-      hashes, and Laravel naming (commands end in `Command`, and so on)
+      hashes, and Laravel naming (commands end in `Command`, and so on);
+      `Jobs/Middleware` and `Http/Requests/Concerns` (traits) are outside it
     - actions, services and models never depend on the HTTP layer
     - controllers never talk to the database directly
     - `Lifecycle` and `RequestContext` never depend on a business domain
