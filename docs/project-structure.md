@@ -963,8 +963,10 @@ tokens: `--density-row-height` is the minimum table row height and
 follow it). The `density-compact` class makes everything inside it denser;
 touch screens keep 44 px targets either way.
 
-Use `components/ui/UiInput.vue` for text, number, search and date inputs,
-and `NativeSelect.vue` for both single and multiple selection. Use
+Use `components/ui/UiInput.vue` for text, number, search and date inputs
+(a `type="number"` model arrives as a number once typed in, so read it with
+`String()`), `UiTextarea.vue` for multi-line text, and `NativeSelect.vue`
+for both single and multiple selection. Use
 `ui-button`, `ui-button-primary` and `ui-button-icon` for actions, links
 and downloads. The shared styles in `styles/app.css` own the control borders,
 spacing, focus, disabled state and touch sizing. Module pages select an
@@ -1065,7 +1067,8 @@ The Active users page (`pages/active-users/`) is read-only: `StatCard`
 figures in `ModuleListing`'s `#intro` slot, the open sessions as a server
 list, status badges in `#row-actions`, refreshed every minute (interval
 cleared on unmount). Relative times ("3 minutes ago") come from
-`formatRelativeTime()` in `lib/format.ts`.
+`formatRelativeTime()` in `lib/format.ts`; amounts from `formatMoney(value,
+locale, currency)` (taka unless the record names another currency).
 
 The Organizations page (`pages/organizations/`) has two lists, like Access:
 the user's own organizations (`OrganizationsListing.vue`) and, for
@@ -1078,6 +1081,20 @@ buildings with their running subscription, and the read-only switch
 (`useWorkspace().switchInto()`) runs from the row or the sheet. Organization
 types and their labels come from `organizationTypes.ts`, the directory's
 shapes from `directory.ts`.
+
+The Plans page (`pages/plans/`, Phase 5D-2) shows the plan catalogue to
+every signed-in user: `PlanCard.vue` per plan (today's price per interval
+and the features it sells), `PlanSheet.vue` (a `FormDialog` sheet) with the
+versions by interval (`PlanVersionItem.vue`) and the default features. A
+holder of `platform.catalogue.manage` also gets `PlanDialog.vue` (new plan,
+names), offer and retire, the defaults as checkboxes, and
+`VersionDialog.vue`: a new draft version, which the dialog keeps open for
+its features and limits, then offer, discard and retire. Every plan write
+answers with the whole plan; `planOf()` / `plansOf()` in `plans.ts` read
+each answer (what the reader may not see comes as an empty list), and
+`usePlanWrites` runs the writes without a form (a refusal shows the server's
+reason through `ApiValidationError.firstMessage`). Catalogue text arrives in
+every language and `textIn()` picks the user's.
 
 An action that is hard to undo (suspend, remove) asks first with
 `components/app/forms/ConfirmDialog.vue` (`await confirm.ask({...})`). Role
