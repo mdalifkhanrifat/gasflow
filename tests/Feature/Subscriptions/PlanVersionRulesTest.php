@@ -307,3 +307,30 @@ describe('the number and end of a plan version', function () {
         expect(DB::table('building_subscriptions')->where('id', $subscriptionId)->value('is_active'))->toBeTrue();
     });
 });
+
+describe('the default features of a plan', function () {
+    it('change while the plan is offered', function () {
+        // Arrange
+        $planId = newSaasPlan('active');
+        DB::table('plan_feature_templates')->insert(['saas_plan_id' => $planId, 'feature_code' => 'module.billing']);
+
+        // Act
+        DB::table('plan_feature_templates')->where('saas_plan_id', $planId)->update(['enabled' => false]);
+
+        // Assert
+        expect(DB::table('plan_feature_templates')->where('saas_plan_id', $planId)->value('enabled'))->toBeFalse();
+    });
+
+    it('stay as they were once the plan is retired', function (Closure $change) {
+        // Arrange
+        $planId = newSaasPlan('active');
+        DB::table('plan_feature_templates')->insert(['saas_plan_id' => $planId, 'feature_code' => 'module.billing']);
+        moveSaasPlan($planId, 'retired');
+
+        // Act & Assert
+        expect(fn () => $change($planId))->toThrow(QueryException::class, 'saas_plans');
+    })->with([
+        'switched off' => [fn (int $planId) => DB::table('plan_feature_templates')->where('saas_plan_id', $planId)->update(['enabled' => false])],
+        'one added' => [fn (int $planId) => DB::table('plan_feature_templates')->insert(['saas_plan_id' => $planId, 'feature_code' => 'module.gas_supply'])],
+    ]);
+});
