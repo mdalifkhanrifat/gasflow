@@ -17,6 +17,8 @@ use App\Http\Controllers\Subscriptions\FeatureController;
 use App\Http\Controllers\Subscriptions\PlanController;
 use App\Http\Controllers\Subscriptions\PlanStatusController;
 use App\Http\Controllers\Subscriptions\PlanTemplateController;
+use App\Http\Controllers\Subscriptions\PlanVersionController;
+use App\Http\Controllers\Subscriptions\PlanVersionStatusController;
 use App\Http\Controllers\Tenancy\AccessGrantController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
 use App\Http\Controllers\Tenancy\BuildingMembershipController;
@@ -73,11 +75,15 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::get('features', [FeatureController::class, 'index'])->name('api.features.index');
         Route::get('plans', [PlanController::class, 'index'])->name('api.plans.index');
         Route::post('plans', [PlanController::class, 'store'])->name('api.plans.store');
-        Route::where(['plan' => '[A-Z0-9_]+'])->group(function (): void {
+        Route::where(['plan' => '[A-Z0-9_]+', 'version' => '[0-9]+'])->group(function (): void {
             Route::get('plans/{plan}', [PlanController::class, 'show'])->name('api.plans.show');
             Route::put('plans/{plan}', [PlanController::class, 'update'])->name('api.plans.update');
             Route::put('plans/{plan}/status', [PlanStatusController::class, 'update'])->name('api.plans.status.update');
             Route::put('plans/{plan}/templates', [PlanTemplateController::class, 'update'])->name('api.plans.templates.update');
+            Route::post('plans/{plan}/versions', [PlanVersionController::class, 'store'])->name('api.plans.versions.store');
+            Route::put('plans/{plan}/versions/{version}', [PlanVersionController::class, 'update'])->name('api.plans.versions.update');
+            Route::delete('plans/{plan}/versions/{version}', [PlanVersionController::class, 'destroy'])->name('api.plans.versions.destroy');
+            Route::put('plans/{plan}/versions/{version}/status', [PlanVersionStatusController::class, 'update'])->name('api.plans.versions.status.update');
         });
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
