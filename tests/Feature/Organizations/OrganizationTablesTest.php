@@ -8,6 +8,7 @@
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\TestRecords;
 
 describe('lifecycle registration', function () {
@@ -33,8 +34,8 @@ describe('lifecycle registration', function () {
 
 describe('organizations', function () {
     it('start pending, in Bangla, with optional location tracking', function () {
-        // Arrange
-        $id = TestRecords::organization();
+        // Arrange: a row with only what it needs (the helper makes active ones, as the app does)
+        $id = DB::table('organizations')->insertGetId(['public_id' => strtolower((string) Str::ulid()), 'code' => 'ORG-NEW', 'name' => 'New', 'organization_type' => 'gas_vendor']);
 
         // Act
         $organization = DB::table('organizations')->find($id);

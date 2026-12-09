@@ -248,7 +248,7 @@ describe('saas invoice amounts', function () {
         $operator->beginTransaction();
         actAsPlatformAdmin($operator);
         $organizationId = $operator->table('organizations')->insertGetId(
-            ['public_id' => strtolower((string) Str::ulid()), 'code' => 'ORG-OVR-INV', 'name' => 'Override org', 'organization_type' => 'management'],
+            ['public_id' => strtolower((string) Str::ulid()), 'code' => 'ORG-OVR-INV', 'name' => 'Override org', 'organization_type' => 'management', 'status' => 'active'],
         );
         setDatabaseContext(['organization_id' => $organizationId], $operator);
         $buildingId = $operator->table('buildings')->insertGetId(

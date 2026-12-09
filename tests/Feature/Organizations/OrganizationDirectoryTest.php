@@ -88,7 +88,7 @@ describe('the directory', function () {
         expect($rows)->toHaveCount(1)
             ->and($rows[0])->toMatchArray([
                 'id' => $publicId,
-                'code' => 'PADMA', 'name' => 'Padma Gas', 'organization_type' => 'building_owner', 'status' => 'pending',
+                'code' => 'PADMA', 'name' => 'Padma Gas', 'organization_type' => 'building_owner', 'status' => 'active',
                 'member_count' => 1, 'building_count' => 2,
             ])
             ->and($rows[0]['created_at'])->toBeString();
@@ -116,7 +116,7 @@ describe('the directory', function () {
         browseOrganizationDirectoryAs(organizationDirectoryStaff());
 
         // Act
-        $codes = listedDirectoryCodes('?filter[organization_type]=building_owner&filter[status]=pending');
+        $codes = listedDirectoryCodes('?filter[organization_type]=building_owner&filter[status]=active');
 
         // Assert
         expect($codes)->toBe(['OWNER']);
@@ -172,7 +172,7 @@ describe('the directory', function () {
         // Assert
         expect($summary)->toBe([
             'organizations' => 3,
-            'statuses' => ['pending' => 2, 'suspended' => 1],
+            'statuses' => ['active' => 2, 'suspended' => 1],
             'members' => 2,
             'buildings' => 1,
         ]);

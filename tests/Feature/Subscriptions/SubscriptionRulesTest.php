@@ -297,3 +297,26 @@ describe('the dates of a building subscription', function () {
         'grace expired' => ['grace', 'expired', false],
     ]);
 });
+
+describe('a new subscription', function () {
+    it('is only for a building of an active organization', function (string $status) {
+        // Arrange
+        $buildingId = TestRecords::building(TestRecords::organization(['status' => $status]));
+
+        // Act & Assert
+        expect(fn () => TestRecords::buildingSubscription(['building_id' => $buildingId]))
+            ->toThrow(QueryException::class, "is {$status}: its buildings take no new subscription");
+    })->with(['pending', 'suspended', 'closed']);
+
+    it('leaves a running one alone when the organization is suspended', function () {
+        // Arrange
+        $organizationId = TestRecords::organization();
+        $subscriptionId = TestRecords::buildingSubscription(['building_id' => TestRecords::building($organizationId), 'status' => 'active']);
+
+        // Act
+        DB::table('organizations')->where('id', $organizationId)->update(['status' => 'suspended']);
+
+        // Assert
+        expect(DB::table('building_subscriptions')->where('id', $subscriptionId)->value('is_active'))->toBeTrue();
+    });
+});

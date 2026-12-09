@@ -66,7 +66,7 @@ describe('the organization directory', function () {
         // Assert
         expect($row)->not->toBeNull()
             ->and([$row->code, $row->name, $row->organization_type, $row->status])
-            ->toBe(['PADMA-GAS', 'Padma Gas', 'building_owner', 'pending'])
+            ->toBe(['PADMA-GAS', 'Padma Gas', 'building_owner', 'active'])
             ->and($row->created_at)->not->toBeNull();
     });
 

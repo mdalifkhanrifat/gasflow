@@ -24,6 +24,7 @@ final class TestRecords
             'code' => 'ORG-'.Str::upper(Str::random(8)),
             'name' => 'Northstar Gas Services',
             'organization_type' => 'gas_vendor',
+            'status' => 'active',
             ...$overrides,
         ]);
     }
