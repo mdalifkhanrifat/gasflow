@@ -3,6 +3,8 @@
 namespace App\Models\Subscriptions;
 
 use App\Models\Concerns\HasLifecycle;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -62,5 +64,18 @@ class PlanVersion extends Model
     public function subscriptions(): HasMany
     {
         return $this->hasMany(BuildingSubscription::class);
+    }
+
+    /**
+     * Versions as a reader sees them (D75-7): drafts only for a catalogue manager.
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function visibleTo(Builder $query, bool $managesCatalogue): void
+    {
+        if (! $managesCatalogue) {
+            $query->where($query->qualifyColumn('status'), '<>', 'draft');
+        }
     }
 }

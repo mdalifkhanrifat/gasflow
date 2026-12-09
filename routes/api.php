@@ -13,6 +13,8 @@ use App\Http\Controllers\Lifecycle\StatusCatalogueController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryBuildingController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryController;
+use App\Http\Controllers\Subscriptions\FeatureController;
+use App\Http\Controllers\Subscriptions\PlanController;
 use App\Http\Controllers\Tenancy\AccessGrantController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
 use App\Http\Controllers\Tenancy\BuildingMembershipController;
@@ -64,6 +66,11 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::get('platform/organizations', [OrganizationDirectoryController::class, 'index'])->name('api.platform.organizations.index');
         Route::get('platform/organizations/{organization}/buildings', [OrganizationDirectoryBuildingController::class, 'index'])
             ->name('api.platform.organizations.buildings.index');
+
+        // The plan catalogue (D75): offered plans for every signed-in user, drafts and writes for the platform.
+        Route::get('features', [FeatureController::class, 'index'])->name('api.features.index');
+        Route::get('plans', [PlanController::class, 'index'])->name('api.plans.index');
+        Route::get('plans/{plan}', [PlanController::class, 'show'])->where('plan', '[A-Z0-9_]+')->name('api.plans.show');
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
         Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');

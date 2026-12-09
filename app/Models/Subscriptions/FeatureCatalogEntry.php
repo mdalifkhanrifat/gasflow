@@ -3,6 +3,7 @@
 namespace App\Models\Subscriptions;
 
 use App\Models\Concerns\HasLifecycle;
+use App\Models\Concerns\HasTranslations;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class FeatureCatalogEntry extends Model
 {
-    use HasLifecycle;
+    use HasLifecycle, HasTranslations;
 
     public $incrementing = false;
 
