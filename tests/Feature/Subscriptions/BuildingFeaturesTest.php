@@ -20,7 +20,7 @@ function entitledBuilding(array $features = ['module.billing', 'module.gas_suppl
 {
     $organizationId = TestRecords::organization();
     $buildingId = TestRecords::building($organizationId);
-    $versionId = TestRecords::activePlanVersion(null, '2026-01-01', $features);
+    $versionId = TestRecords::activePlanVersion(null, '2026-01-01', $features, ['trial_days' => 14]);
     $subscriptionId = TestRecords::buildingSubscription(['building_id' => $buildingId, 'plan_version_id' => $versionId, 'status' => 'active', ...$subscription]);
 
     return ['organization' => $organizationId, 'building' => $buildingId, 'version' => $versionId, 'subscription' => $subscriptionId];

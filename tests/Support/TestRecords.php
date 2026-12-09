@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use App\Models\User;
+use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -217,34 +218,80 @@ final class TestRecords
     }
 
     /**
-     * A new building's subscription to a new offered plan version, starting
-     * now. A status other than trial or active is reached through the
-     * enforced transitions (V7.37): past_due and grace from active,
-     * cancelled and expired from trial.
+     * A new building's subscription to a new offered plan version (14 trial
+     * days, monthly), starting now, with the dates its status needs (V7.40):
+     * a trial ends after the version's trial days, a running one gets a
+     * current period of the version's interval (from the given start, on the
+     * building's calendar). Without a status it is a trial when the version
+     * has trial days, else active. A status other than trial or active is
+     * reached through the enforced transitions (V7.37): past_due and grace
+     * (with its end) from active, cancelled and expired from the first status
+     * (cancel and end times stamped by the database).
      *
      * @param  array<string, mixed>  $overrides
      */
     public static function buildingSubscription(array $overrides = []): int
     {
-        $status = $overrides['status'] ?? 'trial';
+        $buildingId = $overrides['building_id'] ?? self::building();
+        $versionId = $overrides['plan_version_id'] ?? self::activePlanVersion(overrides: ['trial_days' => 14]);
+        $trialDays = (int) DB::table('plan_versions')->where('id', $versionId)->value('trial_days');
+        $status = $overrides['status'] ?? ($trialDays > 0 ? 'trial' : 'active');
+        $first = match (true) {
+            in_array($status, ['active', 'past_due', 'grace'], true) => 'active',
+            in_array($status, ['cancelled', 'expired'], true) => $trialDays > 0 ? 'trial' : 'active',
+            default => $status,
+        };
+        $startsAt = self::moment($overrides['starts_at'] ?? now());
+        $dates = [];
+        if ($first === 'trial') {
+            $dates['trial_ends_at'] = self::onBuildingCalendar($buildingId, $startsAt, max($trialDays, 1).' days');
+        } else {
+            $periodStart = self::moment($overrides['current_period_start'] ?? $startsAt);
+            $interval = DB::table('plan_versions')->where('id', $versionId)->value('billing_interval') === 'yearly' ? '1 year' : '1 month';
+            $dates['current_period_start'] = $periodStart;
+            $dates['current_period_end'] = self::onBuildingCalendar($buildingId, $periodStart, $interval);
+        }
+
         $id = (int) DB::table('building_subscriptions')->insertGetId([
-            'building_id' => self::building(),
-            'plan_version_id' => self::activePlanVersion(),
-            'starts_at' => now(),
+            'building_id' => $buildingId,
+            'plan_version_id' => $versionId,
+            ...$dates,
             ...$overrides,
-            'status' => in_array($status, ['active', 'past_due', 'grace'], true) ? 'active' : 'trial',
+            'starts_at' => $startsAt,
+            'status' => $first,
         ]);
         $path = match ($status) {
-            'past_due' => ['past_due'],
-            'grace' => ['past_due', 'grace'],
-            'cancelled', 'expired' => [$status],
+            'past_due' => [['status' => 'past_due']],
+            'grace' => [['status' => 'past_due'], ['status' => 'grace', 'grace_ends_at' => now()->addDays(7)]],
+            'cancelled', 'expired' => [['status' => $status]],
             default => [],
         };
-        foreach ($path as $next) {
-            DB::table('building_subscriptions')->where('id', $id)->update(['status' => $next]);
+        foreach ($path as $change) {
+            DB::table('building_subscriptions')->where('id', $id)->update($change);
         }
 
         return $id;
+    }
+
+    /**
+     * The moment the given span after $from falls on, counted on the
+     * building's own calendar (as the subscription rules count it).
+     */
+    public static function onBuildingCalendar(int $buildingId, string $from, string $span): string
+    {
+        return (string) DB::scalar(
+            'select ((?::timestamptz at time zone b.timezone) + ?::interval) at time zone b.timezone from buildings b where b.id = ?',
+            [$from, $span, $buildingId],
+        );
+    }
+
+    /**
+     * A moment as PostgreSQL reads it, to the microsecond and with its
+     * offset, so a date computed from it matches exactly.
+     */
+    private static function moment(mixed $value): string
+    {
+        return $value instanceof DateTimeInterface ? $value->format('Y-m-d H:i:s.uP') : (string) $value;
     }
 
     /**

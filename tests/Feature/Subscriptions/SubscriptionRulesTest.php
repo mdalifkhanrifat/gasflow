@@ -11,9 +11,40 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\TestRecords;
 
+/**
+ * Moves a subscription to the status with the dates that status needs
+ * (V7.40): a first period when a trial becomes active, a grace end in grace,
+ * none after it.
+ */
 function moveSubscription(int $subscriptionId, string $status): void
 {
-    DB::table('building_subscriptions')->where('id', $subscriptionId)->update(['status' => $status]);
+    $row = DB::table('building_subscriptions')->where('id', $subscriptionId)->first();
+    $dates = match (true) {
+        $status === 'active' && $row->current_period_start === null => [
+            'current_period_start' => $row->starts_at,
+            'current_period_end' => TestRecords::onBuildingCalendar($row->building_id, $row->starts_at, '1 month'),
+        ],
+        $status === 'grace' => ['grace_ends_at' => now()->addDays(7)],
+        $row->status === 'grace' && $status === 'active' => ['grace_ends_at' => null],
+        default => [],
+    };
+    DB::table('building_subscriptions')->where('id', $subscriptionId)->update(['status' => $status, ...$dates]);
+}
+
+/**
+ * A subscription row straight in the table (no helper defaults), on a new
+ * building and a new offered monthly version with the given trial days.
+ *
+ * @param  array<string, mixed>  $row
+ */
+function rawSubscription(array $row, int $trialDays = 14, string $interval = 'monthly'): int
+{
+    return (int) DB::table('building_subscriptions')->insertGetId([
+        'building_id' => TestRecords::building(),
+        'plan_version_id' => TestRecords::activePlanVersion(overrides: ['trial_days' => $trialDays, 'billing_interval' => $interval]),
+        'starts_at' => '2026-12-01 00:00:00+06',
+        ...$row,
+    ]);
 }
 
 describe('a building subscription', function () {
@@ -80,16 +111,17 @@ describe('a building subscription', function () {
         'start' => ['starts_at', fn () => '2026-03-01 00:00:00+06'],
     ]);
 
-    it('changes its period while it runs', function (string $status) {
+    it('moves on to its next period while it runs', function (string $status) {
         // Arrange
-        $id = TestRecords::buildingSubscription(['status' => $status, 'current_period_start' => '2026-12-01 00:00:00+06']);
+        $id = TestRecords::buildingSubscription(['status' => $status, 'starts_at' => '2026-12-01 00:00:00+06']);
 
         // Act
-        DB::table('building_subscriptions')->where('id', $id)->update(['current_period_end' => '2027-01-01 00:00:00+06']);
+        DB::table('building_subscriptions')->where('id', $id)
+            ->update(['current_period_start' => '2027-01-01 00:00:00+06', 'current_period_end' => '2027-02-01 00:00:00+06']);
 
         // Assert
-        expect(DB::table('building_subscriptions')->where('id', $id)->value('current_period_end'))->toStartWith('2026-12-31 18:00:00');
-    })->with(['trial', 'active', 'past_due', 'grace']);
+        expect(DB::table('building_subscriptions')->where('id', $id)->value('current_period_end'))->toStartWith('2027-01-31 18:00:00');
+    })->with(['active', 'past_due', 'grace']);
 
     it('keeps its dates once ended', function (string $status, string $column, mixed $value) {
         // Arrange
@@ -143,5 +175,125 @@ describe('a building subscription', function () {
     })->with([
         'first day in Dhaka, day before in UTC' => ['2026-06-01', null, '2026-06-01 00:30:00+06'],
         'last day of the version in Dhaka' => ['2026-01-01', '2026-06-30', '2026-06-30 23:59:00+06'],
+    ]);
+});
+
+describe('the dates of a building subscription', function () {
+    it('give a trial its end', function (array $row) {
+        // Arrange: a trial with no end, or one ending before it starts
+
+        // Act & Assert
+        expect(fn () => rawSubscription(['status' => 'trial', ...$row]))
+            ->toThrow(QueryException::class, 'ck_building_subscriptions_dates_match_status');
+    })->with([
+        'no end' => [[]],
+        'end before the start' => [['trial_ends_at' => '2026-11-30 00:00:00+06']],
+    ]);
+
+    it('allow a trial only on a version with trial days', function () {
+        // Arrange: a version without trial days
+
+        // Act & Assert
+        expect(fn () => rawSubscription(['status' => 'trial', 'trial_ends_at' => '2026-12-05 00:00:00+06'], trialDays: 0))
+            ->toThrow(QueryException::class, 'has no trial days');
+    });
+
+    it('end a trial within the version\'s trial days', function () {
+        // Arrange: 14 trial days from 1 December end on 15 December
+
+        // Act & Assert
+        expect(fn () => rawSubscription(['status' => 'trial', 'trial_ends_at' => '2026-12-15 00:00:01+06']))
+            ->toThrow(QueryException::class, 'The trial ends after the 14 trial days');
+    });
+
+    it('take a trial of the full trial days', function () {
+        // Arrange: the last moment of the 14 days
+
+        // Act
+        $id = rawSubscription(['status' => 'trial', 'trial_ends_at' => '2026-12-15 00:00:00+06']);
+
+        // Assert
+        expect(DB::table('building_subscriptions')->where('id', $id)->value('status'))->toBe('trial');
+    });
+
+    it('give a running subscription its current period', function () {
+        // Arrange: active with no period
+
+        // Act & Assert
+        expect(fn () => rawSubscription(['status' => 'active']))
+            ->toThrow(QueryException::class, 'ck_building_subscriptions_dates_match_status');
+    });
+
+    it('make a period last exactly the plan\'s interval', function (string $interval, string $end) {
+        // Arrange: a period from 1 December on the building's calendar
+
+        // Act & Assert
+        expect(fn () => rawSubscription(['status' => 'active', 'current_period_start' => '2026-12-01 00:00:00+06', 'current_period_end' => $end], interval: $interval))
+            ->toThrow(QueryException::class, "A {$interval} period of");
+    })->with([
+        'monthly, 400 days' => ['monthly', '2028-01-05 00:00:00+06'],
+        'monthly, ten years' => ['monthly', '2036-12-01 00:00:00+06'],
+        'yearly, one month' => ['yearly', '2027-01-01 00:00:00+06'],
+    ]);
+
+    it('take a period of one interval on the building\'s calendar', function (string $interval, string $end) {
+        // Arrange: a period from 1 December, Dhaka time
+
+        // Act
+        $id = rawSubscription(['status' => 'active', 'current_period_start' => '2026-12-01 00:00:00+06', 'current_period_end' => $end], interval: $interval);
+
+        // Assert
+        expect(DB::table('building_subscriptions')->where('id', $id)->value('status'))->toBe('active');
+    })->with([
+        'monthly' => ['monthly', '2027-01-01 00:00:00+06'],
+        'yearly' => ['yearly', '2027-12-01 00:00:00+06'],
+    ]);
+
+    it('refuse a period that starts before the subscription', function () {
+        // Arrange: a period from 1 November for a subscription from 1 December
+
+        // Act & Assert
+        expect(fn () => rawSubscription(['status' => 'active', 'current_period_start' => '2026-11-01 00:00:00+06', 'current_period_end' => '2026-12-01 00:00:00+06']))
+            ->toThrow(QueryException::class, 'The current period starts before the subscription');
+    });
+
+    it('keep a grace end to grace', function (string $status, array $change) {
+        // Arrange
+        $id = TestRecords::buildingSubscription(['status' => $status]);
+
+        // Act & Assert
+        expect(fn () => DB::table('building_subscriptions')->where('id', $id)->update($change))
+            ->toThrow(QueryException::class, 'ck_building_subscriptions_dates_match_status');
+    })->with([
+        'grace end while active' => ['active', ['grace_ends_at' => '2027-01-08 00:00:00+06']],
+        'grace without its end' => ['past_due', ['status' => 'grace']],
+        'back to active keeping the grace end' => ['grace', ['status' => 'active']],
+    ]);
+
+    it('refuse an end time while it runs', function (string $column) {
+        // Arrange
+        $id = TestRecords::buildingSubscription(['status' => 'active']);
+
+        // Act & Assert
+        expect(fn () => DB::table('building_subscriptions')->where('id', $id)->update([$column => now()]))
+            ->toThrow(QueryException::class, 'ck_building_subscriptions_dates_match_status');
+    })->with(['cancelled_at', 'ended_at']);
+
+    it('are stamped when it ends', function (string $from, string $status, bool $cancelled) {
+        // Arrange
+        $id = TestRecords::buildingSubscription(['status' => $from]);
+
+        // Act
+        DB::table('building_subscriptions')->where('id', $id)->update(['status' => $status]);
+
+        // Assert
+        $row = DB::table('building_subscriptions')->where('id', $id)->first();
+        expect($row->ended_at)->not->toBeNull()
+            ->and($row->cancelled_at !== null)->toBe($cancelled);
+    })->with([
+        'trial cancelled' => ['trial', 'cancelled', true],
+        'active cancelled' => ['active', 'cancelled', true],
+        'trial expired' => ['trial', 'expired', false],
+        'grace expired' => ['grace', 'expired', false],
     ]);
 });

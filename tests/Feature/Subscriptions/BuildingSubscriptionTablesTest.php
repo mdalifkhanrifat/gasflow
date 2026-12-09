@@ -60,7 +60,8 @@ describe('building subscriptions', function () {
         $id = TestRecords::buildingSubscription(['status' => $status === 'grace' ? 'past_due' : 'active']);
 
         // Act
-        DB::table('building_subscriptions')->where('id', $id)->update(['status' => $status]);
+        DB::table('building_subscriptions')->where('id', $id)
+            ->update(['status' => $status, ...($status === 'grace' ? ['grace_ends_at' => now()->addDays(7)] : [])]);
 
         // Assert
         expect(DB::table('building_subscriptions')->where('id', $id)->value('is_active'))->toBeTrue();
@@ -79,10 +80,11 @@ describe('building subscriptions', function () {
 
     it('refuse a period that does not end after it starts', function () {
         // Arrange
-        $row = ['current_period_start' => '2026-02-01 00:00:00+06', 'current_period_end' => '2026-02-01 00:00:00+06'];
+        $row = ['status' => 'active', 'starts_at' => '2026-02-01 00:00:00+06',
+            'current_period_start' => '2026-02-01 00:00:00+06', 'current_period_end' => '2026-02-01 00:00:00+06'];
 
-        // Act & Assert
-        expect(fn () => TestRecords::buildingSubscription($row))->toThrow(QueryException::class, 'ck_building_subscriptions_period');
+        // Act & Assert: the period rule (V7.40) speaks before the older CHECK
+        expect(fn () => TestRecords::buildingSubscription($row))->toThrow(QueryException::class, 'A monthly period of');
     });
 });
 
@@ -260,7 +262,8 @@ describe('saas invoice amounts', function () {
         $operator->table('plan_features')->insert(['plan_version_id' => $versionId, 'feature_code' => 'module.billing']);
         $operator->table('plan_versions')->where('id', $versionId)->update(['status' => 'active']);
         $subscriptionId = $operator->table('building_subscriptions')->insertGetId(
-            ['building_id' => $buildingId, 'plan_version_id' => $versionId, 'starts_at' => now()],
+            ['building_id' => $buildingId, 'plan_version_id' => $versionId, 'status' => 'active', 'starts_at' => '2026-12-01 00:00:00+06',
+                'current_period_start' => '2026-12-01 00:00:00+06', 'current_period_end' => '2027-01-01 00:00:00+06'],
         );
         $invoiceId = $operator->table('saas_invoices')->insertGetId(
             ['building_subscription_id' => $subscriptionId, 'invoice_no' => 'SINV-OVR-1', 'subtotal' => 1500, 'total' => 1500, 'issued_at' => now()],
