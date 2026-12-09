@@ -242,3 +242,68 @@ describe('the features of a plan version', function () {
             ->toThrow(QueryException::class, 'ck_plan_features_limit_value');
     });
 });
+
+describe('the number and end of a plan version', function () {
+    it('number a new version above its plan\'s latest', function (int $number) {
+        // Arrange: version 5 of a plan
+        $planId = (int) DB::table('plan_versions')->where('id', TestRecords::planVersion(null, '2026-01-01', ['version_no' => 5, 'effective_to' => '2026-06-30']))->value('saas_plan_id');
+
+        // Act & Assert
+        expect(fn () => TestRecords::planVersion($planId, '2026-07-01', ['version_no' => $number]))
+            ->toThrow(QueryException::class, "is numbered {$number}, not above its latest version 5");
+    })->with([3, 5]);
+
+    it('let a yearly version share the number of a monthly one', function () {
+        // Arrange: monthly version 1
+        $planId = (int) DB::table('plan_versions')->where('id', TestRecords::planVersion(null, '2026-01-01', ['version_no' => 1]))->value('saas_plan_id');
+
+        // Act
+        $yearly = TestRecords::planVersion($planId, '2026-01-01', ['version_no' => 1, 'billing_interval' => 'yearly']);
+
+        // Assert
+        expect(DB::table('plan_versions')->where('id', $yearly)->value('version_no'))->toBe(1);
+    });
+
+    it('keep its number even as a draft', function () {
+        // Arrange
+        $versionId = TestRecords::planVersion();
+
+        // Act & Assert
+        expect(fn () => DB::table('plan_versions')->where('id', $versionId)->update(['version_no' => 9]))
+            ->toThrow(QueryException::class, 'version_no can no longer change');
+    });
+
+    it('never end before one of its subscribers starts', function () {
+        // Arrange: a subscriber from 1 June (Dhaka)
+        $versionId = TestRecords::activePlanVersion(null, '2026-01-01');
+        TestRecords::buildingSubscription(['plan_version_id' => $versionId, 'status' => 'active', 'starts_at' => '2026-06-01 00:00:00+06']);
+
+        // Act & Assert
+        expect(fn () => DB::table('plan_versions')->where('id', $versionId)->update(['effective_to' => '2026-05-31']))
+            ->toThrow(QueryException::class, 'cannot end on 2026-05-31: a subscription to it starts on 2026-06-01');
+    });
+
+    it('end on the day its last subscriber starts', function () {
+        // Arrange
+        $versionId = TestRecords::activePlanVersion(null, '2026-01-01');
+        TestRecords::buildingSubscription(['plan_version_id' => $versionId, 'status' => 'active', 'starts_at' => '2026-06-01 00:00:00+06']);
+
+        // Act
+        DB::table('plan_versions')->where('id', $versionId)->update(['effective_to' => '2026-06-01']);
+
+        // Assert
+        expect(DB::table('plan_versions')->where('id', $versionId)->value('effective_to'))->toBe('2026-06-01');
+    });
+
+    it('retire with running subscribers, who keep their price', function () {
+        // Arrange
+        $versionId = TestRecords::activePlanVersion();
+        $subscriptionId = TestRecords::buildingSubscription(['plan_version_id' => $versionId, 'status' => 'active']);
+
+        // Act
+        movePlanVersion($versionId, 'retired');
+
+        // Assert
+        expect(DB::table('building_subscriptions')->where('id', $subscriptionId)->value('is_active'))->toBeTrue();
+    });
+});
