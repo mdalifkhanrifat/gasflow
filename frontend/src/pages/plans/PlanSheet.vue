@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Archive, PencilLine, Send } from '@lucide/vue';
+import { Archive, PencilLine, Plus, Send, Trash2 } from '@lucide/vue';
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import ConfirmDialog from '@/components/app/forms/ConfirmDialog.vue';
 import FormDialog from '@/components/app/forms/FormDialog.vue';
@@ -7,12 +7,15 @@ import StatusBadge from '@/components/app/StatusBadge.vue';
 import { useLocale } from '@/composables/useLocale';
 import { formatNumber } from '@/lib/format';
 import PlanVersionItem from './PlanVersionItem.vue';
+import VersionDialog from './VersionDialog.vue';
 import {
     billingIntervals,
     type Feature,
     type Plan,
+    type PlanVersion,
     planUrl,
     textIn,
+    versionUrl,
 } from './plans';
 import { usePlanWrites } from './usePlanWrites';
 
@@ -28,6 +31,7 @@ const emit = defineEmits<{ changed: [plan: Plan]; editNames: [plan: Plan] }>();
 const { t, locale } = useLocale();
 const dialog = useTemplateRef('dialog');
 const confirm = useTemplateRef('confirm');
+const versionDialog = useTemplateRef('versionDialog');
 const { busy, write } = usePlanWrites((plan) => emit('changed', plan));
 const chosenDefaults = ref<string[]>([]);
 
@@ -36,6 +40,12 @@ const groups = computed(() =>
         interval,
         versions: (props.plan?.versions ?? []).filter(
             (version) => version.billing_interval === interval,
+        ),
+        // One draft per interval at a time: edit it rather than open another.
+        hasDraft: (props.plan?.versions ?? []).some(
+            (version) =>
+                version.billing_interval === interval &&
+                version.status === 'draft',
         ),
     })),
 );
@@ -93,6 +103,40 @@ async function moveTo(status: 'active' | 'retired'): Promise<void> {
         { status },
         t(`plans.move.${status}.done`),
     );
+}
+
+// Offer or retire a version, or discard a draft, after asking.
+async function changeVersion(
+    version: PlanVersion,
+    change: 'active' | 'retired' | 'discard',
+): Promise<void> {
+    const plan = props.plan;
+    if (
+        !plan ||
+        !(await confirm.value?.ask({
+            title: t(`plans.version.${change}.title`).replace(
+                '{number}',
+                formatNumber(version.version_no, locale.value),
+            ),
+            message: t(`plans.version.${change}.message`),
+            confirm: t(`plans.version.${change}.confirm`),
+            danger: change !== 'active',
+        }))
+    ) {
+        return;
+    }
+    await (change === 'discard'
+        ? write(
+              versionUrl(plan, version),
+              {},
+              t('plans.version.discard.done'),
+              'DELETE',
+          )
+        : write(
+              versionUrl(plan, version, '/status'),
+              { status: change },
+              t(`plans.version.${change}.done`),
+          ));
 }
 
 async function saveDefaults(): Promise<void> {
@@ -180,19 +224,77 @@ defineExpose({ open });
                 class="mb-5"
                 :aria-labelledby="`plan-versions-${group.interval}`"
             >
-                <h3
-                    :id="`plan-versions-${group.interval}`"
-                    class="mb-2 font-semibold"
+                <div
+                    class="mb-2 flex flex-wrap items-center justify-between gap-2"
                 >
-                    {{ t(`plans.interval.${group.interval}`) }}
-                </h3>
+                    <h3
+                        :id="`plan-versions-${group.interval}`"
+                        class="font-semibold"
+                    >
+                        {{ t(`plans.interval.${group.interval}`) }}
+                    </h3>
+                    <button
+                        v-if="
+                            canManage &&
+                            plan.status !== 'retired' &&
+                            !group.hasDraft
+                        "
+                        type="button"
+                        class="ui-button"
+                        @click="versionDialog?.openNew(group.interval)"
+                    >
+                        <Plus />
+                        {{ t('plans.version.new') }}
+                    </button>
+                </div>
                 <ul v-if="group.versions.length" class="grid gap-2">
                     <PlanVersionItem
                         v-for="version in group.versions"
                         :key="version.id"
                         :version="version"
                         :features="features"
-                    />
+                    >
+                        <template
+                            v-if="canManage && version.status === 'draft'"
+                        >
+                            <button
+                                type="button"
+                                class="ui-button"
+                                @click="versionDialog?.openDraft(version)"
+                            >
+                                <PencilLine />
+                                {{ t('plans.version.edit') }}
+                            </button>
+                            <button
+                                type="button"
+                                class="ui-button ui-button-primary"
+                                :disabled="busy"
+                                @click="changeVersion(version, 'active')"
+                            >
+                                <Send />
+                                {{ t('plans.version.active.confirm') }}
+                            </button>
+                            <button
+                                type="button"
+                                class="ui-button"
+                                :disabled="busy"
+                                @click="changeVersion(version, 'discard')"
+                            >
+                                <Trash2 />
+                                {{ t('plans.version.discard.confirm') }}
+                            </button>
+                        </template>
+                        <button
+                            v-else-if="canManage && version.status === 'active'"
+                            type="button"
+                            class="ui-button"
+                            :disabled="busy"
+                            @click="changeVersion(version, 'retired')"
+                        >
+                            <Archive />
+                            {{ t('plans.version.retired.confirm') }}
+                        </button>
+                    </PlanVersionItem>
                 </ul>
                 <p v-else class="text-sm text-ink-muted">
                     {{ t('plans.no_versions') }}
@@ -258,5 +360,12 @@ defineExpose({ open });
             </div>
         </template>
     </FormDialog>
+    <VersionDialog
+        v-if="canManage && plan"
+        ref="versionDialog"
+        :plan="plan"
+        :features="features"
+        @changed="emit('changed', $event)"
+    />
     <ConfirmDialog ref="confirm" title-id="plan-confirm-title" />
 </template>
