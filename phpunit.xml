@@ -21,6 +21,8 @@
         </include>
     </source>
     <php>
+        <!-- The whole suite runs in one process; requests keep the 256M of docker/php/conf.d/gasflow.ini. -->
+        <ini name="memory_limit" value="1G"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
