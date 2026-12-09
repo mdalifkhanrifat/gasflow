@@ -632,7 +632,17 @@ and it never changes once saved.
   generic `requireFeature()`. Phase 5C (V7.38, D73-5, D74): `000134` ended
   access sessions stay ended, `000135` the integrity task
   `adopt_integrity_task()` and the idle sweep
-  `expire_idle_access_sessions(idle)`.
+  `expire_idle_access_sessions(idle)`. Phase 5D-0 (V7.40, D75): `000138` the
+  generic `stampWhenStatus()`, `000139` subscription dates match the status
+  (trial within the version's trial days, period = the plan's interval on the
+  building's calendar, cancel/end times stamped and written once), `000140`
+  plan versions numbered upwards and never ended before a subscriber's start,
+  `000141` new subscriptions only for active organizations, `000142` a
+  retired plan's templates frozen, `000143` the plan catalogue under
+  row-level security (not-draft plans and versions for any signed-in user,
+  drafts and templates for `platform.catalogue.manage`; listed in
+  `Tests\Support\RowLevelSecurity::CATALOGUE_POLICIES`, outside the
+  two-tenant checks).
 - Data every environment needs (statuses, catalogues, permissions, system
   roles) is seeded by a migration. Laravel seeders are for development and
   demo data only, and they write tenant rows in each organization's context
@@ -679,6 +689,12 @@ and it never changes once saved.
   `LifecycleSchema::writeOnce('idempotency_keys', ['response_code', 'response_body'])`.
   It creates `trg_<table>_write_once_<name>`; only the maintenance override
   may still correct them (V7.24).
+- A time a row gets when it reaches a status (a subscription's
+  `cancelled_at`, `ended_at`) gets
+  `LifecycleSchema::stampWhenStatus('building_subscriptions', 'ended_at', ['cancelled', 'expired'])`:
+  on INSERT or a status change into one of them, an empty column gets
+  `now()`; a value the caller gives is kept. Pair it with `writeOnce()`. It
+  creates `trg_<table>_stamp_<column>` (V7.40).
 - "Done by" columns (an audit actor, later an approver or the person who
   invited or granted) come from the request:
   `LifecycleSchema::actorFromContext('audit_logs', 'actor_user_id')`. Left
