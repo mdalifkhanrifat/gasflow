@@ -317,7 +317,18 @@ context; `summary.statuses` counts the whole platform; one building's history
 is `filter[building]=<public id>`) and `GET /api/v1/subscriptions` (the context
 organization, `subscription.view`) share `BuildingSubscriptionResource`; the
 owner is only in the platform's answer. `Policies/Subscriptions/BuildingSubscriptionPolicy`:
-`viewAny` (owner, in context) and `viewPlatform`.
+`viewAny` (owner, in context), `viewPlatform` and `manage`. Writes
+(`platform.subscription.manage`, `Actions/Subscriptions/ManageSubscriptions`;
+the building comes from the read-only `Models/Subscriptions/SubscriptionBuilding`
+over the lookup): `POST /platform/subscriptions` {building, plan_version_id,
+skip_trial} starts a trial for the version's trial days or one active period;
+`PUT …/{id}/status` moves by hand along the catalogue's transitions (D75-2: a
+trial becoming active starts its period, grace needs `grace_ends_at`, back to
+active drops it; cancel/end times are the database's); `PUT …/{id}/renewal`
+{cancel_at_period_end}; `POST …/{id}/plan-change` {plan_version_id} cancels and
+starts the new version active now in one transaction (D75-3). Dates are moved
+on the building's calendar and written back in the app's timezone (timestamps
+are written without their offset). Every answer is the platform listing's row.
 
 Authorization (design 01 §12.2, V7.30, D62): `permissions.code` is the
 capability key and `role_permissions` (seeded by migration, read-only at
