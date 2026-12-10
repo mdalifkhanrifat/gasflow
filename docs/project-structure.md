@@ -1025,6 +1025,11 @@ it once at start-up. Show a record status with
 `<StatusBadge entity="invoices" :value="row.status" />`: pages keep only the
 status code, never a label or color. A new status or a changed tone is a
 `status_definitions` row; `config/status.ts` maps each tone to its colors.
+Beside the statuses the same answer gives `transitions`, the moves the
+database enforces (`{ entity: { from: [to, ...] } }`,
+`StatusRegistry::transitionsToArray()`): a status dialog offers
+`useStatusCatalogue().nextStatuses(entity, from)` and never keeps its own
+copy of the rules.
 `components/ui/UiBadge.vue` is the plain colored badge for anything that is
 not a record status, such as a count.
 
@@ -1101,7 +1106,9 @@ the user's own organizations (`OrganizationsListing.vue`) and, for
 only for someone who may open both). The directory's own table source reads
 the page and its `summary` (the `StatCard` figures) in one request;
 `DirectoryBuildingsSheet.vue` (a `FormDialog` sheet) lists an organization's
-buildings with their running subscription, and the read-only switch
+buildings with their running subscription (with `platform.subscription.view`,
+each building's `BuildingSubscriptionPanel.vue`: the running one and its
+history, and for `.manage` its actions), and the read-only switch
 (`useWorkspace().switchInto()`) runs from the row or the sheet. Organization
 types and their labels come from `organizationTypes.ts`, the directory's
 shapes from `directory.ts`.
@@ -1119,6 +1126,21 @@ each answer (what the reader may not see comes as an empty list), and
 `usePlanWrites` runs the writes without a form (a refusal shows the server's
 reason through `ApiValidationError.firstMessage`). Catalogue text arrives in
 every language and `textIn()` picks the user's.
+
+Building subscriptions (`pages/subscriptions/`, Phase 5D-3) have one list,
+`/subscriptions` (`Index.vue`, a tab beside the plans through
+`pages/plans/PlanViews.vue`): platform staff read
+`/api/v1/platform/subscriptions` with status tiles from its `summary`, an
+owner organization reads `/api/v1/subscriptions` (its own buildings, no
+actions). The writes (`platform.subscription.manage`) live in two dialogs
+used from the list's rows and from the directory sheet:
+`SubscribeDialog.vue` (`subscribe(building)`: a plan and interval with a
+version on sale today, `versionOnSale()`, and its trial unless skipped;
+`changePlan(subscription)`: the same choice, the running one cancelled
+today) and `SubscriptionStatusDialog.vue` (the allowed next statuses, a
+grace end date). `useSubscriptionWrites` runs every write (a toast, or the
+field errors back to a form); `subscriptions.ts` holds the shape and the
+wording of terms and dates.
 
 An action that is hard to undo (suspend, remove) asks first with
 `components/app/forms/ConfirmDialog.vue` (`await confirm.ask({...})`). Role
