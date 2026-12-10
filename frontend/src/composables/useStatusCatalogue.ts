@@ -11,6 +11,8 @@ interface StatusEntry {
 }
 
 type StatusCatalogue = Record<string, Record<string, StatusEntry>>;
+// Entity => status => the statuses it may move to (enforced entities only).
+type StatusMoves = Record<string, Record<string, string[]>>;
 
 export interface StatusOption {
     code: string;
@@ -20,6 +22,7 @@ export interface StatusOption {
 // The database's status_definitions, from GET /api/v1/statuses. Until it
 // loads, badges show the status code in a neutral tone.
 const catalogue = ref<StatusCatalogue>({});
+const moves = ref<StatusMoves>({});
 const retryDelay = 30_000;
 let request: Promise<void> | undefined;
 let failedAt = 0;
@@ -46,6 +49,31 @@ function parseEntry(value: unknown): StatusEntry {
     return { tone, label };
 }
 
+// The moves the database enforces; a malformed entry is left out.
+function parseMoves(payload: unknown): StatusMoves {
+    if (!isRecord(payload) || !isRecord(payload.transitions)) {
+        return {};
+    }
+
+    return Object.fromEntries(
+        Object.entries(payload.transitions).map(([entity, from]) => [
+            entity,
+            Object.fromEntries(
+                Object.entries(isRecord(from) ? from : {}).map(
+                    ([code, next]) => [
+                        code,
+                        Array.isArray(next)
+                            ? next.filter(
+                                  (to): to is string => typeof to === 'string',
+                              )
+                            : [],
+                    ],
+                ),
+            ),
+        ]),
+    );
+}
+
 function parseCatalogue(payload: unknown): StatusCatalogue {
     if (!isRecord(payload) || !isRecord(payload.statuses)) {
         throw new Error('Invalid status catalogue');
@@ -68,6 +96,7 @@ export function loadStatusCatalogue(): Promise<void> {
         request = readJson('/api/v1/statuses')
             .then((payload) => {
                 catalogue.value = parseCatalogue(payload);
+                moves.value = parseMoves(payload);
             })
             .catch(() => {
                 failedAt = Date.now();
@@ -110,11 +139,25 @@ export function useStatusCatalogue() {
         }));
     }
 
+    // Where a record in a status may go next: the database's enforced moves,
+    // or, for an entity it does not enforce, any other status of its set.
+    function nextStatuses(entity: string, from: string): StatusOption[] {
+        const enforced = moves.value[entity];
+        const codes = enforced
+            ? (enforced[from] ?? [])
+            : Object.keys(statusSet(entity)).filter((code) => code !== from);
+        return codes.map((code) => ({
+            code,
+            label: statusLabel(entity, code),
+        }));
+    }
+
     return {
         catalogue: readonly(catalogue),
         statusLabel,
         statusTone,
         statusRank,
         statusOptions,
+        nextStatuses,
     };
 }

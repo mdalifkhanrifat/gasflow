@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
  * The status catalogue for status badges: every entity's statuses in display
  * order with their tone and a label per supported locale, so a language
  * switch needs no new request. Entities without their own statuses use "*".
+ * Beside them, the moves the database enforces (StatusRegistry::transitionsToArray()).
  */
 class StatusCatalogueController extends Controller
 {
@@ -27,6 +28,6 @@ class StatusCatalogueController extends Controller
             }
         }
 
-        return response()->json(['statuses' => $statuses]);
+        return response()->json(['statuses' => $statuses, 'transitions' => $registry->transitionsToArray()]);
     }
 }

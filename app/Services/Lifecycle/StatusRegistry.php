@@ -119,6 +119,33 @@ final class StatusRegistry
     }
 
     /**
+     * The next statuses of every entity whose transitions the database
+     * enforces, as { entity: { from: [to, ...] } } in display order, so a UI
+     * offers only the moves the database accepts. A status with no way on is
+     * left out; an entity left out may move between any of its statuses.
+     *
+     * @return array<string, array<string, list<string>>>
+     */
+    public function transitionsToArray(): array
+    {
+        $shared = [];
+
+        foreach (array_keys($this->catalogue()['enforced']) as $entity) {
+            $rules = $this->catalogue()['transitions'][$this->statusSetFor($entity)] ?? [];
+            $codes = array_keys($this->statusesFor($entity));
+
+            foreach ($codes as $from) {
+                $next = array_values(array_filter($codes, fn (string $to): bool => isset($rules[$from][$to])));
+                if ($next !== []) {
+                    $shared[$entity][$from] = $next;
+                }
+            }
+        }
+
+        return $shared;
+    }
+
+    /**
      * Make every process reload the catalogue (after statuses or transitions change).
      */
     public function flush(): void

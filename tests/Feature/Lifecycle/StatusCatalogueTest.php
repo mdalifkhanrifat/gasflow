@@ -4,6 +4,7 @@
  * GET /api/v1/statuses: the status catalogue the UI's status badges read.
  */
 
+use Illuminate\Support\Facades\DB;
 use Tests\Support\TestLicense;
 
 describe('status catalogue', function () {
@@ -50,6 +51,37 @@ describe('status catalogue', function () {
             'tone' => 'muted',
             'label' => ['bn' => 'নিষ্ক্রিয়', 'en' => 'Inactive'],
         ]);
+    });
+
+    it('lists the next statuses the database accepts for an enforced entity, in display order', function () {
+        // Act
+        $response = $this->getJson(route('api.statuses.index'));
+
+        // Assert
+        $response->assertOk()
+            ->assertJsonPath('transitions.building_subscriptions.trial', ['active', 'cancelled', 'expired'])
+            ->assertJsonPath('transitions.building_subscriptions.past_due', ['active', 'grace', 'cancelled', 'expired']);
+    });
+
+    it('leaves out a status with no way on', function () {
+        // Act
+        $response = $this->getJson(route('api.statuses.index'));
+
+        // Assert
+        $response->assertOk();
+        expect($response->json('transitions.building_subscriptions'))->not->toHaveKey('expired');
+    });
+
+    it('leaves out an entity whose transitions are not enforced', function () {
+        // Arrange
+        $unenforced = DB::table('lifecycle_entities')->where('enforce_transitions', false)->value('entity_name');
+
+        // Act
+        $response = $this->getJson(route('api.statuses.index'));
+
+        // Assert
+        expect($unenforced)->not->toBeNull()
+            ->and($response->json('transitions'))->not->toHaveKey($unenforced);
     });
 
     it('stays readable while the license is locked', function () {
