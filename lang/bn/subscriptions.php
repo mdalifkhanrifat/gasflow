@@ -28,5 +28,6 @@ return [
     'subscription_grace_end_needed' => 'এখনকার পরের একটি গ্রেস শেষের সময় দিন।',
     'subscription_ended' => 'এই সাবস্ক্রিপশন শেষ হয়ে গেছে, আর বদলায় না।',
     'subscription_same_version' => 'সাবস্ক্রিপশনটি আগে থেকেই এই সংস্করণে আছে।',
+    'feature_unavailable' => 'আপনার বিল্ডিংয়ের প্ল্যানে এই ফিচারটি নেই।',
 
 ];

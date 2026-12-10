@@ -15,7 +15,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * The signed-in user as the app shell needs them: who they are, the
  * organizations they may work in, their platform roles, what they may do in
  * the request's context (the permission codes; navigation only, the server
- * checks every action again) and that context.
+ * checks every action again), the plan features of that context (menus only;
+ * the feature: middleware and the database check again) and that context.
  *
  * @property User $resource
  */
@@ -25,12 +26,14 @@ class CurrentUserResource extends JsonResource
      * @param  Collection<int, Organization>  $organizations
      * @param  list<string>  $platformRoles
      * @param  list<string>  $permissions
+     * @param  list<string>  $features
      */
     public function __construct(
         User $user,
         private readonly Collection $organizations,
         private readonly array $platformRoles,
         private readonly array $permissions,
+        private readonly array $features,
         private readonly TenantContext $tenant,
         private readonly bool $mfaRequired,
     ) {
@@ -57,6 +60,7 @@ class CurrentUserResource extends JsonResource
             'organizations' => OrganizationResource::collection($this->organizations),
             'platform_roles' => $this->platformRoles,
             'permissions' => $this->permissions,
+            'features' => $this->features,
             'tenancy' => new TenantContextResource($this->tenant),
         ];
     }

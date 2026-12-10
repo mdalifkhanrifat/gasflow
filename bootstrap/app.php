@@ -5,6 +5,7 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureLicensed;
 use App\Http\Middleware\LifecycleContext;
 use App\Http\Middleware\RequestContext;
+use App\Http\Middleware\RequireFeature;
 use App\Http\Middleware\RequireRecentPassword;
 use App\Http\Middleware\RequireTwoFactorEnrolment;
 use App\Http\Middleware\ResolveBuildingContext;
@@ -38,8 +39,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // A guest following a link that needs a signed-in user lands on the Vue sign-in page.
         $middleware->redirectGuestsTo('/login');
 
-        // Password confirmation answers the JSON API with its reason (423 also means a locked license).
-        $middleware->alias(['password.confirm' => RequireRecentPassword::class]);
+        // One alias() call: each call replaces the earlier aliases.
+        $middleware->alias([
+            // Password confirmation answers the JSON API with its reason (423 also means a locked license).
+            'password.confirm' => RequireRecentPassword::class,
+            // feature:<code> — a module route needs the feature in the context's plan and the license (D73-3).
+            'feature' => RequireFeature::class,
+        ]);
 
         // The session's language before any rate limit answers (Laravel runs
         // throttle middleware ahead of the group's own).

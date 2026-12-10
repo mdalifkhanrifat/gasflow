@@ -28,5 +28,6 @@ return [
     'subscription_grace_end_needed' => 'Give a grace end later than now.',
     'subscription_ended' => 'This subscription has ended and no longer changes.',
     'subscription_same_version' => 'The subscription is already on this version.',
+    'feature_unavailable' => 'Your building\'s plan does not include this feature.',
 
 ];
