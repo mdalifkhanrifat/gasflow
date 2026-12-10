@@ -145,3 +145,49 @@ describe('the demo data', function () {
         expect(DB::table('organizations')->where('code', 'DEMO-PADMA')->count())->toBe(1);
     });
 });
+
+describe('the demo plans', function () {
+    it('offers each package monthly and yearly at the demo prices', function () {
+        // Arrange
+        demoSuperAdmin();
+
+        // Act
+        seedDemo();
+
+        // Assert
+        $offered = DB::table('plan_versions')
+            ->join('saas_plans', 'saas_plans.id', '=', 'plan_versions.saas_plan_id')
+            ->where('plan_versions.status', 'active')
+            ->whereIn('saas_plans.code', array_keys(DemoSeeder::PLAN_PRICES))
+            ->orderBy('saas_plans.code')->orderBy('plan_versions.billing_interval')
+            ->get(['saas_plans.code', 'plan_versions.billing_interval', 'plan_versions.price', 'plan_versions.trial_days'])
+            ->map(fn ($row) => [$row->code, $row->billing_interval, (int) $row->price, $row->trial_days])->all();
+        expect($offered)->toBe([
+            ['BILLING_ONLY', 'monthly', 2500, 14], ['BILLING_ONLY', 'yearly', 25000, 14],
+            ['SUPPLY_BILLING', 'monthly', 5000, 14], ['SUPPLY_BILLING', 'yearly', 50000, 14],
+            ['SYSTEM_BILLING', 'monthly', 4000, 14], ['SYSTEM_BILLING', 'yearly', 40000, 14],
+            ['SYSTEM_SUPPLY_BILLING', 'monthly', 8000, 14], ['SYSTEM_SUPPLY_BILLING', 'yearly', 80000, 14],
+        ]);
+    });
+
+    it('subscribes the buildings as the super admin', function () {
+        // Arrange
+        $superId = demoSuperAdmin();
+
+        // Act
+        seedDemo();
+
+        // Assert
+        $subscriptions = DB::table('building_subscriptions')
+            ->join('buildings', 'buildings.id', '=', 'building_subscriptions.building_id')
+            ->join('plan_versions', 'plan_versions.id', '=', 'building_subscriptions.plan_version_id')
+            ->join('saas_plans', 'saas_plans.id', '=', 'plan_versions.saas_plan_id')
+            ->whereIn('buildings.code', ['PTA', 'PTB'])->orderBy('buildings.code')
+            ->get(['buildings.code as building', 'saas_plans.code as plan', 'building_subscriptions.status', 'building_subscriptions.created_by'])
+            ->map(fn ($row) => [$row->building, $row->plan, $row->status, $row->created_by])->all();
+        expect($subscriptions)->toBe([
+            ['PTA', 'SUPPLY_BILLING', 'active', $superId],
+            ['PTB', 'BILLING_ONLY', 'trial', $superId],
+        ]);
+    });
+});

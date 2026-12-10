@@ -707,7 +707,10 @@ and it never changes once saved.
   testing; `make demo` = fresh database + seed) makes its super admin with
   `CreateFirstSuperAdmin` and writes the rest as the real users with the
   application's actions (owner and vendor organizations, joined staff,
-  buildings, a grant, placements); every demo account uses
+  buildings, a grant, placements; as the super admin the four packages
+  offered monthly and yearly at `DemoSeeder::PLAN_PRICES` from the month's
+  first day, Padma Tower A on Supply + Billing, Tower B on a Billing Only
+  trial); every demo account uses
   `DemoSeeder::PASSWORD`, the two-factor ones `DemoSeeder::TWO_FACTOR_SECRET`. A transition that names a `permission_code` needs that
   permission in `permissions`; a new status gets the Bangla label its code
   already has on other tables (a test checks one label per code).
@@ -1089,6 +1092,14 @@ What the user may do in the request's context comes from `/me`'s permission
 codes through `composables/useCan.ts` (`can('membership.invite')`, a list
 means any one): a navigation item (`config/navigation.ts`, `permission`) and
 a route (`meta.permission`, else the access-denied page) use the same codes.
+The plan features of the context come from `/me`'s `features` the same way
+(`hasFeature('module.billing')`; `canOpen({permission, feature})` for both): a
+navigation group or item with `feature` is left out without it (an item
+without its own takes its group's; the sidebar search follows), and a route
+with `meta.feature` sends a user who may otherwise open it to
+`/feature-unavailable` ("not in your plan"); a 403 `feature_unavailable` from
+the API becomes a toast. A new module page needs only `feature` on its route
+and navigation item.
 It only shapes the interface; the server checks every action again. A user whose role requires two-factor and has not turned it on
 reaches only `/two-factor/setup` (the guard, and the listener for a 403
 `two_factor_required`), then goes on to the page asked for. Turning it on is

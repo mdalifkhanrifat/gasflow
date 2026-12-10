@@ -4,12 +4,18 @@ namespace Database\Seeders;
 
 use App\Actions\Identity\CreateFirstSuperAdmin;
 use App\Actions\Organizations\CreateOrganization;
+use App\Actions\Subscriptions\ManagePlans;
+use App\Actions\Subscriptions\ManagePlanVersions;
+use App\Actions\Subscriptions\ManageSubscriptions;
 use App\Actions\Tenancy\AcceptInvitation;
 use App\Actions\Tenancy\InviteMember;
 use App\Actions\Tenancy\ManageBuildingAccess;
 use App\Actions\Tenancy\ManageBuildingMembership;
 use App\Models\Buildings\Building;
 use App\Models\Organizations\Organization;
+use App\Models\Subscriptions\PlanVersion;
+use App\Models\Subscriptions\SaasPlan;
+use App\Models\Subscriptions\SubscriptionBuilding;
 use App\Models\Tenancy\OrganizationMembership;
 use App\Models\User;
 use App\Services\Lifecycle\DatabaseContext;
@@ -30,7 +36,10 @@ use RuntimeException;
  * everything else is written by the real users with the application's own
  * actions, each in its organization's context, as the API would: a building
  * owner and a gas vendor with their first admins, staff invited and joined,
- * two buildings, an access grant and building placements.
+ * two buildings, an access grant and building placements. The platform
+ * offers the four packages at the demo prices (monthly and yearly, from the
+ * month's first day) and subscribes the buildings: Padma Tower A to Supply +
+ * Billing (paying), Padma Tower B to Billing Only (on trial).
  *
  * Every demo account signs in with PASSWORD; the accounts whose roles require
  * two-factor sign-in use the authenticator secret TWO_FACTOR_SECRET.
@@ -43,6 +52,20 @@ class DemoSeeder extends Seeder
 
     public const string SUPER_ADMIN = 'demo-super@gasflow.local';
 
+    /**
+     * Monthly price of each package in BDT: the mockup's SaaS invoices
+     * (System + Billing, which it does not show, between them). A year costs
+     * ten months.
+     */
+    public const array PLAN_PRICES = [
+        'SYSTEM_SUPPLY_BILLING' => 8000,
+        'SUPPLY_BILLING' => 5000,
+        'SYSTEM_BILLING' => 4000,
+        'BILLING_ONLY' => 2500,
+    ];
+
+    public const int TRIAL_DAYS = 14;
+
     public function __construct(
         private readonly DatabaseContext $database,
         private readonly TenantContext $tenant,
@@ -54,6 +77,9 @@ class DemoSeeder extends Seeder
         AcceptInvitation $accept,
         ManageBuildingAccess $access,
         ManageBuildingMembership $placements,
+        ManagePlans $plans,
+        ManagePlanVersions $versions,
+        ManageSubscriptions $subscriptions,
     ): void {
         if (! app()->environment(['local', 'testing'])) {
             throw new RuntimeException('The demo data is for local development only.');
@@ -87,6 +113,12 @@ class DemoSeeder extends Seeder
             $placements->assign($owner, $towerB->public_id, $caretaker->id, ['building.caretaker']);
         });
         $this->as($vendorAdmin, $vendor, fn () => $placements->assign($vendor, $towerA->public_id, $reader->id, ['building.manager']));
+
+        $this->as($super, null, function () use ($plans, $versions, $subscriptions, $towerA, $towerB): void {
+            $monthly = $this->offerPlans($plans, $versions);
+            $subscriptions->subscribe($this->subscriptionBuilding($towerA), $monthly['SUPPLY_BILLING'], skipTrial: true);
+            $subscriptions->subscribe($this->subscriptionBuilding($towerB), $monthly['BILLING_ONLY']);
+        });
 
         $this->command?->info('Demo data written. Sign in as demo-owner@, demo-vendor@ or demo-super@gasflow.local (two-factor), or demo-caretaker@ / demo-reader@gasflow.local, with the password '.self::PASSWORD.'.');
     }
@@ -164,6 +196,41 @@ class DemoSeeder extends Seeder
         $building->forceFill(['tenant_organization_id' => $owner->id, 'code' => $code, 'name' => $name])->save();
 
         return $building;
+    }
+
+    /**
+     * Each package offered monthly and yearly at its demo price, with its
+     * default features; the monthly versions by plan code.
+     *
+     * @return array<string, PlanVersion>
+     */
+    private function offerPlans(ManagePlans $plans, ManagePlanVersions $versions): array
+    {
+        $from = Date::today()->startOfMonth()->toDateString();
+        $monthly = [];
+
+        foreach (self::PLAN_PRICES as $code => $price) {
+            $plan = SaasPlan::query()->where('code', $code)->firstOrFail();
+            if ($plan->status === 'draft') {
+                $plans->moveTo($plan, 'active');
+            }
+            foreach (['monthly' => $price, 'yearly' => $price * 10] as $interval => $intervalPrice) {
+                $version = $versions->open($plan, [
+                    'billing_interval' => $interval, 'effective_from' => $from, 'copy_from' => 'template',
+                    'price' => $intervalPrice, 'currency' => 'BDT', 'trial_days' => self::TRIAL_DAYS,
+                ]);
+                $versions->moveTo($version, 'active');
+                $monthly[$code] ??= $version;
+            }
+        }
+
+        return $monthly;
+    }
+
+    private function subscriptionBuilding(Building $building): SubscriptionBuilding
+    {
+        return SubscriptionBuilding::findByPublicId($building->public_id)
+            ?? throw new RuntimeException("The platform cannot see building {$building->code}.");
     }
 
     /**
