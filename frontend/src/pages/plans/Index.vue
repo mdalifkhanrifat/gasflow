@@ -10,6 +10,7 @@ import AppShell from '@/layouts/AppShell.vue';
 import PlanCard from './PlanCard.vue';
 import PlanDialog from './PlanDialog.vue';
 import PlanSheet from './PlanSheet.vue';
+import PlanViews from './PlanViews.vue';
 import { dataOf, type Feature, type Plan, plansOf } from './plans';
 
 // Plans and feature entitlements (D75): every signed-in user reads the
@@ -90,6 +91,7 @@ onMounted(load);
                     {{ t('plans.new_plan') }}
                 </button>
             </PageHeading>
+            <PlanViews current="plans" />
 
             <StatePanel
                 v-if="state === 'loading'"

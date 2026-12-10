@@ -143,6 +143,17 @@ const router = createRouter({
             component: () => import('@/pages/plans/Index.vue'),
         },
         {
+            // Building subscriptions: the platform's every one, an owner's
+            // of its own buildings (D77).
+            path: '/subscriptions',
+            name: 'subscriptions',
+            component: () => import('@/pages/subscriptions/Index.vue'),
+            meta: {
+                permission: ['platform.subscription.view', 'subscription.view'],
+                navigationRoute: 'plans',
+            },
+        },
+        {
             path: '/billing/cycles',
             name: 'billing-cycles',
             component: () => import('@/pages/billing/cycles/Index.vue'),

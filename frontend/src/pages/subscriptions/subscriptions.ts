@@ -70,20 +70,27 @@ export function subscriptionOf(payload: unknown): Subscription {
     return dataOf<Subscription>(payload);
 }
 
-// "Basic, version 2 · Monthly · ৳1,500.00"
+// "Basic, version 2 · Monthly · ৳1,500.00" (without the price for a
+// narrow column).
 export function subscriptionTerms(
     subscription: Subscription,
     locale: Locale,
     t: Translate,
+    withPrice = true,
 ): string {
     const { version } = subscription;
-    return [
+    const terms = [
         t('subscriptions.plan_version')
             .replace('{plan}', textIn(subscription.plan.name, locale))
             .replace('{version}', formatNumber(version.version_no, locale)),
         t(`plans.interval.${version.billing_interval}`),
-        formatMoney(Number(version.price), locale, version.currency),
-    ].join(' · ');
+    ];
+    if (withPrice) {
+        terms.push(
+            formatMoney(Number(version.price), locale, version.currency),
+        );
+    }
+    return terms.join(' · ');
 }
 
 // The dates that matter now: a running one's trial, period or grace end;
