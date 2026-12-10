@@ -16,7 +16,8 @@ export interface BuildingRef {
 }
 
 // GET /api/v1/me: who is signed in, where they may work, what they may do in
-// the request's context (navigation hints only; the server checks again).
+// the request's context and which plan features it includes (navigation
+// hints only; the server checks again).
 export interface CurrentUser {
     user: {
         id: string;
@@ -32,6 +33,7 @@ export interface CurrentUser {
     organizations: OrganizationRef[];
     platform_roles: string[];
     permissions: string[];
+    features: string[];
     tenancy: {
         organization: OrganizationRef | null;
         building: BuildingRef | null;

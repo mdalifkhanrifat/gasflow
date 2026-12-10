@@ -3,9 +3,11 @@ import { useAuth } from '@/composables/useAuth';
 export type PermissionCheck = string | readonly string[];
 
 // What the signed-in user may do in the request's context, from the
-// permission codes of GET /api/v1/me (D62). A hint for navigation and
-// buttons only: the server checks every action again. A list means any one
-// of its codes.
+// permission codes of GET /api/v1/me (D62), and which plan features that
+// context includes (its `features`, D73-3: the building's plan within the
+// license). Hints for navigation and buttons only: the server checks every
+// action again (the feature: middleware for features). A list of codes
+// means any one of them.
 export function useCan() {
     const { currentUser } = useAuth();
 
@@ -19,5 +21,20 @@ export function useCan() {
         return wanted.some((code) => held.includes(code));
     }
 
-    return { can };
+    function hasFeature(feature: string | undefined): boolean {
+        return (
+            feature === undefined ||
+            (currentUser.value?.features ?? []).includes(feature)
+        );
+    }
+
+    // A page or menu entry: its permission (any one) and its plan feature.
+    function canOpen(entry: {
+        permission?: PermissionCheck;
+        feature?: string;
+    }): boolean {
+        return can(entry.permission) && hasFeature(entry.feature);
+    }
+
+    return { can, hasFeature, canOpen };
 }

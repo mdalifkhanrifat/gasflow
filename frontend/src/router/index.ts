@@ -26,6 +26,8 @@ declare module 'vue-router' {
         navigationRoute?: string;
         // Any one of these codes opens the page (useCan); else access denied.
         permission?: readonly string[];
+        // The plan feature the page belongs to (D73-3); else "not in the plan".
+        feature?: string;
     }
 }
 
@@ -85,6 +87,13 @@ const router = createRouter({
             name: 'access-denied',
             component: ServiceNotice,
             props: { mode: 'forbidden' },
+            meta: { statusScreen: true, public: true },
+        },
+        {
+            path: '/feature-unavailable',
+            name: 'feature-unavailable',
+            component: ServiceNotice,
+            props: { mode: 'unavailable' },
             meta: { statusScreen: true, public: true },
         },
         {
@@ -157,18 +166,23 @@ const router = createRouter({
             path: '/billing/cycles',
             name: 'billing-cycles',
             component: () => import('@/pages/billing/cycles/Index.vue'),
+            meta: { feature: 'module.billing' },
         },
         {
             path: '/billing/invoices',
             name: 'customer-invoices',
             component: () => import('@/pages/billing/invoices/Index.vue'),
+            meta: { feature: 'module.billing' },
         },
         {
             path: '/billing/invoices/:number',
             name: 'customer-invoice',
             component: () => import('@/pages/billing/invoices/Show.vue'),
             props: true,
-            meta: { navigationRoute: 'customer-invoices' },
+            meta: {
+                navigationRoute: 'customer-invoices',
+                feature: 'module.billing',
+            },
         },
         {
             path: '/choose-workspace',
@@ -226,23 +240,31 @@ router.beforeEach(async (to) => {
             : afterSignInTarget(to.query.redirect);
     }
 
-    if (useCan().can(to.meta.permission)) {
+    const { can, hasFeature } = useCan();
+    if (can(to.meta.permission) && hasFeature(to.meta.feature)) {
         return true;
     }
 
     // Without a chosen organization a member of several is asked to choose
     // one, not told they have no access (D71-4).
     const { organization, organizations, platformSwitch } = useWorkspace();
-    return !organization.value &&
+    if (
+        !organization.value &&
         !platformSwitch.value &&
         organizations.value.length > 1
-        ? { name: 'choose-workspace', query: { redirect: to.fullPath } }
+    ) {
+        return { name: 'choose-workspace', query: { redirect: to.fullPath } };
+    }
+
+    return can(to.meta.permission)
+        ? { name: 'feature-unavailable' }
         : { name: 'access-denied' };
 });
 
 // Failures every page shares: an ended sign-in (401) goes back to the
 // sign-in page and returns afterwards; a required admin without two-factor
-// (403 `two_factor_required`) goes to its setup; a locked license (423
+// (403 `two_factor_required`) goes to its setup; a module outside the
+// plan (403 `feature_unavailable`) is said in a toast; a locked license (423
 // without a reason) only reads, which a toast says once.
 onApiFailure((error) => {
     const route = router.currentRoute.value;
@@ -261,6 +283,11 @@ onApiFailure((error) => {
             name: 'two-factor-setup',
             query: { redirect: route.fullPath },
         });
+    } else if (error.status === 403 && error.reason === 'feature_unavailable') {
+        useToast().notify(
+            useLocale().t('service.unavailable_toast'),
+            'warning',
+        );
     } else if (error.status === 423 && error.reason === null) {
         useToast().notify(useLocale().t('auth.license_locked'), 'warning');
     }

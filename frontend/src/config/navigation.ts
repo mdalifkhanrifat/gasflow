@@ -41,6 +41,10 @@ export const dashboardNavigationItem = {
     route: 'platform-dashboard',
 } as const;
 
+// An item's `permission` (any one code) and a group's or item's `feature`
+// (a plan feature, D73-3) leave out what the context may not open (useCan's
+// canOpen); pages still to come (no route) stay listed unless their
+// feature is missing.
 export const navigation = [
     {
         label: 'navigation.platform',
@@ -86,7 +90,11 @@ export const navigation = [
         label: 'navigation.operations',
         icon: Workflow,
         items: [
-            { label: 'navigation.setup', icon: ListChecks },
+            {
+                label: 'navigation.setup',
+                icon: ListChecks,
+                feature: 'module.system_setup',
+            },
             { label: 'navigation.buildings', icon: Building },
             { label: 'navigation.ownerships', icon: ScrollText },
             { label: 'navigation.occupancies', icon: DoorOpen },
@@ -98,8 +106,13 @@ export const navigation = [
     {
         label: 'navigation.billing',
         icon: Wallet,
+        feature: 'module.billing',
         items: [
-            { label: 'navigation.supply', icon: Flame },
+            {
+                label: 'navigation.supply',
+                icon: Flame,
+                feature: 'module.gas_supply',
+            },
             { label: 'navigation.tariffs', icon: Tag },
             {
                 label: 'navigation.cycles',
@@ -121,7 +134,11 @@ export const navigation = [
         label: 'navigation.customer_experience',
         icon: HeartHandshake,
         items: [
-            { label: 'navigation.portal', icon: Globe },
+            {
+                label: 'navigation.portal',
+                icon: Globe,
+                feature: 'portal.guest_magic_link',
+            },
             { label: 'navigation.notifications', icon: Bell },
         ],
     },
@@ -144,14 +161,22 @@ export interface SearchEntry {
         | 'profile.title';
     route?: string;
     group?: (typeof navigation)[number]['label'];
-    // The codes that open it (any one); see useCan().
+    // The codes that open it (any one) and its plan feature; see useCan().
     permission?: readonly string[];
+    feature?: string;
 }
 
 export const searchableNavigation: readonly SearchEntry[] = [
     dashboardNavigationItem,
     ...navigation.flatMap((group) =>
-        group.items.map((item) => ({ ...item, group: group.label })),
+        group.items.map((item) => ({
+            ...item,
+            group: group.label,
+            // An item's own feature, else its group's.
+            feature:
+                ('feature' in item ? item.feature : undefined) ??
+                ('feature' in group ? group.feature : undefined),
+        })),
     ),
     { label: 'profile.title', route: 'account-profile' },
 ];

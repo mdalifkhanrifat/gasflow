@@ -11,6 +11,11 @@ const statuses = {
         title: 'service.forbidden_title',
         description: 'service.forbidden_description',
     },
+    unavailable: {
+        code: '403',
+        title: 'service.unavailable_title',
+        description: 'service.unavailable_description',
+    },
     missing: {
         code: '404',
         title: 'errors.not_found',

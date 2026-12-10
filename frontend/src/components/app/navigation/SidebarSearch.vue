@@ -15,11 +15,16 @@ const input = useTemplateRef('input');
 defineExpose({ focus: () => input.value?.focus() });
 
 const { t } = useLocale();
-const { can } = useCan();
+const { can, hasFeature } = useCan();
 const router = useRouter();
-// Pages the user may open, and the pages still to come (no route yet).
+// Pages the user may open, and the pages still to come (no route yet),
+// without those whose plan feature the context lacks.
 const searchableNavigation = computed(() =>
-    allEntries.filter((entry) => !entry.route || can(entry.permission)),
+    allEntries.filter(
+        (entry) =>
+            (!entry.route || can(entry.permission)) &&
+            hasFeature(entry.feature),
+    ),
 );
 const query = ref('');
 const focused = ref(false);

@@ -35,15 +35,22 @@ defineExpose({ focusSearch: () => search.value?.focus() });
 
 const { currentUser } = useAuth();
 const { organization } = useWorkspace();
-const { can } = useCan();
-// A page the user may not open is left out; pages still to come stay listed.
+const { canOpen, hasFeature } = useCan();
+// A page the user may not open is left out, and so is a group or item whose
+// plan feature the context lacks; pages still to come stay listed.
 const groups = computed(() =>
-    navigation.map((group) => ({
-        ...group,
-        items: group.items.filter(
-            (item) => !('permission' in item) || can(item.permission),
-        ),
-    })),
+    navigation
+        .filter((group) => !('feature' in group) || hasFeature(group.feature))
+        .map((group) => ({
+            ...group,
+            items: group.items.filter((item) =>
+                canOpen({
+                    permission:
+                        'permission' in item ? item.permission : undefined,
+                    feature: 'feature' in item ? item.feature : undefined,
+                }),
+            ),
+        })),
 );
 const accountRole = computed(() =>
     currentUser.value?.platform_roles.length
