@@ -24,4 +24,9 @@ final class BuildingSubscriptionPolicy
     {
         return $user->can('platform.subscription.view');
     }
+
+    public function manage(User $user): bool
+    {
+        return $user->can('platform.subscription.manage');
+    }
 }

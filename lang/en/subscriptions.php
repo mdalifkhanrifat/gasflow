@@ -19,5 +19,14 @@ return [
     'version_price_needed' => 'Give the price: there is no earlier version to copy it from.',
     'version_unknown' => 'This plan has no such version.',
     'feature_has_no_limit' => 'This feature takes no limit.',
+    'subscription_building_unknown' => 'No such building.',
+    'subscription_running' => 'This building already has a running subscription; change its plan instead.',
+    'subscription_building_deleted' => 'This building is deleted and takes no new subscription.',
+    'subscription_organization_not_working' => 'The building\'s organization is not active, so it takes no new subscription.',
+    'subscription_version_not_offered' => 'Choose a version that is offered today.',
+    'subscription_status_not_allowed' => 'A subscription cannot move to this status from its current one.',
+    'subscription_grace_end_needed' => 'Give a grace end later than now.',
+    'subscription_ended' => 'This subscription has ended and no longer changes.',
+    'subscription_same_version' => 'The subscription is already on this version.',
 
 ];

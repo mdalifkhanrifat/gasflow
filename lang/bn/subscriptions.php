@@ -19,5 +19,14 @@ return [
     'version_price_needed' => 'দাম দিন: কপি করার মতো আগের কোনো সংস্করণ নেই।',
     'version_unknown' => 'এই প্ল্যানে এমন কোনো সংস্করণ নেই।',
     'feature_has_no_limit' => 'এই ফিচারের কোনো সীমা হয় না।',
+    'subscription_building_unknown' => 'এমন কোনো বিল্ডিং নেই।',
+    'subscription_running' => 'এই বিল্ডিংয়ে একটি চলমান সাবস্ক্রিপশন আছে; নতুন না করে তার প্ল্যান বদলান।',
+    'subscription_building_deleted' => 'এই বিল্ডিং মুছে ফেলা হয়েছে, তাই নতুন সাবস্ক্রিপশন নেওয়া যায় না।',
+    'subscription_organization_not_working' => 'বিল্ডিংয়ের প্রতিষ্ঠানটি সক্রিয় নয়, তাই নতুন সাবস্ক্রিপশন নেওয়া যায় না।',
+    'subscription_version_not_offered' => 'আজ চালু আছে এমন একটি সংস্করণ বেছে নিন।',
+    'subscription_status_not_allowed' => 'বর্তমান অবস্থা থেকে সাবস্ক্রিপশন এই অবস্থায় যেতে পারে না।',
+    'subscription_grace_end_needed' => 'এখনকার পরের একটি গ্রেস শেষের সময় দিন।',
+    'subscription_ended' => 'এই সাবস্ক্রিপশন শেষ হয়ে গেছে, আর বদলায় না।',
+    'subscription_same_version' => 'সাবস্ক্রিপশনটি আগে থেকেই এই সংস্করণে আছে।',
 
 ];

@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Subscriptions;
 
+use App\Actions\Subscriptions\ManageSubscriptions;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Subscriptions\CreateSubscriptionRequest;
 use App\Http\Requests\Subscriptions\PlatformSubscriptionTableRequest;
 use App\Http\Resources\Subscriptions\BuildingSubscriptionResource;
 use App\Models\Subscriptions\BuildingSubscription;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class PlatformSubscriptionController extends Controller
@@ -27,5 +30,18 @@ class PlatformSubscriptionController extends Controller
 
         return BuildingSubscriptionResource::collection($request->paginate(BuildingSubscription::forPlatform()))
             ->additional(['summary' => ['statuses' => (object) $statuses->all()]]);
+    }
+
+    /**
+     * Subscribes a building to an offered plan version (platform.subscription.manage):
+     * a trial for the version's trial days, else (or with skip_trial) one active period.
+     */
+    public function store(CreateSubscriptionRequest $request, ManageSubscriptions $subscriptions): JsonResponse
+    {
+        $subscription = $subscriptions->subscribe($request->building(), $request->planVersion(), $request->boolean('skip_trial'));
+
+        return BuildingSubscriptionResource::make(BuildingSubscription::listedForPlatform($subscription->id))
+            ->response()
+            ->setStatusCode(201);
     }
 }

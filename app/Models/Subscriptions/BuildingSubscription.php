@@ -92,6 +92,15 @@ class BuildingSubscription extends Model
     }
 
     /**
+     * One subscription as the platform's listing gives it, or a 404 when the
+     * platform cannot see it.
+     */
+    public static function listedForPlatform(int $id): self
+    {
+        return self::forPlatform()->whereKey($id)->firstOrFail();
+    }
+
+    /**
      * The subscriptions of the buildings the organization owns (not those
      * it is granted), for its holder of subscription.view.
      *

@@ -20,6 +20,9 @@ use App\Http\Controllers\Subscriptions\PlanTemplateController;
 use App\Http\Controllers\Subscriptions\PlanVersionController;
 use App\Http\Controllers\Subscriptions\PlanVersionStatusController;
 use App\Http\Controllers\Subscriptions\PlatformSubscriptionController;
+use App\Http\Controllers\Subscriptions\PlatformSubscriptionPlanController;
+use App\Http\Controllers\Subscriptions\PlatformSubscriptionRenewalController;
+use App\Http\Controllers\Subscriptions\PlatformSubscriptionStatusController;
 use App\Http\Controllers\Subscriptions\SubscriptionController;
 use App\Http\Controllers\Tenancy\AccessGrantController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
@@ -90,6 +93,15 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
 
         // Building subscriptions (D77): the platform's every one, an owner's of its own buildings.
         Route::get('platform/subscriptions', [PlatformSubscriptionController::class, 'index'])->name('api.platform.subscriptions.index');
+        Route::post('platform/subscriptions', [PlatformSubscriptionController::class, 'store'])->name('api.platform.subscriptions.store');
+        Route::whereNumber('subscription')->group(function (): void {
+            Route::put('platform/subscriptions/{subscription}/status', [PlatformSubscriptionStatusController::class, 'update'])
+                ->name('api.platform.subscriptions.status.update');
+            Route::put('platform/subscriptions/{subscription}/renewal', [PlatformSubscriptionRenewalController::class, 'update'])
+                ->name('api.platform.subscriptions.renewal.update');
+            Route::post('platform/subscriptions/{subscription}/plan-change', [PlatformSubscriptionPlanController::class, 'store'])
+                ->name('api.platform.subscriptions.plan-change.store');
+        });
         Route::get('subscriptions', [SubscriptionController::class, 'index'])->name('api.subscriptions.index');
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
