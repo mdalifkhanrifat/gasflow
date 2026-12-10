@@ -306,6 +306,19 @@ plan. The checks in `Actions/Subscriptions` answer in the user's language
 second layer. Catalogue text is `{"en": …, "bn": …}` on both sides
 (`HasTranslations::translated()` / `setTranslated()`, `ValidatesTranslations`).
 
+Building subscriptions (Phase 5D-3, D77): the platform sees no building row
+outside an organization context, so `BuildingSubscription::forPlatform()` joins
+the subscriptions (under their own row-level security) to the integrity lookup
+`platform_subscription_buildings()` (V7.41), which names each building and its
+owner for `platform.subscription.view`/`.manage` only;
+`BuildingSubscription::ofOrganization($id)` joins the organization's own
+buildings (never granted ones). `GET /api/v1/platform/subscriptions` (no
+context; `summary.statuses` counts the whole platform; one building's history
+is `filter[building]=<public id>`) and `GET /api/v1/subscriptions` (the context
+organization, `subscription.view`) share `BuildingSubscriptionResource`; the
+owner is only in the platform's answer. `Policies/Subscriptions/BuildingSubscriptionPolicy`:
+`viewAny` (owner, in context) and `viewPlatform`.
+
 Authorization (design 01 §12.2, V7.30, D62): `permissions.code` is the
 capability key and `role_permissions` (seeded by migration, read-only at
 runtime) maps roles to codes. A user holds the union of their roles: active
