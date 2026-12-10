@@ -5,20 +5,45 @@ import { readJson } from '@/api/client';
 import StatePanel from '@/components/app/feedback/StatePanel.vue';
 import FormDialog from '@/components/app/forms/FormDialog.vue';
 import StatusBadge from '@/components/app/StatusBadge.vue';
+import { useCan } from '@/composables/useCan';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate, formatNumber } from '@/lib/format';
 import { readTablePage } from '@/lib/tableQuery';
+import BuildingSubscriptionPanel from '../subscriptions/BuildingSubscriptionPanel.vue';
+import SubscribeDialog from '../subscriptions/SubscribeDialog.vue';
+import SubscriptionStatusDialog from '../subscriptions/SubscriptionStatusDialog.vue';
+import {
+    platformSubscriptionsUrl,
+    type Subscription,
+    subscriptionUrl,
+} from '../subscriptions/subscriptions';
+import { useSubscriptionWrites } from '../subscriptions/useSubscriptionWrites';
 import type { DirectoryBuilding, DirectoryOrganization } from './directory';
 import type { OrganizationType } from './organizationTypes';
 
 // One organization of the directory: its figures and the buildings it owns,
 // each with its running subscription and plan (read through the directory
-// lookup, D73-4), and from here the switch into it to look inside.
+// lookup, D73-4), and from here the switch into it to look inside. With
+// platform.subscription.view each building shows its subscriptions (the
+// running one and its history, D77); with .manage the platform puts it on a
+// plan, moves its status, its renewal and its plan from here.
 const PAGE_SIZE = 100;
 defineProps<{ canSwitch: (row: DirectoryOrganization) => boolean }>();
 const emit = defineEmits<{ switch: [row: DirectoryOrganization] }>();
 const { t, locale } = useLocale();
+const { can } = useCan();
 const dialog = useTemplateRef('dialog');
+const subscribeDialog = useTemplateRef('subscribeDialog');
+const statusDialog = useTemplateRef('statusDialog');
+const canViewSubscriptions = computed(() =>
+    can(['platform.subscription.view', 'platform.subscription.manage']),
+);
+const canManageSubscriptions = computed(() =>
+    can('platform.subscription.manage'),
+);
+// The organization's subscriptions, newest first; null when not read.
+const subscriptions = ref<Subscription[] | null>(null);
+const { busy, write } = useSubscriptionWrites(() => refresh());
 const organization = ref<DirectoryOrganization>();
 const buildings = ref<DirectoryBuilding[]>([]);
 const total = ref(0);
@@ -53,12 +78,14 @@ async function load(row: DirectoryOrganization): Promise<void> {
     const current = ++request;
     state.value = 'loading';
     try {
-        const page = readTablePage(
-            await readJson(
+        const [page] = await Promise.all([
+            readJson(
                 `/api/v1/platform/organizations/${encodeURIComponent(row.id)}/buildings?sort=name&per_page=${PAGE_SIZE}`,
+            ).then((payload) =>
+                readTablePage(payload, (item) => item as DirectoryBuilding),
             ),
-            (item) => item as DirectoryBuilding,
-        );
+            loadSubscriptions(row, current),
+        ]);
         if (current === request) {
             buildings.value = page.rows;
             total.value = page.total;
@@ -71,9 +98,53 @@ async function load(row: DirectoryOrganization): Promise<void> {
     }
 }
 
+// The organization's latest subscriptions (all its buildings, newest first).
+async function loadSubscriptions(
+    row: DirectoryOrganization,
+    current: number,
+): Promise<void> {
+    if (!canViewSubscriptions.value) {
+        return;
+    }
+    const page = readTablePage(
+        await readJson(
+            `${platformSubscriptionsUrl}?filter[organization]=${encodeURIComponent(row.id)}&sort=-starts_at&per_page=${PAGE_SIZE}`,
+        ),
+        (item) => item as Subscription,
+    );
+    if (current === request) {
+        subscriptions.value = page.rows;
+    }
+}
+
+function subscriptionsOf(building: DirectoryBuilding): Subscription[] {
+    return (subscriptions.value ?? []).filter(
+        (row) => row.building.id === building.id,
+    );
+}
+
+function toggleRenewal(subscription: Subscription): void {
+    void write(
+        subscriptionUrl(subscription, 'renewal'),
+        { cancel_at_period_end: !subscription.cancel_at_period_end },
+        t(
+            subscription.cancel_at_period_end
+                ? 'subscriptions.renewing'
+                : 'subscriptions.ending_at_period_end',
+        ),
+    );
+}
+
+function refresh(): void {
+    if (organization.value) {
+        void loadSubscriptions(organization.value, request);
+    }
+}
+
 function open(row: DirectoryOrganization): void {
     organization.value = row;
     buildings.value = [];
+    subscriptions.value = null;
     total.value = 0;
     dialog.value?.open();
     void load(row);
@@ -196,8 +267,18 @@ defineExpose({ open });
                                 compact
                             />
                         </div>
+                        <BuildingSubscriptionPanel
+                            v-if="subscriptions"
+                            :subscriptions="subscriptionsOf(building)"
+                            :can-manage="canManageSubscriptions"
+                            :busy="busy"
+                            @subscribe="subscribeDialog?.subscribe(building)"
+                            @status="statusDialog?.open($event)"
+                            @renewal="toggleRenewal"
+                            @plan="subscribeDialog?.changePlan($event)"
+                        />
                         <div
-                            v-if="building.subscription"
+                            v-else-if="building.subscription"
                             class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
                         >
                             <StatusBadge
@@ -252,4 +333,6 @@ defineExpose({ open });
             </div>
         </template>
     </FormDialog>
+    <SubscribeDialog ref="subscribeDialog" @changed="refresh" />
+    <SubscriptionStatusDialog ref="statusDialog" @changed="refresh" />
 </template>

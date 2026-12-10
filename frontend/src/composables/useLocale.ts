@@ -59,3 +59,6 @@ function t(key: MessageKey, language: Locale = locale.value): string {
 export function useLocale() {
     return { locale: readonly(locale), setLocale, t };
 }
+
+// The translate function, for helpers outside a component that word things.
+export type Translate = typeof t;
