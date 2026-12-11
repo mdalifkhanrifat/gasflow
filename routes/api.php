@@ -13,6 +13,7 @@ use App\Http\Controllers\Lifecycle\StatusCatalogueController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryBuildingController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryController;
+use App\Http\Controllers\Payments\PaymentMethodController;
 use App\Http\Controllers\Subscriptions\FeatureController;
 use App\Http\Controllers\Subscriptions\PlanController;
 use App\Http\Controllers\Subscriptions\PlanStatusController;
@@ -20,6 +21,9 @@ use App\Http\Controllers\Subscriptions\PlanTemplateController;
 use App\Http\Controllers\Subscriptions\PlanVersionController;
 use App\Http\Controllers\Subscriptions\PlanVersionStatusController;
 use App\Http\Controllers\Subscriptions\PlatformSaasInvoiceController;
+use App\Http\Controllers\Subscriptions\PlatformSaasInvoiceStatusController;
+use App\Http\Controllers\Subscriptions\PlatformSaasPaymentController;
+use App\Http\Controllers\Subscriptions\PlatformSaasPaymentStatusController;
 use App\Http\Controllers\Subscriptions\PlatformSubscriptionController;
 use App\Http\Controllers\Subscriptions\PlatformSubscriptionPlanController;
 use App\Http\Controllers\Subscriptions\PlatformSubscriptionRenewalController;
@@ -80,6 +84,7 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
 
         // The plan catalogue (D75): offered plans for every signed-in user, drafts and writes for the platform.
         Route::get('features', [FeatureController::class, 'index'])->name('api.features.index');
+        Route::get('payment-methods', [PaymentMethodController::class, 'index'])->name('api.payment-methods.index');
         Route::get('plans', [PlanController::class, 'index'])->name('api.plans.index');
         Route::post('plans', [PlanController::class, 'store'])->name('api.plans.store');
         Route::where(['plan' => '[A-Z0-9_]+', 'version' => '[0-9]+'])->group(function (): void {
@@ -108,10 +113,18 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
 
         // SaaS invoices (V7.37): the platform's every one, an owner's of its own buildings.
         Route::get('platform/saas-invoices', [PlatformSaasInvoiceController::class, 'index'])->name('api.platform.saas-invoices.index');
+        Route::post('platform/saas-invoices', [PlatformSaasInvoiceController::class, 'store'])->name('api.platform.saas-invoices.store');
         Route::get('saas-invoices', [SaasInvoiceController::class, 'index'])->name('api.saas-invoices.index');
         Route::whereNumber('invoice')->group(function (): void {
             Route::get('platform/saas-invoices/{invoice}', [PlatformSaasInvoiceController::class, 'show'])->name('api.platform.saas-invoices.show');
             Route::get('saas-invoices/{invoice}', [SaasInvoiceController::class, 'show'])->name('api.saas-invoices.show');
+            Route::put('platform/saas-invoices/{invoice}/status', [PlatformSaasInvoiceStatusController::class, 'update'])
+                ->name('api.platform.saas-invoices.status.update');
+            Route::post('platform/saas-invoices/{invoice}/payments', [PlatformSaasPaymentController::class, 'store'])
+                ->name('api.platform.saas-invoices.payments.store');
+            Route::put('platform/saas-invoices/{invoice}/payments/{payment}/status', [PlatformSaasPaymentStatusController::class, 'update'])
+                ->whereNumber('payment')
+                ->name('api.platform.saas-invoices.payments.status.update');
         });
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');

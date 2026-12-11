@@ -28,6 +28,13 @@ return [
     'subscription_grace_end_needed' => 'Give a grace end later than now.',
     'subscription_ended' => 'This subscription has ended and no longer changes.',
     'subscription_same_version' => 'The subscription is already on this version.',
+    'invoice_subscription_unknown' => 'No such subscription.',
+    'invoice_subscription_ended' => 'This subscription has ended and takes no new invoice.',
+    'invoice_status_not_allowed' => 'An invoice cannot move to this status from its current one.',
+    'invoice_void_paid' => 'Payments have been made on this invoice; refund them before voiding it.',
+    'invoice_not_open' => 'This invoice takes no payment in its current status.',
+    'payment_above_due' => 'The amount is more than the invoice still owes (:due).',
+    'payment_status_not_allowed' => 'A payment cannot move to this status from its current one.',
     'feature_unavailable' => 'Your building\'s plan does not include this feature.',
 
 ];
