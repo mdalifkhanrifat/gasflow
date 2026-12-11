@@ -128,13 +128,14 @@ final class RecycleBin
     }
 
     /**
-     * Hidden rows of one table, most recently hidden first.
+     * Hidden rows of one table, most recently hidden first; a search matches
+     * the title columns only (never a redacted one).
      *
      * @return LengthAwarePaginator<int, HiddenRecord>
      *
      * @throws RecordNotFoundException for a table outside the recycle bin
      */
-    public function hidden(string $entity, int $perPage = 25, int $page = 1): LengthAwarePaginator
+    public function hidden(string $entity, int $perPage = 25, int $page = 1, string $search = ''): LengthAwarePaginator
     {
         $this->ensureContains($entity);
         $recordKey = 'lifecycle_record_key(?::regclass, to_jsonb(t))';
@@ -155,6 +156,11 @@ final class RecycleBin
             )
             ->where('t.is_deleted', true)
             ->orderByDesc('t.deleted_at');
+
+        if ($search !== '') {
+            $titles = implode(', ', array_map(fn (string $column): string => "to_jsonb(t)->>'{$column}'", self::TITLE_COLUMNS));
+            $query->whereRaw("concat_ws(' ', {$titles}) ilike ?", ['%'.addcslashes($search, '\\%_').'%']);
+        }
 
         // Rows hidden in one transaction share deleted_at; the key keeps pages stable.
         foreach ($this->primaryKey($entity) as $column) {

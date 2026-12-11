@@ -45,6 +45,7 @@ class RecycleBinController extends Controller
             $request->entity(),
             $request->integer('per_page', 25),
             $request->integer('page', 1),
+            $request->string('search')->trim()->toString(),
         ));
     }
 }

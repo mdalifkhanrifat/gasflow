@@ -139,6 +139,19 @@ describe('the rows of a table', function () {
         expect($row)->toHaveKey('reason')->not->toHaveKey('ip_city');
     });
 
+    it('finds rows by their title', function () {
+        // Arrange
+        hiddenZone($this->buildingId, 'North riser');
+        hiddenZone($this->buildingId, 'South riser');
+        openRecycleBinAs($this->admin, $this->organizationId);
+
+        // Act
+        $titles = array_column(test()->getJson('/api/v1/recycle-bin/pipeline_zones?search=north')->assertOk()->json('data'), 'title');
+
+        // Assert
+        expect($titles)->toBe(['North riser']);
+    });
+
     it('does not show another organization\'s hidden rows', function () {
         // Arrange
         $otherBuilding = TestRecords::building(TestRecords::organization());
@@ -220,6 +233,21 @@ describe('restoring', function () {
 
         // Assert
         $response->assertForbidden();
+    });
+
+    it('answers 422 when another row now holds its place', function () {
+        // Arrange
+        $planId = (int) DB::table('plan_versions')->where('id', TestRecords::planVersion())->value('saas_plan_id');
+        $hiddenId = (int) DB::table('plan_versions')->where('saas_plan_id', $planId)->value('id');
+        DB::table('plan_versions')->where('id', $hiddenId)->delete();
+        TestRecords::planVersion($planId);
+        openRecycleBinAs(recycleBinSuperAdmin(), null);
+
+        // Act
+        $response = test()->postJson("/api/v1/recycle-bin/plan_versions/{$hiddenId}/restore", ['reason' => 'Discarded by mistake']);
+
+        // Assert
+        $response->assertUnprocessable()->assertJsonValidationErrors('lifecycle');
     });
 
     it('lets the super admin bring back a plan version', function () {

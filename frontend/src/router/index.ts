@@ -135,6 +135,12 @@ const router = createRouter({
             meta: { permission: ['membership.view'] },
         },
         {
+            path: '/recycle-bin',
+            name: 'recycle-bin',
+            component: () => import('@/pages/recycle-bin/Index.vue'),
+            meta: { permission: ['recycle_bin.view'] },
+        },
+        {
             path: '/access',
             name: 'access',
             component: () => import('@/pages/access/Index.vue'),

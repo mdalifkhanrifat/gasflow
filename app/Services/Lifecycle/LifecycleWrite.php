@@ -21,6 +21,7 @@ final class LifecycleWrite
      * @return TResult
      *
      * @throws LifecycleViolation when the database lifecycle rules refuse the write
+     * @throws QueryException for any other database refusal (constraints, permissions)
      */
     public static function withReason(ConnectionInterface $connection, ?string $reason, Closure $write): mixed
     {

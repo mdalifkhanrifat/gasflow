@@ -5,6 +5,7 @@ namespace App\Services\Lifecycle\RecycleBin;
 use App\Exceptions\Lifecycle\LifecycleViolation;
 use App\Services\Lifecycle\LifecycleWrite;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\RecordNotFoundException;
 
 /**
@@ -16,6 +17,9 @@ use Illuminate\Database\RecordNotFoundException;
  */
 final class RestoreHiddenRecord
 {
+    /** SQLSTATE class of integrity constraint violations. */
+    private const string INTEGRITY_CLASS = '23';
+
     public function __construct(
         private readonly RecycleBin $recycleBin,
         private readonly ConnectionInterface $connection,
@@ -23,20 +27,30 @@ final class RestoreHiddenRecord
 
     /**
      * @throws RecordNotFoundException when the table is outside the recycle bin or the row is not hidden
-     * @throws LifecycleViolation when the database refuses the restore
+     * @throws LifecycleViolation when the database refuses the restore, also when
+     *                            another row now holds its place (a unique, exclusion,
+     *                            foreign key or check constraint, SQLSTATE class 23)
      */
     public function handle(string $entity, string $recordKey, ?string $reason = null): void
     {
         $where = $this->keyConditions($entity, $recordKey);
 
-        $restored = LifecycleWrite::withReason(
-            $this->connection,
-            $reason,
-            fn (): int => $this->connection->table($entity)
-                ->where($where)
-                ->where('is_deleted', true)
-                ->update(['is_deleted' => false]),
-        );
+        try {
+            $restored = LifecycleWrite::withReason(
+                $this->connection,
+                $reason,
+                fn (): int => $this->connection->table($entity)
+                    ->where($where)
+                    ->where('is_deleted', true)
+                    ->update(['is_deleted' => false]),
+            );
+        } catch (QueryException $exception) {
+            if (! str_starts_with((string) $exception->getCode(), self::INTEGRITY_CLASS)) {
+                throw $exception;
+            }
+
+            throw LifecycleViolation::withMessages([LifecycleViolation::FIELD => __('lifecycle.restore_conflict')]);
+        }
 
         if ($restored === 0) {
             throw new RecordNotFoundException("No hidden row [{$recordKey}] in [{$entity}].");
