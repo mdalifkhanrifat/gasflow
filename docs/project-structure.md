@@ -1203,6 +1203,17 @@ payments, without actions or the organization column. Every write runs
 through the generic `composables/useRecordWrite.ts` (a parser of the answer,
 a toast, or the field errors back to a form), as do the subscription writes.
 
+The recycle bin (`pages/recycle-bin/Index.vue`, Phase 5F) is `/recycle-bin`
+(sidebar "Recycle bin" under Insights, route meta `recycle_bin.view`): the
+tables holding hidden rows the user may see, as buttons with their count
+(`?table=` keeps the choice; names from `recycle_bin.entity.<table>`), and
+the chosen table's rows in `ModuleListing` (title, who, when, why; the place
+only with `audit.view`). Restoring (`recycle_bin.restore`) opens
+`components/app/forms/ReasonDialog.vue`, the generic dialog for any action
+that needs a written reason: the caller gives title, subject, button, toast
+and endpoint (`open({...})`), the dialog sends `{ reason }` and emits `done`;
+a refusal (`errors.lifecycle`) shows under the field.
+
 An action that is hard to undo (suspend, remove) asks first with
 `components/app/forms/ConfirmDialog.vue` (`await confirm.ask({...})`). Role
 names come from `lib/roles.ts` (`roleLabel()`, the code when unknown). Roles
