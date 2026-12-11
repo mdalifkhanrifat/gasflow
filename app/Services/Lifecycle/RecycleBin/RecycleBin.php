@@ -2,6 +2,7 @@
 
 namespace App\Services\Lifecycle\RecycleBin;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\ConnectionInterface;
@@ -20,15 +21,22 @@ final class RecycleBin
 {
     public const string REDACTED = '[redacted]';
 
-    /** @var array<string, array{module: string, record_class: string, redacted_columns: list<string>}>|null */
+    /** A row's title is the first of these columns it has (name, then title …). */
+    public const array TITLE_COLUMNS = ['name', 'title', 'code', 'email', 'version_no'];
+
+    /** A table with none of these columns belongs to the platform, not to a tenant. */
+    public const array TENANT_COLUMNS = ['organization_id', 'tenant_organization_id', 'building_id'];
+
+    /** @var array<string, array{module: string, record_class: string, redacted_columns: list<string>, platform: bool}>|null */
     private ?array $entities = null;
 
     public function __construct(private readonly ConnectionInterface $connection) {}
 
     /**
-     * Tables that can hold hidden rows, by module.
+     * Tables that can hold hidden rows, by module. "platform" marks a table
+     * without an organization or building column (catalogues, plans, users).
      *
-     * @return array<string, array{module: string, record_class: string, redacted_columns: list<string>}>
+     * @return array<string, array{module: string, record_class: string, redacted_columns: list<string>, platform: bool}>
      */
     public function entities(): array
     {
@@ -37,10 +45,14 @@ final class RecycleBin
         }
 
         $rows = $this->connection->select(
-            "select entity_name, module, record_class, array_to_json(redacted_columns)::text as redacted_columns
-               from lifecycle_entities
-              where entity_name <> '*' and soft_delete_policy = 'allowed' and hard_delete_policy = 'forbidden'
-              order by module, entity_name",
+            "select e.entity_name, e.module, e.record_class, array_to_json(e.redacted_columns)::text as redacted_columns,
+                    not exists (select 1 from pg_attribute a
+                                 where a.attrelid = e.entity_name::regclass and not a.attisdropped
+                                   and a.attname = any(?::text[])) as platform
+               from lifecycle_entities e
+              where e.entity_name <> '*' and e.soft_delete_policy = 'allowed' and e.hard_delete_policy = 'forbidden'
+              order by e.module, e.entity_name",
+            ['{'.implode(',', self::TENANT_COLUMNS).'}'],
         );
 
         $entities = [];
@@ -51,10 +63,27 @@ final class RecycleBin
                 'module' => (string) $row->module,
                 'record_class' => (string) $row->record_class,
                 'redacted_columns' => $redacted,
+                'platform' => (bool) $row->platform,
             ];
         }
 
         return $this->entities = $entities;
+    }
+
+    /**
+     * The tables a user may open: every tenant table (row-level security keeps
+     * them to their own rows), the platform's only with platform.catalogue.manage.
+     *
+     * @return list<string>
+     */
+    public function visibleTo(User $user): array
+    {
+        $platform = $user->can('platform.catalogue.manage');
+
+        return array_keys(array_filter(
+            $this->entities(),
+            fn (array $entity): bool => $platform || ! $entity['platform'],
+        ));
     }
 
     public function contains(string $entity): bool
@@ -181,6 +210,7 @@ final class RecycleBin
             entity: $entity,
             recordKey: (string) self::text($row, 'record_key'),
             record: $record,
+            title: self::title($record),
             deletedAt: CarbonImmutable::parse((string) self::text($row, 'deleted_at')),
             deletedBy: $deletedBy === null ? null : (int) $deletedBy,
             deletedByName: self::text($row, 'deleted_by_name'),
@@ -192,6 +222,21 @@ final class RecycleBin
             geoLat: $geoLat === null ? null : (float) $geoLat,
             geoLon: $geoLon === null ? null : (float) $geoLon,
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $record
+     */
+    private static function title(array $record): ?string
+    {
+        foreach (self::TITLE_COLUMNS as $column) {
+            $value = $record[$column] ?? null;
+            if (is_scalar($value) && $value !== self::REDACTED && (string) $value !== '') {
+                return (string) $value;
+            }
+        }
+
+        return null;
     }
 
     /**

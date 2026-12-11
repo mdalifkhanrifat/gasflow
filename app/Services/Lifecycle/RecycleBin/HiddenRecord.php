@@ -5,7 +5,7 @@ namespace App\Services\Lifecycle\RecycleBin;
 use Carbon\CarbonImmutable;
 
 /**
- * One row in the recycle bin: the record (secrets redacted) and who hid it,
+ * One row in the recycle bin: the record (secrets redacted), its title and who hid it,
  * when, why, and from which device and place.
  */
 final readonly class HiddenRecord
@@ -17,6 +17,7 @@ final readonly class HiddenRecord
         public string $entity,
         public string $recordKey,
         public array $record,
+        public ?string $title,
         public CarbonImmutable $deletedAt,
         public ?int $deletedBy,
         public ?string $deletedByName,

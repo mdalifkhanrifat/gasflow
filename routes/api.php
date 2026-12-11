@@ -9,6 +9,8 @@ use App\Http\Controllers\Identity\ActiveSessionCountController;
 use App\Http\Controllers\Identity\CurrentUserController;
 use App\Http\Controllers\Identity\TwoFactorResetController;
 use App\Http\Controllers\Identity\UserDeviceController;
+use App\Http\Controllers\Lifecycle\HiddenRecordRestoreController;
+use App\Http\Controllers\Lifecycle\RecycleBinController;
 use App\Http\Controllers\Lifecycle\StatusCatalogueController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryBuildingController;
@@ -125,6 +127,13 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
             Route::put('platform/saas-invoices/{invoice}/payments/{payment}/status', [PlatformSaasPaymentStatusController::class, 'update'])
                 ->whereNumber('payment')
                 ->name('api.platform.saas-invoices.payments.status.update');
+        });
+
+        // The generic recycle bin (D78): hidden rows by table, restored with a reason.
+        Route::where(['entity' => '[a-z][a-z0-9_]*', 'recordKey' => '[A-Za-z0-9_.:-]+'])->group(function (): void {
+            Route::get('recycle-bin', [RecycleBinController::class, 'index'])->name('api.recycle-bin.index');
+            Route::get('recycle-bin/{entity}', [RecycleBinController::class, 'show'])->name('api.recycle-bin.show');
+            Route::post('recycle-bin/{entity}/{recordKey}/restore', [HiddenRecordRestoreController::class, 'store'])->name('api.recycle-bin.restore');
         });
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
