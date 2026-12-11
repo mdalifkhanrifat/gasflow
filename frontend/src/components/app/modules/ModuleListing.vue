@@ -38,6 +38,9 @@ const props = defineProps<{
     rowKey: (row: Row) => string;
     rowLabel?: (row: Row) => string;
     rowLink?: (row: Row) => RouteLocationRaw | undefined;
+    // Opens the page's own details (a sheet) from a row's details button,
+    // instead of the generic record dialog.
+    viewRecord?: (row: Row) => void;
     searchDelay?: number;
     createRecord?: RecordCreateDefinition;
     previewActions?: {
@@ -405,7 +408,11 @@ function removeRecord(row: Row): void {
                                 :editable="!!previewActions"
                                 :removable="!!previewActions"
                                 @edit="openRecord(row, 'edit')"
-                                @view="openRecord(row, 'view')"
+                                @view="
+                                    viewRecord
+                                        ? viewRecord(row)
+                                        : openRecord(row, 'view')
+                                "
                                 @remove="openRecord(row, 'delete')"
                             >
                                 <slot name="row-actions" :row="row" />

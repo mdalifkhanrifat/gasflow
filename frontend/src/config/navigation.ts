@@ -70,7 +70,12 @@ export const navigation = [
                 ],
             },
             { label: 'navigation.plans', icon: Package, route: 'plans' },
-            { label: 'navigation.saas_invoices', icon: ReceiptText },
+            {
+                label: 'navigation.saas_invoices',
+                icon: ReceiptText,
+                route: 'saas-invoices',
+                permission: ['platform.subscription.view', 'subscription.view'],
+            },
             { label: 'navigation.licensing', icon: BadgeCheck },
             {
                 label: 'navigation.users',

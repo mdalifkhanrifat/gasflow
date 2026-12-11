@@ -163,6 +163,16 @@ const router = createRouter({
             },
         },
         {
+            // SaaS invoices and payments: the platform's every one, an
+            // owner's of its own buildings (V7.37).
+            path: '/saas-invoices',
+            name: 'saas-invoices',
+            component: () => import('@/pages/saas-invoices/Index.vue'),
+            meta: {
+                permission: ['platform.subscription.view', 'subscription.view'],
+            },
+        },
+        {
             path: '/billing/cycles',
             name: 'billing-cycles',
             component: () => import('@/pages/billing/cycles/Index.vue'),
