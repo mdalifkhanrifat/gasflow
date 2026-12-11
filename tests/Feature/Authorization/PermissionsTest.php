@@ -99,7 +99,7 @@ describe('the permissions of the request\'s user', function () {
         $codes = app(Permissions::class)->codes();
 
         // Assert
-        expect($codes)->toBe(['building_access.view', 'building_membership.view', 'membership.view', 'organization.view', 'role.view', 'subscription.view']);
+        expect($codes)->toBe(['audit.view', 'building_access.view', 'building_membership.view', 'membership.view', 'organization.view', 'recycle_bin.view', 'role.view', 'subscription.view']);
     });
 
     it('are read once per request and context', function () {
