@@ -307,7 +307,7 @@ final class TestRecords
     {
         $status = $overrides['status'] ?? 'issued';
         $id = (int) DB::table('saas_invoices')->insertGetId([
-            'building_subscription_id' => self::buildingSubscription(),
+            'building_subscription_id' => $overrides['building_subscription_id'] ?? self::buildingSubscription(),
             'invoice_no' => 'SINV-'.Str::upper(Str::random(10)),
             'subtotal' => 1500,
             'total' => 1500,
@@ -338,7 +338,7 @@ final class TestRecords
     public static function saasPayment(array $overrides = []): int
     {
         return (int) DB::table('saas_payments')->insertGetId([
-            'saas_invoice_id' => self::saasInvoice(),
+            'saas_invoice_id' => $overrides['saas_invoice_id'] ?? self::saasInvoice(),
             'amount' => 500,
             'method' => 'bkash',
             ...$overrides,

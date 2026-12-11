@@ -19,10 +19,12 @@ use App\Http\Controllers\Subscriptions\PlanStatusController;
 use App\Http\Controllers\Subscriptions\PlanTemplateController;
 use App\Http\Controllers\Subscriptions\PlanVersionController;
 use App\Http\Controllers\Subscriptions\PlanVersionStatusController;
+use App\Http\Controllers\Subscriptions\PlatformSaasInvoiceController;
 use App\Http\Controllers\Subscriptions\PlatformSubscriptionController;
 use App\Http\Controllers\Subscriptions\PlatformSubscriptionPlanController;
 use App\Http\Controllers\Subscriptions\PlatformSubscriptionRenewalController;
 use App\Http\Controllers\Subscriptions\PlatformSubscriptionStatusController;
+use App\Http\Controllers\Subscriptions\SaasInvoiceController;
 use App\Http\Controllers\Subscriptions\SubscriptionController;
 use App\Http\Controllers\Tenancy\AccessGrantController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
@@ -103,6 +105,14 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
                 ->name('api.platform.subscriptions.plan-change.store');
         });
         Route::get('subscriptions', [SubscriptionController::class, 'index'])->name('api.subscriptions.index');
+
+        // SaaS invoices (V7.37): the platform's every one, an owner's of its own buildings.
+        Route::get('platform/saas-invoices', [PlatformSaasInvoiceController::class, 'index'])->name('api.platform.saas-invoices.index');
+        Route::get('saas-invoices', [SaasInvoiceController::class, 'index'])->name('api.saas-invoices.index');
+        Route::whereNumber('invoice')->group(function (): void {
+            Route::get('platform/saas-invoices/{invoice}', [PlatformSaasInvoiceController::class, 'show'])->name('api.platform.saas-invoices.show');
+            Route::get('saas-invoices/{invoice}', [SaasInvoiceController::class, 'show'])->name('api.saas-invoices.show');
+        });
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
         Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');
