@@ -2,6 +2,7 @@
 
 namespace App\Policies\Subscriptions;
 
+use App\Models\Subscriptions\BuildingSubscription;
 use App\Models\User;
 use App\Services\Tenancy\TenantContext;
 
@@ -18,6 +19,16 @@ final class BuildingSubscriptionPolicy
     public function viewAny(User $user): bool
     {
         return $this->tenant->organization() !== null && $user->can('subscription.view');
+    }
+
+    /**
+     * One subscription: the platform's reader, or the holder in the
+     * organization that owns its building.
+     */
+    public function view(User $user, BuildingSubscription $subscription): bool
+    {
+        return $this->viewPlatform($user)
+            || ($this->viewAny($user) && $subscription->building?->tenant_organization_id === $this->tenant->organization()?->id);
     }
 
     public function viewPlatform(User $user): bool

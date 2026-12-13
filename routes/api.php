@@ -10,6 +10,7 @@ use App\Http\Controllers\Identity\CurrentUserController;
 use App\Http\Controllers\Identity\TwoFactorResetController;
 use App\Http\Controllers\Identity\UserDeviceController;
 use App\Http\Controllers\Lifecycle\HiddenRecordRestoreController;
+use App\Http\Controllers\Lifecycle\RecordHistoryController;
 use App\Http\Controllers\Lifecycle\RecycleBinController;
 use App\Http\Controllers\Lifecycle\StatusCatalogueController;
 use App\Http\Controllers\Organizations\OrganizationController;
@@ -135,6 +136,12 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
             Route::get('recycle-bin/{entity}', [RecycleBinController::class, 'show'])->name('api.recycle-bin.show');
             Route::post('recycle-bin/{entity}/{recordKey}/restore', [HiddenRecordRestoreController::class, 'store'])->name('api.recycle-bin.restore');
         });
+
+        // Who changed what in a record, for whoever may read it (D78-3).
+        Route::get('history/{type}/{record}', [RecordHistoryController::class, 'index'])
+            ->where('type', '[a-z-]+')
+            ->whereNumber('record')
+            ->name('api.history.index');
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
         Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');

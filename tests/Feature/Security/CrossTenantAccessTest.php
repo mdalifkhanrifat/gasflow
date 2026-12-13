@@ -121,6 +121,7 @@ const REVIEWED_API_ROUTES = [
     'GET|HEAD api/v1/recycle-bin' => 'recycle_bin.view, hidden rows counted under row-level security; platform tables only with platform.catalogue.manage (RecycleBinApiTest)',
     'GET|HEAD api/v1/recycle-bin/{entity}' => 'recycle_bin.view, hidden rows under row-level security; a platform table or one outside the bin is 404 (RecycleBinApiTest)',
     'POST api/v1/recycle-bin/{entity}/{recordKey}/restore' => 'recycle_bin.restore, a row the caller sees, else 404; each table\'s own database rules still apply (RecycleBinApiTest)',
+    'GET|HEAD api/v1/history/{type}/{record}' => 'whoever may read the record (its policy\'s view), else 404; trail entries under row-level security, device and place with audit.view (RecordHistoryApiTest, below)',
     'GET|HEAD api/v1/tenancy/buildings' => 'signed-in user, buildings of the context organization they may work in (BuildingContextTest)',
     'PUT api/v1/tenancy/building' => 'signed-in user, buildings of the context organization they work in (below)',
     'GET|HEAD api/v1/tenancy/context' => 'signed-in user, own context',
@@ -416,6 +417,24 @@ describe('an identifier of another organization', function () {
         expect($answers[0])->toBe($answers[1])
             ->and(DB::table('building_memberships')->where('organization_membership_id', $foreign)->exists())->toBeFalse();
     })->with('access layers');
+
+    it('gets the answer of an unknown record when its history is asked for', function (bool $rowLevelSecurity, string $type) {
+        // Arrange
+        $pair = tenantPair();
+        $subscriptionId = TestRecords::buildingSubscription(['building_id' => $pair['otherBuilding']]);
+        $foreign = $type === 'subscription' ? $subscriptionId : TestRecords::saasInvoice(['building_subscription_id' => $subscriptionId]);
+        $this->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $pair['own'], 'building_id' => null]]);
+        onLayer($rowLevelSecurity);
+
+        // Act
+        $answers = array_map(
+            fn (int $id) => $this->actingAs($pair['user'])->getJson("/api/v1/history/{$type}/{$id}")->assertNotFound()->json(),
+            [$foreign, 999999999],
+        );
+
+        // Assert
+        expect($answers[0])->toBe($answers[1]);
+    })->with('access layers')->with(['subscription', 'saas-invoice']);
 
     it('shows nothing of that organization in the current user', function (bool $rowLevelSecurity) {
         // Arrange
