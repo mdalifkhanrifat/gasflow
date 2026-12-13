@@ -475,6 +475,10 @@ function removeRecord(row: Row): void {
             :edit-column="editColumn"
             @save="saveRecord"
             @remove="removeRecord"
-        />
+        >
+            <template #details="{ row }">
+                <slot name="record-details" :row="row" />
+            </template>
+        </RecordDialog>
     </AppShell>
 </template>

@@ -253,6 +253,7 @@ defineExpose({ open });
                         :key="version.id"
                         :version="version"
                         :features="features"
+                        :with-history="canManage"
                     >
                         <template
                             v-if="canManage && version.status === 'draft'"

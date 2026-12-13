@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Ban, CreditCard } from '@lucide/vue';
 import { computed, ref, useTemplateRef, watch } from 'vue';
+import RecordHistory from '@/components/app/detail/RecordHistory.vue';
 import FormDialog from '@/components/app/forms/FormDialog.vue';
 import StatusBadge from '@/components/app/StatusBadge.vue';
 import { useLocale } from '@/composables/useLocale';
@@ -173,6 +174,13 @@ defineExpose({
                     </button>
                 </li>
             </ul>
+
+            <RecordHistory
+                :key="invoice.id"
+                class="mt-5"
+                type="saas-invoice"
+                :record="invoice"
+            />
         </template>
     </FormDialog>
 </template>

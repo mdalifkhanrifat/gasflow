@@ -10,7 +10,8 @@ import { useStatusCatalogue } from '@/composables/useStatusCatalogue';
 
 export type RecordAction = 'view' | 'edit' | 'delete';
 
-// One record's details, its preview edit of one column, or delete confirmation.
+// One record's details (more of them in the "details" slot), its preview edit
+// of one column, or delete confirmation.
 const props = defineProps<{
     title: string;
     columns: readonly TableColumn<Row>[];
@@ -97,6 +98,7 @@ defineExpose({ open });
                     </dd>
                 </div>
             </dl>
+            <slot name="details" :row="selectedRecord" />
             <div class="mt-4 flex justify-end">
                 <button
                     type="button"

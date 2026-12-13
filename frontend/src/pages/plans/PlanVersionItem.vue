@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import RecordHistory from '@/components/app/detail/RecordHistory.vue';
 import StatusBadge from '@/components/app/StatusBadge.vue';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate, formatMoney, formatNumber } from '@/lib/format';
 import { type Feature, type PlanVersion, textIn } from './plans';
 
 // One price of a plan: number, status, price, the days it is sold, trial,
-// subscribers and the features it sells. Actions go in the default slot.
-const props = defineProps<{ version: PlanVersion; features: Feature[] }>();
+// subscribers and the features it sells, and its history for a catalogue
+// manager. Actions go in the default slot.
+const props = defineProps<{
+    version: PlanVersion;
+    features: Feature[];
+    withHistory?: boolean;
+}>();
 const { t, locale } = useLocale();
 
 const price = computed(() =>
@@ -95,5 +101,11 @@ const sold = computed(() => {
         <div v-if="$slots.default" class="mt-3 flex flex-wrap gap-2">
             <slot />
         </div>
+        <RecordHistory
+            v-if="withHistory"
+            class="mt-3"
+            type="plan-version"
+            :record="version"
+        />
     </li>
 </template>

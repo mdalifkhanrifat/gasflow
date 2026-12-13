@@ -32,6 +32,17 @@ const fullDates = {
     bn: new Intl.DateTimeFormat(locales.bn, { ...date, year: 'numeric' }),
     en: new Intl.DateTimeFormat(locales.en, { ...date, year: 'numeric' }),
 };
+// A moment with its time of day, on the reader's own clock.
+const moments = {
+    bn: new Intl.DateTimeFormat(locales.bn, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }),
+    en: new Intl.DateTimeFormat(locales.en, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }),
+};
 const months = {
     bn: new Intl.DateTimeFormat(locales.bn, {
         month: 'long',
@@ -64,6 +75,10 @@ export function formatDate(
     includeYear = false,
 ): string {
     return (includeYear ? fullDates : dates)[locale].format(new Date(value));
+}
+
+export function formatDateTime(value: string, locale: Locale): string {
+    return moments[locale].format(new Date(value));
 }
 
 export function formatMonth(value: string, locale: Locale): string {

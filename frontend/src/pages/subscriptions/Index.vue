@@ -3,6 +3,7 @@ import { CircleCheck, Clock, Hourglass, Layers } from '@lucide/vue';
 import { computed, ref, useTemplateRef, watchEffect } from 'vue';
 import { readJson } from '@/api/client';
 import StatCard from '@/components/app/dashboard/StatCard.vue';
+import RecordHistory from '@/components/app/detail/RecordHistory.vue';
 import ModuleListing from '@/components/app/modules/ModuleListing.vue';
 import type { TableColumn } from '@/components/app/tables/columns';
 import { useCan } from '@/composables/useCan';
@@ -198,6 +199,14 @@ function toggleRenewal(row: Subscription): void {
                     :icon="tile.icon"
                 />
             </dl>
+        </template>
+        <template #record-details="{ row }">
+            <RecordHistory
+                :key="row.id"
+                class="mt-5"
+                type="subscription"
+                :record="row"
+            />
         </template>
         <template #row-actions="{ row }">
             <template v-if="canManage && row.is_running">
