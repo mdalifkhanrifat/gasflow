@@ -1217,12 +1217,23 @@ a refusal (`errors.lifecycle`) shows under the field.
 The history of a record (`GET /api/v1/history/{type}/{record}`, Phase 5F) is
 one generic list from both trails (`Services/Lifecycle/History/RecordHistory`),
 oldest first: `operation` (insert / update / hide / restore), `changes` (old →
-new per column; empty for an insert), `changed_by`, `by_system`, `reason`, and
-the device and place with `audit.view`. A record type joins with a line in
-`RecordHistoryRequest::TYPES` and a `view` in its policy; a record the user may
-not read is 404. The trails keep their own row-level security: an entry written
-without an organization (the platform's work) is seen only by its actor and the
-super admin (D60), so an organization admin's list can lack those entries.
+new per column; empty for an insert), `actor` (user / platform / system),
+`changed_by`, `reason`, and the device and place with `audit.view`. A record
+type joins with a line in `RecordHistoryRequest::TYPES` and a `view` in its
+policy; a record the user may not read is 404. The trails keep their own
+row-level security: an entry written without an organization (the platform's
+work) is read only by its actor and the super admin (D60). What the platform
+changed in an organization's own subscriptions and SaaS invoices reaches that
+organization through the integrity lookup `platform_written_changes()` (V7.43,
+D79): what, when and why, with the actor `platform`, never the person, device
+or place. Another table the platform writes for tenants is a branch there.
+
+`components/app/detail/RecordHistory.vue` (`type`, `record`) shows it, folded
+until opened, over `composables/useRecordHistory.ts`, as a `RecordTimeline`;
+a record replaced after a write reads an open history again. A new type needs
+its table in `historyEntities` and its columns as `history.column.<name>`.
+`ModuleListing`'s `record-details` slot adds such details to the generic
+record dialog.
 
 An action that is hard to undo (suspend, remove) asks first with
 `components/app/forms/ConfirmDialog.vue` (`await confirm.ask({...})`). Role
