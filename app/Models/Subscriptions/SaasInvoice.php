@@ -127,8 +127,8 @@ class SaasInvoice extends Model
     /**
      * Invoices joined to their subscription, building (as
      * subscription_buildings), plan (plan_versions, saas_plans) and balance
-     * (saas_invoice_balance(), as invoice_balance), so a listing can search,
-     * filter and sort on them.
+     * (saas_invoice_balance(), as invoice_balance; a void invoice owes
+     * nothing), so a listing can search, filter and sort on them.
      *
      * @param  list<string>  $extraColumns
      * @return Builder<self>
@@ -141,7 +141,7 @@ class SaasInvoice extends Model
             ->join($buildings, fn (JoinClause $join) => $join->on($buildingKey, '=', 'building_subscriptions.building_id'))
             ->join('plan_versions', 'plan_versions.id', '=', 'building_subscriptions.plan_version_id')
             ->join('saas_plans', 'saas_plans.id', '=', 'plan_versions.saas_plan_id')
-            ->crossJoin(DB::raw('lateral saas_invoice_balance(saas_invoices.id) as invoice_balance'))
+            ->crossJoin(DB::raw("lateral (select paid, case when saas_invoices.status = 'void' then 0.00 else due end as due from saas_invoice_balance(saas_invoices.id)) as invoice_balance"))
             ->select([
                 'saas_invoices.*',
                 'invoice_balance.paid as paid_amount',

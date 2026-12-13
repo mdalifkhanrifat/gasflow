@@ -131,6 +131,19 @@ describe('the platform listing', function () {
             ->assertJsonPath('summary.outstanding', ['BDT' => '4000.00']);
     });
 
+    it('shows that a void invoice owes nothing and sorts it so', function () {
+        // Arrange
+        saasInvoiceOf(overrides: ['invoice_no' => 'OWING', 'subtotal' => '100.00', 'tax_total' => '0.00', 'total' => '100.00', 'status' => 'issued']);
+        saasInvoiceOf(overrides: ['invoice_no' => 'VOIDED', 'subtotal' => '900.00', 'tax_total' => '0.00', 'total' => '900.00', 'status' => 'void']);
+        readSaasInvoicesAs(saasInvoicePlatformUser());
+
+        // Act
+        $response = test()->getJson('/api/v1/platform/saas-invoices?sort=due');
+
+        // Assert
+        expect(array_column($response->assertOk()->json('data'), 'due', 'invoice_no'))->toBe(['VOIDED' => '0.00', 'OWING' => '100.00']);
+    });
+
     it('finds an invoice by its number and by its owner\'s name', function () {
         // Arrange
         $owner = TestRecords::organization(['name' => 'Meghna Housing']);
