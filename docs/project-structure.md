@@ -335,7 +335,8 @@ SaaS invoices (Phase 5E, V7.37): `SaasInvoice::forPlatform()` and
 `::ofOrganization($id)` join the invoice to its subscription, building (the
 lookup for the platform, the own `buildings` for an owner), plan and
 `cross join lateral saas_invoice_balance(saas_invoices.id)`, so a listing
-gives, searches and sorts `paid` and `due`. `GET /api/v1/platform/saas-invoices`
+gives, searches and sorts `paid` and `due` (a void invoice owes nothing).
+`GET /api/v1/platform/saas-invoices`
 (`platform.subscription.view`, no context) and `GET /api/v1/saas-invoices`
 (context organization, `subscription.view`) answer with `summary`
 {statuses, outstanding per currency of the open invoices} over all the
@@ -1123,7 +1124,10 @@ without its own takes its group's; the sidebar search follows), and a route
 with `meta.feature` sends a user who may otherwise open it to
 `/feature-unavailable` ("not in your plan"); a 403 `feature_unavailable` from
 the API becomes a toast. A new module page needs only `feature` on its route
-and navigation item.
+and navigation item. A page that lists one organization's records (Users,
+Active users) takes `needsOrganization` on its navigation item: platform staff
+hold its permission without an organization, so it is listed only while they
+work in one, and `ModuleListing` then says to choose an organization first.
 It only shapes the interface; the server checks every action again. A user whose role requires two-factor and has not turned it on
 reaches only `/two-factor/setup` (the guard, and the listener for a 403
 `two_factor_required`), then goes on to the page asked for. Turning it on is
