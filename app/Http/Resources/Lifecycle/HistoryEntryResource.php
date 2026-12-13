@@ -7,9 +7,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * One change of a record: what (old → new), who, when and why. by_system
- * tells a change without a user from one by a user whose name the reader may
- * not see (changed_by null). Device and place only with audit.view (D78-3).
+ * One change of a record: what (old → new), who, when and why. The actor is
+ * a user (changed_by null when the reader may not see that user), the
+ * platform (D79) or the system. Device and place only with audit.view (D78-3).
  *
  * @property HistoryEntry $resource
  */
@@ -27,8 +27,8 @@ class HistoryEntryResource extends JsonResource
             'at' => $entry->changedAt->toIso8601String(),
             'operation' => $entry->operation,
             'changes' => $entry->changes,
+            'actor' => $entry->actor,
             'changed_by' => $entry->actorName,
-            'by_system' => $entry->actorId === null,
             'reason' => $entry->reason,
         ];
 

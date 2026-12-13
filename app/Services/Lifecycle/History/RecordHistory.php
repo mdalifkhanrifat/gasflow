@@ -16,10 +16,16 @@ use Illuminate\Database\Query\Builder;
  * The caller checks that the user may read the record. Row-level security of
  * the trails still applies: the context organization's entries; an entry
  * written without an organization only to its actor and the super admin (D60).
+ * What the platform changed in an organization's own record comes to that
+ * organization from platform_written_changes(): what, when and why, without
+ * the person, device or place (D79).
  */
 final class RecordHistory
 {
     private const array DEVICE_AND_PLACE = ['client_type', 'device_kind', 'ip_city', 'ip_country', 'geo_lat', 'geo_lon'];
+
+    /** A null for each of them, from a source without them. */
+    private const string NO_DEVICE_OR_PLACE = 'null, null, null, null, null, null';
 
     public function __construct(private readonly ConnectionInterface $connection) {}
 
@@ -30,14 +36,17 @@ final class RecordHistory
      */
     public function of(string $entity, string $recordKey, int $perPage = 25, int $page = 1): LengthAwarePaginator
     {
-        $trails = $this->dataChanges($entity, $recordKey)->unionAll($this->statusOnlyChanges($entity, $recordKey));
+        $trails = $this->dataChanges($entity, $recordKey)
+            ->unionAll($this->statusOnlyChanges($entity, $recordKey))
+            ->unionAll($this->platformChanges($entity, $recordKey));
 
         return $this->connection->table($trails, 'h')
             ->leftJoin('users as u', 'u.id', '=', 'h.actor_user_id')
             ->select(['h.*', 'u.name as actor_name'])
-            // Changes of one transaction share changed_at; the id keeps their order.
+            // Changes of one transaction share changed_at; the id keeps their order
+            // (the status trail has ids of its own).
             ->orderBy('h.changed_at')
-            ->orderBy('h.source')
+            ->orderByRaw("h.source = 'status'")
             ->orderBy('h.id')
             ->paginate($perPage, page: $page)
             ->through(fn (mixed $row): HistoryEntry => self::toEntry((array) $row));
@@ -46,7 +55,7 @@ final class RecordHistory
     private function dataChanges(string $entity, string $recordKey): Builder
     {
         return $this->connection->table('data_change_logs')
-            ->selectRaw("'data' as source")
+            ->selectRaw("'data' as source, case when actor_user_id is null then 'system' else 'user' end as actor")
             ->addSelect(['id', 'changed_at', 'operation', 'old_values', 'new_values', 'actor_user_id', 'reason', ...self::DEVICE_AND_PLACE])
             ->where('entity_name', $entity)
             ->where('record_key', $recordKey);
@@ -58,14 +67,14 @@ final class RecordHistory
     private function statusOnlyChanges(string $entity, string $recordKey): Builder
     {
         return $this->connection->table('status_change_logs as s')
-            ->selectRaw("'status' as source, s.id, s.changed_at,
+            ->selectRaw("'status' as source, case when s.actor_user_id is null then 'system' else 'user' end as actor, s.id, s.changed_at,
                 case when s.to_is_deleted and not s.from_is_deleted then 'hide'
                      when s.from_is_deleted and not s.to_is_deleted then 'restore'
                      else 'update' end as operation,
                 jsonb_build_object('status', s.from_status, 'is_active', s.from_is_active, 'is_deleted', s.from_is_deleted) as old_values,
                 jsonb_build_object('status', s.to_status, 'is_active', s.to_is_active, 'is_deleted', s.to_is_deleted) as new_values,
                 s.actor_user_id, s.reason")
-            ->selectRaw(implode(', ', array_fill(0, count(self::DEVICE_AND_PLACE), 'null')))
+            ->selectRaw(self::NO_DEVICE_OR_PLACE)
             ->where('s.entity_name', $entity)
             ->where('s.record_key', $recordKey)
             ->whereNotExists(fn (Builder $data) => $data->from('data_change_logs as d')
@@ -74,12 +83,20 @@ final class RecordHistory
                 ->whereColumn('d.changed_at', 's.changed_at'));
     }
 
+    private function platformChanges(string $entity, string $recordKey): Builder
+    {
+        return $this->connection->table('data_change_logs')
+            ->fromRaw('platform_written_changes(?, ?) as p', [$entity, $recordKey])
+            ->selectRaw("'platform' as source, case when p.by_system then 'system' else 'platform' end as actor,
+                p.id, p.changed_at, p.operation, p.old_values, p.new_values, null::bigint as actor_user_id, p.reason")
+            ->selectRaw(self::NO_DEVICE_OR_PLACE);
+    }
+
     /**
      * @param  array<string, mixed>  $row
      */
     private static function toEntry(array $row): HistoryEntry
     {
-        $actorId = self::text($row, 'actor_user_id');
         $geoLat = self::text($row, 'geo_lat');
         $geoLon = self::text($row, 'geo_lon');
 
@@ -88,7 +105,7 @@ final class RecordHistory
             changedAt: CarbonImmutable::parse((string) self::text($row, 'changed_at')),
             operation: (string) self::text($row, 'operation'),
             changes: self::changes($row),
-            actorId: $actorId === null ? null : (int) $actorId,
+            actor: (string) self::text($row, 'actor'),
             actorName: self::text($row, 'actor_name'),
             reason: self::text($row, 'reason'),
             clientType: self::text($row, 'client_type'),
@@ -118,7 +135,7 @@ final class RecordHistory
         foreach ($old as $column => $value) {
             // The data trail holds only changed columns (a secret reads "[redacted]"
             // on both sides); the status trail always holds its three.
-            if ($row['source'] === 'data' || $value !== ($new[$column] ?? null)) {
+            if ($row['source'] !== 'status' || $value !== ($new[$column] ?? null)) {
                 $changes[] = ['column' => $column, 'old' => $value, 'new' => $new[$column] ?? null];
             }
         }

@@ -3,8 +3,9 @@
 /**
  * The history of one record through the API (D78-3): what changed (old →
  * new), who, when and why, for whoever may read the record; device and place
- * only with audit.view. The trails stay under their row-level security, so
- * what the platform wrote without an organization is the super admin's (D60).
+ * only with audit.view. The trails stay under their row-level security (D60);
+ * what the platform changed in an organization's own invoice or subscription
+ * is told to that organization without the person, device or place (D79).
  */
 
 use App\Http\Resources\Lifecycle\HistoryEntryResource;
@@ -76,7 +77,7 @@ describe('the changes of a record', function () {
         $entry = last(test()->getJson("/api/v1/history/saas-invoice/{$invoiceId}")->assertOk()->json('data'));
 
         // Assert
-        expect($entry)->toMatchArray(['operation' => 'update', 'changed_by' => 'Sadia Super', 'by_system' => false, 'reason' => 'Wrong amount'])
+        expect($entry)->toMatchArray(['operation' => 'update', 'changed_by' => 'Sadia Super', 'actor' => 'user', 'reason' => 'Wrong amount'])
             ->and($entry['changes'])->toContain(['column' => 'status', 'old' => 'issued', 'new' => 'void']);
     });
 
@@ -89,7 +90,7 @@ describe('the changes of a record', function () {
         $entry = test()->getJson("/api/v1/history/saas-invoice/{$invoiceId}")->assertOk()->json('data.0');
 
         // Assert
-        expect($entry)->toMatchArray(['operation' => 'insert', 'changes' => [], 'changed_by' => null, 'by_system' => true]);
+        expect($entry)->toMatchArray(['operation' => 'insert', 'changes' => [], 'changed_by' => null, 'actor' => 'system']);
     });
 
     it('lists a status change once, although both trails hold it', function () {
@@ -180,7 +181,22 @@ describe('who reads it', function () {
         expect($row)->toHaveKey('reason')->not->toHaveKeys(['device_kind', 'ip_city', 'geo']);
     });
 
-    it('gives an organization admin only the entries written in its organization (D60)', function () {
+    it('tells an organization admin what the platform changed, not who, from where or on what', function () {
+        // Arrange
+        $invoiceId = historyInvoice($this->buildingId);
+        voidInvoiceAs($invoiceId, historySuperAdmin());
+        readHistoryAs(historyMember($this->organizationId), $this->organizationId);
+
+        // Act
+        $entries = test()->getJson("/api/v1/history/saas-invoice/{$invoiceId}")->assertOk()->json('data');
+
+        // Assert
+        expect(array_column($entries, 'operation'))->toBe(['insert', 'update'])
+            ->and($entries[1])->toMatchArray(['actor' => 'platform', 'changed_by' => null, 'reason' => 'Wrong amount', 'device_kind' => null, 'ip_city' => null])
+            ->and($entries[1]['changes'])->toContain(['column' => 'status', 'old' => 'issued', 'new' => 'void']);
+    });
+
+    it('lists an entry the organization reads in its own trail once', function () {
         // Arrange
         $admin = historyMember($this->organizationId);
         $invoiceId = historyInvoice($this->buildingId);
@@ -191,7 +207,7 @@ describe('who reads it', function () {
         $entries = test()->getJson("/api/v1/history/saas-invoice/{$invoiceId}")->assertOk()->json('data');
 
         // Assert
-        expect(array_column($entries, 'operation'))->toBe(['update']);
+        expect(array_column($entries, 'actor'))->toBe(['system', 'user']);
     });
 
     it('answers 404 to someone who may not read the record', function (string $type) {
