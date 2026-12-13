@@ -28,12 +28,19 @@ export function useCan() {
         );
     }
 
-    // A page or menu entry: its permission (any one) and its plan feature.
+    // A page or menu entry: its permission (any one), its plan feature and,
+    // for a list of one organization's records, that organization.
     function canOpen(entry: {
         permission?: PermissionCheck;
         feature?: string;
+        needsOrganization?: boolean;
     }): boolean {
-        return can(entry.permission) && hasFeature(entry.feature);
+        return (
+            can(entry.permission) &&
+            hasFeature(entry.feature) &&
+            (!entry.needsOrganization ||
+                !!currentUser.value?.tenancy.organization)
+        );
     }
 
     return { can, hasFeature, canOpen };

@@ -44,8 +44,9 @@ export const dashboardNavigationItem = {
 
 // An item's `permission` (any one code) and a group's or item's `feature`
 // (a plan feature, D73-3) leave out what the context may not open (useCan's
-// canOpen); pages still to come (no route) stay listed unless their
-// feature is missing.
+// canOpen), and so does `needsOrganization` while none is chosen (platform
+// staff hold the permission without one); pages still to come (no route)
+// stay listed unless their feature is missing.
 export const navigation = [
     {
         label: 'navigation.platform',
@@ -83,12 +84,14 @@ export const navigation = [
                 icon: Users,
                 route: 'users',
                 permission: ['membership.view'],
+                needsOrganization: true,
             },
             {
                 label: 'navigation.active_users',
                 icon: MonitorSmartphone,
                 route: 'active-users',
                 permission: ['membership.view'],
+                needsOrganization: true,
             },
         ],
     },
@@ -181,6 +184,7 @@ export interface SearchEntry {
     // The codes that open it (any one) and its plan feature; see useCan().
     permission?: readonly string[];
     feature?: string;
+    needsOrganization?: boolean;
 }
 
 export const searchableNavigation: readonly SearchEntry[] = [

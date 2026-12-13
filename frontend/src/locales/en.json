@@ -302,6 +302,8 @@
     "module.retry": "Try again",
     "module.forbidden": "You do not have access to this list",
     "module.forbidden_detail": "Ask an administrator of your organization for access.",
+    "module.needs_organization": "Choose an organization first",
+    "module.needs_organization_detail": "This list belongs to one organization. Work in an organization to see it.",
     "module.clear_filters": "Clear search and filters",
     "invoice.sections": "Invoice sections",
     "invoice.tab_invoice": "Invoice",

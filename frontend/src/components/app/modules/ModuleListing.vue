@@ -18,6 +18,7 @@ import {
 } from '@/components/app/tables/columns';
 import { useTableQuery } from '@/components/app/tables/useTableQuery';
 import { useLocale } from '@/composables/useLocale';
+import { useWorkspace } from '@/composables/useWorkspace';
 import { useStatusCatalogue } from '@/composables/useStatusCatalogue';
 import { useToast } from '@/composables/useToast';
 import AppShell from '@/layouts/AppShell.vue';
@@ -51,6 +52,7 @@ const props = defineProps<{
     };
 }>();
 const { locale, t } = useLocale();
+const { organization } = useWorkspace();
 const { notify } = useToast();
 const { statusLabel, statusOptions } = useStatusCatalogue();
 const table = useTableQuery(props.source, props.rowKey, {
@@ -423,8 +425,20 @@ function removeRecord(row: Row): void {
                 <StatePanel
                     v-else-if="failed && failedStatus === 403"
                     state="forbidden"
-                    :title="t('module.forbidden')"
-                    :description="t('module.forbidden_detail')"
+                    :title="
+                        t(
+                            organization
+                                ? 'module.forbidden'
+                                : 'module.needs_organization',
+                        )
+                    "
+                    :description="
+                        t(
+                            organization
+                                ? 'module.forbidden_detail'
+                                : 'module.needs_organization_detail',
+                        )
+                    "
                 />
                 <StatePanel
                     v-else-if="failed"

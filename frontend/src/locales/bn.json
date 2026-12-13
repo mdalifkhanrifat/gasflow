@@ -302,6 +302,8 @@
     "module.retry": "আবার চেষ্টা করুন",
     "module.forbidden": "এই তালিকা দেখার অনুমতি আপনার নেই",
     "module.forbidden_detail": "অনুমতির জন্য আপনার প্রতিষ্ঠানের অ্যাডমিনের সাথে যোগাযোগ করুন।",
+    "module.needs_organization": "আগে একটি প্রতিষ্ঠান বেছে নিন",
+    "module.needs_organization_detail": "এই তালিকা একটি প্রতিষ্ঠানের। দেখতে কোনো প্রতিষ্ঠানে কাজ শুরু করুন।",
     "module.clear_filters": "খোঁজ ও ফিল্টার মুছুন",
     "invoice.sections": "বিলের অংশ",
     "invoice.tab_invoice": "বিল",
