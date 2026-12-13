@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\DB;
  * @property int|null $created_by
  * @property Carbon|null $created_at
  * @property string $default_locale
+ * @property string $location_tracking_policy off / optional / required
  * @property string $status pending / active / suspended / closed (status_definitions)
  * @property bool $is_active
  * @property bool $is_deleted

@@ -196,6 +196,7 @@ return [
         'grantee' => 'অনুমতিপ্রাপ্ত প্রতিষ্ঠান',
         'legal_name' => 'আইনি নাম',
         'locale' => 'ভাষা',
+        'location_tracking_policy' => 'অবস্থানের নিয়ম',
         'membership' => 'সদস্য',
         'method' => 'পদ্ধতি',
         'name' => 'নাম',

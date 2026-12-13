@@ -161,7 +161,12 @@ export const navigation = [
                 route: 'recycle-bin',
                 permission: ['recycle_bin.view'],
             },
-            { label: 'navigation.settings', icon: Settings },
+            {
+                label: 'navigation.settings',
+                icon: Settings,
+                route: 'settings',
+                permission: ['organization.view'],
+            },
         ],
     },
 ] as const;

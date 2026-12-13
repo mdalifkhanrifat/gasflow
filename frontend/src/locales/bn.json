@@ -681,5 +681,22 @@
     "history.column.ended_at": "শেষ হওয়ার সময়",
     "history.device.desktop": "কম্পিউটার",
     "history.device.mobile": "ফোন",
-    "history.device.tablet": "ট্যাবলেট"
+    "history.device.tablet": "ট্যাবলেট",
+    "settings.intro": "আপনার প্রতিষ্ঠানের ডিফল্ট আর সবার জন্য নিরাপত্তার নিয়ম।",
+    "settings.defaults": "প্রতিষ্ঠানের ডিফল্ট",
+    "settings.default_locale_hint": "যাঁরা নিজের ভাষা বেছে নেননি, GasFlow তাঁদের বার্তা আর বিল এই ভাষায় পাঠাবে।",
+    "settings.location": "কর্মীর অবস্থান (GPS)",
+    "settings.location.off": "চাওয়া হবে না",
+    "settings.location.optional": "চাওয়া হবে, না দিলেও চলবে",
+    "settings.location.required": "দিতেই হবে",
+    "settings.location_hint": "মিটার রিডিংয়ের মতো কাজে কর্মী ডিভাইসের অবস্থান জানাবেন কি না। GasFlow এখনো অবস্থান চায় না; চালু হলে আপনার এই পছন্দ মানা হবে।",
+    "settings.read_only": "এগুলো শুধু প্রতিষ্ঠানের প্রশাসক বদলাতে পারেন।",
+    "settings.security": "নিরাপত্তার নিয়ম",
+    "settings.security_detail": "GasFlow ঠিক করে দেয়, সবার জন্য একই।",
+    "settings.idle": "কাজ না করলে সাইন আউট",
+    "settings.idle_value": "{minutes} মিনিট পরে",
+    "settings.mfa": "দুই ধাপের সাইন-ইন বাধ্যতামূলক",
+    "settings.trail": "পরিবর্তনের হিসাব",
+    "settings.trail_value": "সব সময় চালু: কে, কখন, কোন ডিভাইস থেকে",
+    "settings.related": "সংশ্লিষ্ট পাতা"
 }

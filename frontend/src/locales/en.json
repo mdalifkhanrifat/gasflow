@@ -681,5 +681,22 @@
     "history.column.ended_at": "Ended at",
     "history.device.desktop": "Computer",
     "history.device.mobile": "Phone",
-    "history.device.tablet": "Tablet"
+    "history.device.tablet": "Tablet",
+    "settings.intro": "The defaults of your organization and the security rules everyone follows.",
+    "settings.defaults": "Organization defaults",
+    "settings.default_locale_hint": "For the messages and bills GasFlow will send to people who have not chosen their own language.",
+    "settings.location": "Staff location (GPS)",
+    "settings.location.off": "Do not ask",
+    "settings.location.optional": "Ask, staff may refuse",
+    "settings.location.required": "Required",
+    "settings.location_hint": "Whether staff share their device's location when they work, for example on a meter reading. GasFlow does not ask for it yet; your choice is kept for when it does.",
+    "settings.read_only": "Only an organization admin can change these.",
+    "settings.security": "Security rules",
+    "settings.security_detail": "Set by GasFlow, the same for everyone.",
+    "settings.idle": "Sign out when idle",
+    "settings.idle_value": "After {minutes} minutes",
+    "settings.mfa": "Two-step sign-in required for",
+    "settings.trail": "Record of changes",
+    "settings.trail_value": "Always on: who, when and from which device",
+    "settings.related": "Related pages"
 }

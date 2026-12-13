@@ -16,6 +16,7 @@ use App\Http\Controllers\Lifecycle\StatusCatalogueController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryBuildingController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryController;
+use App\Http\Controllers\Organizations\OrganizationSettingsController;
 use App\Http\Controllers\Payments\PaymentMethodController;
 use App\Http\Controllers\Subscriptions\FeatureController;
 use App\Http\Controllers\Subscriptions\PlanController;
@@ -144,6 +145,9 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
             ->name('api.history.index');
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
+        // The Settings page (D73-7): the organization's defaults and the security rules.
+        Route::get('tenancy/settings', [OrganizationSettingsController::class, 'show'])->name('api.tenancy.settings.show');
+        Route::put('tenancy/settings', [OrganizationSettingsController::class, 'update'])->name('api.tenancy.settings.update');
         Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');
         Route::get('tenancy/buildings', [BuildingContextController::class, 'index'])->name('api.tenancy.buildings.index');
         Route::put('tenancy/building', [BuildingContextController::class, 'update'])->name('api.tenancy.building.update');
