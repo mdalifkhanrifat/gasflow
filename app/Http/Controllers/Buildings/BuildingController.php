@@ -13,6 +13,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 
 class BuildingController extends Controller
 {
@@ -29,15 +30,16 @@ class BuildingController extends Controller
     }
 
     /**
-     * One of those buildings; any other is not found.
+     * One of those buildings, and whether the user writes its flats
+     * (meta.manages_flats); any other is not found.
      */
     public function show(string $building, TenantContext $tenant): BuildingProfileResource
     {
         $organization = $tenant->organization() ?? throw new AuthorizationException;
 
-        return new BuildingProfileResource(
-            Building::query()->readableIn($organization->id)->where('public_id', $building)->firstOrFail(),
-        );
+        $record = Building::query()->readableIn($organization->id)->where('public_id', $building)->firstOrFail();
+
+        return (new BuildingProfileResource($record))->additional(['meta' => ['manages_flats' => Gate::allows('manageFlats', $record)]]);
     }
 
     /**

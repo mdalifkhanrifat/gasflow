@@ -6,6 +6,7 @@ use App\Models\Buildings\Building;
 use App\Models\User;
 use App\Services\Authorization\Permissions;
 use App\Services\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A user works in a building the request's organization may access (its own,
@@ -53,5 +54,30 @@ final class BuildingPolicy
     {
         return $building->tenant_organization_id === $this->tenant->organization()?->id
             && $user->can('building.update', $building);
+    }
+
+    /**
+     * Its flats, in any status of the building: flat.view there.
+     */
+    public function viewFlats(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && Building::query()->accessibleBy($organization->id)->whereKey($building->id)->exists()
+            && $user->can('flat.view', $building);
+    }
+
+    /**
+     * The owner's people write the flats, and those of an organization
+     * working there under a building_manager grant (D81-3).
+     */
+    public function manageFlats(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && $user->can('flat.manage', $building)
+            && (bool) DB::scalar("select organization_holds_building_access(?, ?, '{building_manager}')", [$organization->id, $building->id]);
     }
 }

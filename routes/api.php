@@ -3,6 +3,8 @@
 use App\Http\Controllers\Authorization\RoleController;
 use App\Http\Controllers\Buildings\BuildingController;
 use App\Http\Controllers\Buildings\BuildingStatusController;
+use App\Http\Controllers\Buildings\FlatController;
+use App\Http\Controllers\Buildings\FlatStatusController;
 use App\Http\Controllers\I18n\LocaleController;
 use App\Http\Controllers\Identity\AccountDeviceController;
 use App\Http\Controllers\Identity\AccountSessionController;
@@ -153,6 +155,14 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::put('buildings/{building}', [BuildingController::class, 'update'])->name('api.buildings.update');
         Route::delete('buildings/{building}', [BuildingController::class, 'destroy'])->name('api.buildings.destroy');
         Route::put('buildings/{building}/status', [BuildingStatusController::class, 'update'])->name('api.buildings.status.update');
+        // The flats of a building (D80-6C): read with flat.view there, written with flat.manage.
+        Route::get('buildings/{building}/flats', [FlatController::class, 'index'])->name('api.buildings.flats.index');
+        Route::post('buildings/{building}/flats', [FlatController::class, 'store'])->name('api.buildings.flats.store');
+        Route::whereNumber('flat')->group(function (): void {
+            Route::put('buildings/{building}/flats/{flat}', [FlatController::class, 'update'])->name('api.buildings.flats.update');
+            Route::delete('buildings/{building}/flats/{flat}', [FlatController::class, 'destroy'])->name('api.buildings.flats.destroy');
+            Route::put('buildings/{building}/flats/{flat}/status', [FlatStatusController::class, 'update'])->name('api.buildings.flats.status.update');
+        });
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
         // The Settings page (D73-7): the organization's defaults and the security rules.

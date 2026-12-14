@@ -221,6 +221,52 @@ final class LifecycleSchema
     }
 
     /**
+     * Refuses to hide a parent while it has a current or coming dated child:
+     * one whose last day is empty or has not passed.
+     *
+     *     LifecycleSchema::refuseHidingWithCurrentChildren('flats', child: 'flat_occupancies',
+     *         foreignKey: 'flat_id', untilColumn: 'valid_to');
+     *
+     * Calls lifecycle_refuse_hiding_with_current_children(), which creates
+     * trg_<parent>_hide_<name> (name defaults to the child table) as
+     * refuseHidingWithChildren() does (V7.47).
+     */
+    public static function refuseHidingWithCurrentChildren(
+        string $parent,
+        string $child,
+        string $foreignKey,
+        string $untilColumn,
+        ?string $name = null,
+        ?string $connection = null,
+    ): void {
+        DB::connection($connection)->statement(
+            'select lifecycle_refuse_hiding_with_current_children(?::text, ?::text, ?::text, ?::text, ?::text)',
+            [$parent, $name ?? $child, $child, $foreignKey, $untilColumn],
+        );
+    }
+
+    /**
+     * Refuses a visible row under a hidden (soft-deleted) parent: a new one,
+     * one moved there and one restored. Only the maintenance override passes.
+     *
+     *     LifecycleSchema::refuseChildrenOfHiddenParent('flats', parent: 'buildings', foreignKey: 'building_id');
+     *
+     * Calls lifecycle_refuse_children_of_hidden_parent(), which creates
+     * trg_<table>_hidden_parent. Calling it again replaces the rule (V7.47).
+     */
+    public static function refuseChildrenOfHiddenParent(
+        string $table,
+        string $parent,
+        string $foreignKey,
+        ?string $connection = null,
+    ): void {
+        DB::connection($connection)->statement(
+            'select lifecycle_refuse_children_of_hidden_parent(?::text, ?::text, ?::text)',
+            [$table, $parent, $foreignKey],
+        );
+    }
+
+    /**
      * Freezes columns once a row leaves its editable statuses: an UPDATE that
      * changes one of them is refused while the row's current status is not
      * editable (only the maintenance override may still correct it).

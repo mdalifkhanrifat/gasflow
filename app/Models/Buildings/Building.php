@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
@@ -48,15 +49,30 @@ class Building extends Model
         return $this->belongsTo(Organization::class, 'tenant_organization_id');
     }
 
+    /** @return HasMany<Flat, $this> */
+    public function flats(): HasMany
+    {
+        return $this->hasMany(Flat::class);
+    }
+
     /**
-     * The building the request's user may change (BuildingPolicy::update()),
-     * or a 404: one they may only read gets the answer of an unknown one.
+     * The building the request's user may change (BuildingPolicy::update()).
      */
     public static function changeable(string $publicId): self
     {
+        return self::allowing('update', $publicId);
+    }
+
+    /**
+     * The building in which the request's user has an ability of
+     * BuildingPolicy, or a 404: one they may only read gets the answer of an
+     * unknown one.
+     */
+    public static function allowing(string $ability, string $publicId): self
+    {
         $building = self::query()->live()->where('public_id', $publicId)->first();
 
-        if ($building === null || Gate::denies('update', $building)) {
+        if ($building === null || Gate::denies($ability, $building)) {
             throw (new ModelNotFoundException)->setModel(self::class);
         }
 
