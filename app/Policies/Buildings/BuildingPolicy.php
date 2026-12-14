@@ -20,6 +20,17 @@ final class BuildingPolicy
         private readonly Permissions $permissions,
     ) {}
 
+    /**
+     * The buildings list: building.view in the organization or in any of its
+     * buildings; the list itself leaves out the others.
+     */
+    public function viewAny(User $user): bool
+    {
+        return $this->tenant->organization() !== null
+            && $this->permissions->isFor($user)
+            && $this->permissions->holdsInAnyBuilding('building.view');
+    }
+
     public function view(User $user, Building $building): bool
     {
         $organization = $this->tenant->organization();

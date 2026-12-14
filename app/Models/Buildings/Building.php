@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * An apartment building (design 01 §4.1). Owned by its tenant organization;
@@ -22,9 +23,18 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $tenant_organization_id
  * @property string $code
  * @property string $name
+ * @property string|null $address
+ * @property string|null $city
+ * @property string|null $district
+ * @property string $country_code
+ * @property string $timezone
+ * @property string $currency
+ * @property string $billing_mode authorized_meter_billing / internal_cost_allocation
+ * @property string|null $utility_account_reference the gas vendor's account number
  * @property string $status draft / active / suspended / archived (status_definitions)
  * @property bool $is_active
  * @property bool $is_deleted
+ * @property Carbon|null $created_at
  */
 class Building extends Model
 {
@@ -46,5 +56,20 @@ class Building extends Model
     protected function accessibleBy(Builder $query, int $organizationId): void
     {
         $query->whereRaw('organization_can_access_building(?, buildings.id)', [$organizationId]);
+    }
+
+    /**
+     * Buildings the request's user may read: accessible to the organization,
+     * in any status, where the user holds building.view (an organization role
+     * counts in every building, a building role only in its own).
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function readableIn(Builder $query, int $organizationId): void
+    {
+        $query->live()
+            ->accessibleBy($organizationId)
+            ->whereRaw("app_current_user_has_permission('building.view', buildings.id)");
     }
 }

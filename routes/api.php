@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Authorization\RoleController;
+use App\Http\Controllers\Buildings\BuildingController;
 use App\Http\Controllers\I18n\LocaleController;
 use App\Http\Controllers\Identity\AccountDeviceController;
 use App\Http\Controllers\Identity\AccountSessionController;
@@ -143,6 +144,10 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
             ->where('type', '[a-z-]+')
             ->whereNumber('record')
             ->name('api.history.index');
+
+        // Buildings (D80-6B): the context organization's own and granted ones.
+        Route::get('buildings', [BuildingController::class, 'index'])->name('api.buildings.index');
+        Route::get('buildings/{building}', [BuildingController::class, 'show'])->name('api.buildings.show');
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
         // The Settings page (D73-7): the organization's defaults and the security rules.

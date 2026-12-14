@@ -57,6 +57,17 @@ final class Permissions
     }
 
     /**
+     * Whether the user holds the code in the context organization or in any
+     * building they are placed in there, as the database's any-building rule.
+     */
+    public function holdsInAnyBuilding(string $code): bool
+    {
+        return $this->holds($code)
+            || ((! $this->tenant->isPlatformSwitch() || self::countsInSwitch($code))
+                && (bool) DB::scalar('select app_current_user_has_permission_in_any_building(?)', [$code]));
+    }
+
+    /**
      * @return list<string>
      */
     public function codes(?Building $building = null): array
