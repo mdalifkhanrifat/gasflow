@@ -73,7 +73,7 @@ describe('the permissions of the current user', function () {
         $codes = currentPermissions();
 
         // Assert
-        expect($codes)->toBe(['building_access.view', 'building_membership.view', 'membership.view', 'organization.view', 'role.view']);
+        expect($codes)->toBe(['building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'membership.view', 'occupancy.view', 'organization.view', 'role.view']);
     });
 
     it('join the permissions of all their roles', function () {
@@ -88,9 +88,10 @@ describe('the permissions of the current user', function () {
 
         // Assert
         expect($codes)->toBe([
-            'audit.view', 'building_access.view', 'building_membership.view', 'membership.view', 'organization.create', 'organization.view',
+            'audit.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view',
+            'membership.view', 'occupancy.view', 'organization.create', 'organization.view',
             'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view',
-            'platform.two_factor_reset', 'platform_role.assign', 'recycle_bin.restore', 'recycle_bin.view', 'role.view',
+            'platform.two_factor_reset', 'platform_role.assign', 'recycle_bin.restore', 'recycle_bin.view', 'role.view', 'setup.view',
         ]);
     });
 
@@ -145,7 +146,11 @@ describe('the permissions of the current user', function () {
         $codes = currentPermissions();
 
         // Assert
-        expect($codes)->toBe(['audit.view', 'membership.view', 'organization.create', 'organization.view', 'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'platform_role.assign', 'recycle_bin.restore', 'recycle_bin.view', 'role.view']);
+        expect($codes)->toBe([
+            'audit.view', 'building.view', 'flat.view', 'membership.view', 'organization.create', 'organization.view', 'platform.catalogue.manage',
+            'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view',
+            'platform.two_factor_reset', 'platform_role.assign', 'recycle_bin.restore', 'recycle_bin.view', 'role.view', 'setup.view',
+        ]);
     });
 
     it('lose an organization role while the membership is not active', function (string $table, array $change) {
@@ -232,7 +237,10 @@ describe('the permissions of the current user', function () {
         $codes = [currentPermissions($world['building']), currentPermissions($otherBuildingId), currentPermissions()];
 
         // Assert
-        expect($codes)->toBe([['building_membership.assign', 'building_membership.view', 'organization.view'], [], []]);
+        expect($codes)->toBe([[
+            'building.view', 'building_membership.assign', 'building_membership.view', 'customer.manage', 'customer.view', 'flat.manage', 'flat.view',
+            'occupancy.manage', 'occupancy.view', 'organization.view', 'ownership.view', 'setup.manage', 'setup.view',
+        ], [], []]);
     });
 
     it('drop a building role once the building membership is not in force', function (array $change) {

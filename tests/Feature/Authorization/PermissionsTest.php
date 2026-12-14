@@ -59,7 +59,7 @@ describe('the permissions of the request\'s user', function () {
         $codes = app(Permissions::class)->codes();
 
         // Assert
-        expect($codes)->toBe(['building_access.view', 'building_membership.view', 'membership.view', 'organization.view', 'role.view']);
+        expect($codes)->toBe(['building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'membership.view', 'occupancy.view', 'organization.view', 'role.view']);
     });
 
     it('add the building roles of the given building', function () {
@@ -72,7 +72,7 @@ describe('the permissions of the request\'s user', function () {
         $codes = app(Permissions::class)->codes(Building::query()->findOrFail($world['building']));
 
         // Assert
-        expect($codes)->toBe(['organization.view']);
+        expect($codes)->toBe(['building.view', 'flat.view', 'organization.view', 'setup.view']);
     });
 
     it('add the building roles of the context building without one', function () {
@@ -86,7 +86,7 @@ describe('the permissions of the request\'s user', function () {
         $codes = app(Permissions::class)->codes();
 
         // Assert
-        expect($codes)->toBe(['organization.view']);
+        expect($codes)->toBe(['building.view', 'flat.view', 'organization.view', 'setup.view']);
     });
 
     it('keep only view codes while platform staff are switched in', function () {
@@ -99,7 +99,10 @@ describe('the permissions of the request\'s user', function () {
         $codes = app(Permissions::class)->codes();
 
         // Assert
-        expect($codes)->toBe(['audit.view', 'building_access.view', 'building_membership.view', 'membership.view', 'organization.view', 'recycle_bin.view', 'role.view', 'subscription.view']);
+        expect($codes)->toBe([
+            'audit.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'membership.view',
+            'occupancy.view', 'organization.view', 'ownership.view', 'recycle_bin.view', 'role.view', 'setup.view', 'subscription.view',
+        ]);
     });
 
     it('are read once per request and context', function () {

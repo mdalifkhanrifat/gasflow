@@ -22,6 +22,8 @@ const PAGE_PERMISSIONS = [
     'platform.subscription.manage', 'platform.subscription.view', 'subscription.view',
     'platform.organization_directory',
     'recycle_bin.view', 'recycle_bin.restore', 'audit.view',
+    'building.view', 'building.create', 'building.update', 'flat.view', 'flat.manage', 'customer.view', 'customer.manage',
+    'occupancy.view', 'occupancy.manage', 'ownership.view', 'ownership.manage', 'setup.view', 'setup.manage',
 ];
 
 /**
@@ -49,7 +51,7 @@ describe('permission catalogue', function () {
         $seeded = DB::table('permissions')->orderBy('code')->pluck('code')->all();
 
         // Assert
-        expect($seeded)->toHaveCount(54)->toBe($expected);
+        expect($seeded)->toHaveCount(67)->toBe($expected);
     });
 
     it('describes every permission', function () {
@@ -126,6 +128,7 @@ describe('the role matrix (D62-3)', function () {
             'organization.view', 'organization.create', 'role.view', 'platform_role.assign', 'platform.organization_switch', 'membership.view',
             'platform.two_factor_reset', 'platform.catalogue.manage', 'platform.subscription.manage', 'platform.subscription.view',
             'platform.organization_directory', 'recycle_bin.view', 'recycle_bin.restore', 'audit.view',
+            'building.view', 'flat.view', 'setup.view',
         ]],
         'organization admin' => ['organization.admin', [
             'organization.view', 'organization.update',
@@ -134,20 +137,26 @@ describe('the role matrix (D62-3)', function () {
             'building_access.view', 'building_access.grant', 'building_access.revoke',
             'building_membership.view', 'building_membership.assign',
             'subscription.view', 'recycle_bin.view', 'recycle_bin.restore', 'audit.view',
+            'building.view', 'building.create', 'building.update', 'flat.view', 'flat.manage', 'customer.view', 'customer.manage',
+            'occupancy.view', 'occupancy.manage', 'ownership.view', 'ownership.manage', 'setup.view', 'setup.manage',
         ]],
         'gas vendor staff' => ['organization.vendor_staff', [
             'organization.view', 'membership.view', 'role.view', 'building_access.view', 'building_membership.view',
+            'building.view', 'flat.view', 'customer.view', 'occupancy.view',
         ]],
         'building manager' => ['building.manager', [
             'organization.view', 'building_membership.view', 'building_membership.assign',
+            'building.view', 'flat.view', 'flat.manage', 'customer.view', 'customer.manage',
+            'occupancy.view', 'occupancy.manage', 'ownership.view', 'setup.view', 'setup.manage',
         ]],
-        'caretaker' => ['building.caretaker', ['organization.view']],
+        'caretaker' => ['building.caretaker', ['organization.view', 'building.view', 'flat.view', 'setup.view']],
     ]);
 
     it('gives the super admin no write inside an organization', function () {
         // Arrange
         $organizationWrites = ['organization.update', 'membership.invite', 'membership.update', 'membership.assign_role',
-            'building_access.grant', 'building_access.revoke', 'building_membership.assign'];
+            'building_access.grant', 'building_access.revoke', 'building_membership.assign',
+            'building.create', 'building.update', 'flat.manage', 'customer.manage', 'occupancy.manage', 'ownership.manage', 'setup.manage'];
 
         // Act
         $held = permissionsOfRole('platform.super_admin');

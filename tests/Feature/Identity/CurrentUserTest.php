@@ -86,7 +86,7 @@ describe('the current user', function () {
 
         // Assert
         expect([$response->json('data.permissions'), $response->json('data.tenancy.organization.id')])->toBe([
-            ['building_access.view', 'building_membership.view', 'membership.view', 'organization.view', 'role.view'],
+            ['building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'membership.view', 'occupancy.view', 'organization.view', 'role.view'],
             organizationPublicId($organizationId),
         ]);
     });
@@ -104,7 +104,10 @@ describe('the current user', function () {
         $permissions = currentUserOf($user)->json('data.permissions');
 
         // Assert
-        expect($permissions)->toBe(['building_membership.assign', 'building_membership.view', 'organization.view']);
+        expect($permissions)->toBe([
+            'building.view', 'building_membership.assign', 'building_membership.view', 'customer.manage', 'customer.view', 'flat.manage', 'flat.view',
+            'occupancy.manage', 'occupancy.view', 'organization.view', 'ownership.view', 'setup.manage', 'setup.view',
+        ]);
     });
 
     it('may do nothing without an organization context', function () {
@@ -136,7 +139,7 @@ describe('the current user', function () {
 
         // Assert
         expect([$response->json('data.platform_roles'), $response->json('data.permissions'), $response->json('data.tenancy.platform_switch')])
-            ->toBe([['platform.super_admin'], ['audit.view', 'membership.view', 'organization.view', 'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'recycle_bin.view', 'role.view'], true]);
+            ->toBe([['platform.super_admin'], ['audit.view', 'building.view', 'flat.view', 'membership.view', 'organization.view', 'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'recycle_bin.view', 'role.view', 'setup.view'], true]);
     });
 
     it('leaves out a platform role that is switched off', function () {
