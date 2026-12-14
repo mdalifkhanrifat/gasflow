@@ -5,6 +5,8 @@ use App\Http\Controllers\Buildings\BuildingController;
 use App\Http\Controllers\Buildings\BuildingStatusController;
 use App\Http\Controllers\Buildings\FlatController;
 use App\Http\Controllers\Buildings\FlatStatusController;
+use App\Http\Controllers\Customers\CustomerController;
+use App\Http\Controllers\Customers\CustomerStatusController;
 use App\Http\Controllers\I18n\LocaleController;
 use App\Http\Controllers\Identity\AccountDeviceController;
 use App\Http\Controllers\Identity\AccountSessionController;
@@ -163,6 +165,13 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
             Route::delete('buildings/{building}/flats/{flat}', [FlatController::class, 'destroy'])->name('api.buildings.flats.destroy');
             Route::put('buildings/{building}/flats/{flat}/status', [FlatStatusController::class, 'update'])->name('api.buildings.flats.status.update');
         });
+
+        // Customers (D80-6C): the context organization's own; a role in any of its buildings counts.
+        Route::get('customers', [CustomerController::class, 'index'])->name('api.customers.index');
+        Route::post('customers', [CustomerController::class, 'store'])->name('api.customers.store');
+        Route::put('customers/{customer}', [CustomerController::class, 'update'])->name('api.customers.update');
+        Route::delete('customers/{customer}', [CustomerController::class, 'destroy'])->name('api.customers.destroy');
+        Route::put('customers/{customer}/status', [CustomerStatusController::class, 'update'])->name('api.customers.status.update');
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
         // The Settings page (D73-7): the organization's defaults and the security rules.
