@@ -136,6 +136,12 @@ const router = createRouter({
             meta: { navigationRoute: 'buildings', permission: ['flat.view'] },
         },
         {
+            path: '/customers',
+            name: 'customers',
+            component: () => import('@/pages/customers/Index.vue'),
+            meta: { permission: ['customer.view'] },
+        },
+        {
             path: '/users',
             name: 'users',
             component: () => import('@/pages/users/Index.vue'),
