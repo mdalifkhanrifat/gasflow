@@ -120,3 +120,22 @@ function operatorOrganization(ConnectionInterface $connection): int
 
     return $organizationId;
 }
+
+/**
+ * A building of the organization written on the operator's connection. The
+ * operator holds no building.create, so it is registered with the maintenance
+ * override, which is off again afterwards (V7.44).
+ */
+function operatorBuilding(ConnectionInterface $connection, int $organizationId): int
+{
+    setDatabaseContext(['maintenance_override' => 'on', 'lifecycle_reason' => 'Building registered on paper'], $connection);
+    $buildingId = (int) $connection->table('buildings')->insertGetId([
+        'public_id' => strtolower((string) Str::ulid()),
+        'tenant_organization_id' => $organizationId,
+        'code' => 'OPS-BLD',
+        'name' => 'Operator building',
+    ]);
+    setDatabaseContext(['maintenance_override' => '', 'lifecycle_reason' => ''], $connection);
+
+    return $buildingId;
+}

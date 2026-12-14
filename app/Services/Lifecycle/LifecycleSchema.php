@@ -22,6 +22,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class LifecycleSchema
 {
+    /** The building column of requirePermission() for a table without one: a role in any building counts. */
+    public const string ANY_BUILDING = '*';
+
     public static function attach(
         string $table,
         string $module,
@@ -330,6 +333,12 @@ final class LifecycleSchema
      *
      *     LifecycleSchema::requirePermission('membership_roles', 'membership.assign_role', ['INSERT', 'UPDATE', 'DELETE']);
      *
+     * A table without a building takes ANY_BUILDING instead: the permission
+     * also counts from a role in any building of the context organization's
+     * work (a building manager writes the organization's customers, V7.44):
+     *
+     *     LifecycleSchema::requirePermission('customers', 'customer.manage', ['INSERT', 'UPDATE'], LifecycleSchema::ANY_BUILDING);
+     *
      * Calls the PostgreSQL function lifecycle_require_permission(), which
      * checks its arguments and creates the trigger trg_<table>_perm_<code>.
      * Calling it again replaces the rule (V7.30).
@@ -347,6 +356,38 @@ final class LifecycleSchema
         DB::connection($connection)->statement(
             'select lifecycle_require_permission(?::text, ?::text, ?::text[], ?::text, ?::text)',
             [$table, $code, '{'.implode(',', $operations).'}', $buildingColumn, $parentTable],
+        );
+    }
+
+    /**
+     * Makes a building's records written only by the people of its owner, or
+     * of an organization whose grant in force has one of $accessRoles (none:
+     * the owner only), whatever permissions they hold: an organization role
+     * counts in every building its organization can reach. Use it next to
+     * requirePermission(), and freeze the building column (freezeColumns()),
+     * since the row's new building is the one checked. Only the maintenance
+     * override passes; the table owner and BYPASSRLS roles are not bound.
+     *
+     *     LifecycleSchema::requireBuildingAccess('flats', ['INSERT', 'UPDATE'], ['building_manager']);
+     *
+     * Calls the PostgreSQL function lifecycle_require_building_access(), which
+     * checks its arguments and creates the trigger trg_<table>_building_access.
+     * Calling it again replaces the rule (V7.44).
+     *
+     * @param  list<'INSERT'|'UPDATE'|'DELETE'>  $operations
+     * @param  list<string>  $accessRoles  access roles of building_access_grants
+     */
+    public static function requireBuildingAccess(
+        string $table,
+        array $operations,
+        array $accessRoles = [],
+        string $buildingColumn = 'building_id',
+        ?string $parentTable = null,
+        ?string $connection = null,
+    ): void {
+        DB::connection($connection)->statement(
+            'select lifecycle_require_building_access(?::text, ?::text[], ?::text[], ?::text, ?::text)',
+            [$table, '{'.implode(',', $operations).'}', '{'.implode(',', $accessRoles).'}', $buildingColumn, $parentTable],
         );
     }
 

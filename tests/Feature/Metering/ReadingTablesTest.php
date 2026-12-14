@@ -255,12 +255,7 @@ describe('reading periods under the maintenance override', function () {
             'organization_type' => 'gas_vendor',
         ]);
         setDatabaseContext(['organization_id' => $organizationId], $this->operator);
-        $buildingId = $this->operator->table('buildings')->insertGetId([
-            'public_id' => strtolower((string) Str::ulid()),
-            'tenant_organization_id' => $organizationId,
-            'code' => 'OVB',
-            'name' => 'Override test building',
-        ]);
+        $buildingId = operatorBuilding($this->operator, $organizationId);
         $id = $this->operator->table('reading_periods')->insertGetId([
             'building_id' => $buildingId,
             'period_year' => 2026,

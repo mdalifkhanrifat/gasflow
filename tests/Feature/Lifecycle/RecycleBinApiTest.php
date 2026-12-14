@@ -18,6 +18,9 @@ use Tests\Support\TestRecords;
 beforeEach(function () {
     $this->organizationId = TestRecords::organization();
     $this->buildingId = TestRecords::building($this->organizationId);
+    TestRecords::buildingSubscription([
+        'building_id' => $this->buildingId, 'plan_version_id' => TestRecords::activePlanVersion(null, '2026-01-01', ['module.system_setup']),
+    ]);
     $this->admin = recycleBinMember($this->organizationId);
 });
 

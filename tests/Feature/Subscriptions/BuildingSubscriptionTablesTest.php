@@ -251,9 +251,7 @@ describe('saas invoice amounts', function () {
             ['public_id' => strtolower((string) Str::ulid()), 'code' => 'ORG-OVR-INV', 'name' => 'Override org', 'organization_type' => 'management', 'status' => 'active'],
         );
         setDatabaseContext(['organization_id' => $organizationId], $operator);
-        $buildingId = $operator->table('buildings')->insertGetId(
-            ['public_id' => strtolower((string) Str::ulid()), 'tenant_organization_id' => $organizationId, 'code' => 'B-OVR', 'name' => 'Override building'],
-        );
+        $buildingId = operatorBuilding($operator, $organizationId);
         $planId = $operator->table('saas_plans')->insertGetId(['code' => 'PLAN_OVR_INV', 'name' => 'Override plan']);
         $versionId = $operator->table('plan_versions')->insertGetId(
             ['saas_plan_id' => $planId, 'version_no' => 1, 'billing_interval' => 'monthly', 'price' => 1500, 'effective_from' => '2026-01-01'],

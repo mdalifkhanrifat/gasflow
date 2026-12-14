@@ -724,7 +724,13 @@ and it never changes once saved.
   row-level security (not-draft plans and versions for any signed-in user,
   drafts and templates for `platform.catalogue.manage`; listed in
   `Tests\Support\RowLevelSecurity::CATALOGUE_POLICIES`, outside the
-  two-tenant checks).
+  two-tenant checks). Phase 6A (V7.44, D81): `000147` the building, flat,
+  customer, occupancy, ownership and setup permissions with their matrix,
+  `000148` a permission that counts from any building, `000149` the generic
+  `requireBuildingAccess()`, `000150` these rules, the fixed parents and
+  `module.system_setup` on the eight tables. Tests that write them as the
+  runtime role need a user with the role; on the operator's connection use
+  `operatorBuilding()`.
 - Data every environment needs (statuses, catalogues, permissions, system
   roles) is seeded by a migration. Laravel seeders are for development and
   demo data only, and they write tenant rows in each organization's context
@@ -800,7 +806,21 @@ and it never changes once saved.
   change of `is_deleted`, which is how the lifecycle guard carries out a
   DELETE) is always checked as the caller's delete, and a rule named for
   DELETE only also fires on it (V7.36). It creates `trg_<table>_perm_<code>` and
-  refuses a name longer than PostgreSQL's 63 characters (V7.30).
+  refuses a name longer than PostgreSQL's 63 characters (V7.30). A table
+  without a building (customers) passes `LifecycleSchema::ANY_BUILDING` as the
+  building column: a role in any building counts (V7.44).
+- Records of a building also get
+  `LifecycleSchema::requireBuildingAccess('flats', ['INSERT', 'UPDATE'], ['building_manager'])`:
+  only the building's owner writes them, or an organization whose grant in
+  force has one of the named access roles (none named: the owner only). The
+  permission alone is not enough, since an organization role counts in every
+  building its organization can reach. Freeze the building column next to it
+  (`freezeColumns($table, ['building_id'], editableStatuses: [], name: 'parent')`):
+  the row's new building is the one checked. It creates
+  `trg_<table>_building_access` (V7.44).
+- A function's signature never changes in a migration: `migrate:fresh` keeps
+  functions, so a second signature makes the calls of earlier migrations
+  ambiguous. Extend by a value of an existing argument or a new function.
 - Writes of a module's tables that need the building's subscription get
   `LifecycleSchema::requireFeature('gas_supply_receipts', 'module.gas_supply', ['INSERT', 'UPDATE'], 'building_id')`
   (or a column pointing to a parent table with `building_id`). The write is

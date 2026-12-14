@@ -235,14 +235,14 @@ describe('who may occupy a flat', function () {
             ->toThrow(QueryException::class, 'The customer belongs to an organization without access to this building');
     });
 
-    it('refuse moving an occupancy to a customer without access', function () {
+    it('refuse moving an occupancy to another customer (V7.44)', function () {
         // Arrange
         $id = TestRecords::occupancy($this->flatId, '2026-01-01');
         $strangerCustomerId = TestRecords::customer(TestRecords::organization());
 
         // Act & Assert
         expect(fn () => DB::table('flat_occupancies')->where('id', $id)->update(['customer_id' => $strangerCustomerId]))
-            ->toThrow(QueryException::class, 'The customer belongs to an organization without access to this building');
+            ->toThrow(QueryException::class, 'customer_id can no longer change');
     });
 
     it('still report a missing customer through its foreign key', function () {

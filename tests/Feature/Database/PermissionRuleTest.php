@@ -521,12 +521,7 @@ describe('a write under the rule', function () {
         // Arrange
         $operator = DB::connection('pgsql_maintenance');
         $operator->beginTransaction();
-        $buildingId = (int) $operator->table('buildings')->insertGetId([
-            'public_id' => strtolower((string) Str::ulid()),
-            'tenant_organization_id' => operatorOrganization($operator),
-            'code' => 'OPS-BLD',
-            'name' => 'Operator building',
-        ]);
+        $buildingId = operatorBuilding($operator, operatorOrganization($operator));
         $operator->select("select set_config('app.maintenance_override', 'on', true), set_config('app.lifecycle_reason', ?, true)", ['Permit on paper']);
 
         // Act
@@ -586,6 +581,32 @@ describe('a write under the rule', function () {
 
         // Assert
         expect(DB::table('lifecycle_test_permits')->where('id', $id)->exists())->toBeTrue();
+    });
+});
+
+describe('a rule that names no building', function () {
+    it('does not count a role in a building', function () {
+        // Arrange: a manager holds flat.manage in their building; the rule on marks names none
+        $world = permissionWorld();
+        TestRecords::buildingRole($world['membership'], $world['building'], 'building.manager');
+        workAs($world);
+
+        // Act & Assert
+        expect(fn () => DB::table('lifecycle_test_soft_marks')->insert(['note' => 'first']))
+            ->toThrow(QueryException::class, 'insert needs permission flat.manage');
+    });
+
+    it('counts a role in any building once it says so', function () {
+        // Arrange
+        $world = permissionWorld();
+        TestRecords::buildingRole($world['membership'], $world['building'], 'building.manager');
+        workAs($world);
+
+        // Act
+        DB::table('lifecycle_test_soft_labels')->insert(['note' => 'first']);
+
+        // Assert
+        expect(DB::table('lifecycle_test_soft_labels')->pluck('note')->all())->toBe(['first']);
     });
 });
 

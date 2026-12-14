@@ -68,6 +68,15 @@ function actAsTenant(?TenantWorld $tenant): void
     useAppRole();
 }
 
+/** A new organization admin, so the permission rules (V7.44) pass and the policies decide. */
+function actAsAdminOf(int $organizationId): void
+{
+    $userId = TestRecords::user();
+    TestRecords::membershipRole(TestRecords::membership($organizationId, $userId), 'organization.admin');
+    setDatabaseContext(['organization_id' => $organizationId, 'user_id' => $userId]);
+    useAppRole();
+}
+
 describe('the policies', function () {
     it('force row-level security on the table, for its owner too', function (string $table) {
         // Act
@@ -197,8 +206,7 @@ describe('writing as a tenant', function () {
         $this->ownBuilding = TestRecords::building($this->own);
         $this->otherBuilding = TestRecords::building($this->other);
         $this->otherMeter = TestRecords::meter($this->otherBuilding);
-        setDatabaseContext(['organization_id' => $this->own]);
-        useAppRole();
+        actAsAdminOf($this->own);
     });
 
     it('writes rows of its own organization and building', function () {
@@ -222,7 +230,9 @@ describe('writing as a tenant', function () {
             'public_id' => strtolower((string) Str::ulid()), 'tenant_organization_id' => $test->other,
             'customer_code' => 'C-OTHER', 'full_name' => 'Rahima Begum',
         ])],
-        'building scope' => ['flats', fn ($test) => DB::table('flats')->insert(['building_id' => $test->otherBuilding, 'code' => 'F-OTHER'])],
+        'building scope' => ['reading_periods', fn ($test) => DB::table('reading_periods')->insert(
+            ['building_id' => $test->otherBuilding, 'period_year' => 2026, 'period_month' => 9, 'starts_on' => '2026-09-01', 'ends_on' => '2026-09-30'],
+        )],
         'parent scope' => ['meter_events', fn ($test) => DB::table('meter_events')->insert(
             ['meter_id' => $test->otherMeter, 'event_type' => 'installed', 'event_at' => now(), 'reading_at_event' => 0],
         )],
@@ -248,12 +258,14 @@ describe('integrity checks under row-level security', function () {
     beforeEach(function () {
         $this->own = TestRecords::organization();
         $this->ownBuilding = TestRecords::building($this->own);
+        TestRecords::buildingSubscription([
+            'building_id' => $this->ownBuilding, 'plan_version_id' => TestRecords::activePlanVersion(null, '2026-01-01', ['module.system_setup']),
+        ]);
         $this->other = TestRecords::organization();
         $this->otherCustomer = TestRecords::customer($this->other);
         $this->otherUser = TestRecords::user();
         TestRecords::membership($this->other, $this->otherUser);
-        setDatabaseContext(['organization_id' => $this->own]);
-        useAppRole();
+        actAsAdminOf($this->own);
     });
 
     it('refuse a notification of its building to another tenant\'s customer', function () {
