@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\Fixtures\Models\LifecycleTestItem;
+use Tests\Support\TestLicense;
 
 const LAPTOP_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const ANDROID_PHONE = 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -31,6 +32,7 @@ function requestContextFor(array $headers = [], string $ip = '127.0.0.1'): array
 
 beforeEach(function () {
     Carbon::setTestNow('2026-11-13 10:00:00');
+    TestLicense::install(app()); // valid on that day, whatever today is
 
     // Dhaka for one public address, nothing for the rest.
     app()->instance(IpLocator::class, new class implements IpLocator
