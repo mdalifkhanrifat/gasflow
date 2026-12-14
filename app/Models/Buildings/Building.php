@@ -8,9 +8,11 @@ use App\Models\Organizations\Organization;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * An apartment building (design 01 §4.1). Owned by its tenant organization;
@@ -44,6 +46,21 @@ class Building extends Model
     public function tenantOrganization(): BelongsTo
     {
         return $this->belongsTo(Organization::class, 'tenant_organization_id');
+    }
+
+    /**
+     * The building the request's user may change (BuildingPolicy::update()),
+     * or a 404: one they may only read gets the answer of an unknown one.
+     */
+    public static function changeable(string $publicId): self
+    {
+        $building = self::query()->live()->where('public_id', $publicId)->first();
+
+        if ($building === null || Gate::denies('update', $building)) {
+            throw (new ModelNotFoundException)->setModel(self::class);
+        }
+
+        return $building;
     }
 
     /**

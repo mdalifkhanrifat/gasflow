@@ -40,4 +40,18 @@ final class BuildingPolicy
             && $this->permissions->isFor($user)
             && $this->permissions->codes($building) !== [];
     }
+
+    public function create(User $user): bool
+    {
+        return $this->tenant->organization() !== null && $user->can('building.create');
+    }
+
+    /**
+     * Only the owner's people change a building; a grantee reads it (D81-3).
+     */
+    public function update(User $user, Building $building): bool
+    {
+        return $building->tenant_organization_id === $this->tenant->organization()?->id
+            && $user->can('building.update', $building);
+    }
 }

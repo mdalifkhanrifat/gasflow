@@ -194,6 +194,33 @@ final class LifecycleSchema
     }
 
     /**
+     * Refuses to hide (soft-delete) a parent while it has a visible child,
+     * or one in the given statuses. Children are counted past row-level
+     * security; only the maintenance override passes.
+     *
+     *     LifecycleSchema::refuseHidingWithChildren('buildings', child: 'flats', foreignKey: 'building_id');
+     *
+     * Calls lifecycle_refuse_hiding_with_children(), which creates
+     * trg_<parent>_hide_<name> (name defaults to the child table). Calling it
+     * again with the same name replaces the rule (V7.46).
+     *
+     * @param  list<string>  $childStatuses  statuses that block; empty = all
+     */
+    public static function refuseHidingWithChildren(
+        string $parent,
+        string $child,
+        string $foreignKey,
+        array $childStatuses = [],
+        ?string $name = null,
+        ?string $connection = null,
+    ): void {
+        DB::connection($connection)->statement(
+            'select lifecycle_refuse_hiding_with_children(?::text, ?::text, ?::text, ?::text, array(select jsonb_array_elements_text(?::jsonb)))',
+            [$parent, $name ?? $child, $child, $foreignKey, json_encode($childStatuses, JSON_THROW_ON_ERROR)],
+        );
+    }
+
+    /**
      * Freezes columns once a row leaves its editable statuses: an UPDATE that
      * changes one of them is refused while the row's current status is not
      * editable (only the maintenance override may still correct it).

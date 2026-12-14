@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Authorization\RoleController;
 use App\Http\Controllers\Buildings\BuildingController;
+use App\Http\Controllers\Buildings\BuildingStatusController;
 use App\Http\Controllers\I18n\LocaleController;
 use App\Http\Controllers\Identity\AccountDeviceController;
 use App\Http\Controllers\Identity\AccountSessionController;
@@ -147,7 +148,11 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
 
         // Buildings (D80-6B): the context organization's own and granted ones.
         Route::get('buildings', [BuildingController::class, 'index'])->name('api.buildings.index');
+        Route::post('buildings', [BuildingController::class, 'store'])->name('api.buildings.store');
         Route::get('buildings/{building}', [BuildingController::class, 'show'])->name('api.buildings.show');
+        Route::put('buildings/{building}', [BuildingController::class, 'update'])->name('api.buildings.update');
+        Route::delete('buildings/{building}', [BuildingController::class, 'destroy'])->name('api.buildings.destroy');
+        Route::put('buildings/{building}/status', [BuildingStatusController::class, 'update'])->name('api.buildings.status.update');
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
         // The Settings page (D73-7): the organization's defaults and the security rules.

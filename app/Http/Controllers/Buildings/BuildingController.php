@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Buildings;
 
+use App\Actions\Buildings\ManageBuildings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Buildings\BuildingTableRequest;
+use App\Http\Requests\Buildings\SaveBuildingRequest;
 use App\Http\Resources\Buildings\BuildingProfileResource;
 use App\Models\Buildings\Building;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 
 class BuildingController extends Controller
 {
@@ -34,5 +38,33 @@ class BuildingController extends Controller
         return new BuildingProfileResource(
             Building::query()->readableIn($organization->id)->where('public_id', $building)->firstOrFail(),
         );
+    }
+
+    /**
+     * A new building of the context organization (building.create).
+     */
+    public function store(SaveBuildingRequest $request, TenantContext $tenant, ManageBuildings $buildings): JsonResponse
+    {
+        $organization = $tenant->organization() ?? throw new AuthorizationException;
+
+        return (new BuildingProfileResource($buildings->create($organization, $request->validated())))->response()->setStatusCode(201);
+    }
+
+    /**
+     * The details of a building the organization owns (building.update).
+     */
+    public function update(SaveBuildingRequest $request, string $building, ManageBuildings $buildings): BuildingProfileResource
+    {
+        return new BuildingProfileResource($buildings->update(Building::changeable($building), $request->validated()));
+    }
+
+    /**
+     * Hides a building the organization owns, into the recycle bin (building.update).
+     */
+    public function destroy(string $building, ManageBuildings $buildings): Response
+    {
+        $buildings->delete(Building::changeable($building));
+
+        return response()->noContent();
     }
 }
