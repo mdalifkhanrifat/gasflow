@@ -129,6 +129,13 @@ const router = createRouter({
             meta: { permission: ['building.view'] },
         },
         {
+            path: '/buildings/:building/flats',
+            name: 'building-flats',
+            component: () => import('@/pages/buildings/Flats.vue'),
+            props: true,
+            meta: { navigationRoute: 'buildings', permission: ['flat.view'] },
+        },
+        {
             path: '/users',
             name: 'users',
             component: () => import('@/pages/users/Index.vue'),

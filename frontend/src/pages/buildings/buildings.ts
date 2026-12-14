@@ -27,3 +27,13 @@ export const buildingsUrl = '/api/v1/buildings';
 
 // The API never moves a building back to draft.
 export const movableStatuses = ['active', 'suspended', 'archived'];
+
+// A flat as GET /api/v1/buildings/{building}/flats lists it (D80-6C).
+export interface Flat {
+    id: number;
+    code: string;
+    floor_label: string | null;
+    area_sqft: string | null;
+    status: string;
+    created_at: string;
+}

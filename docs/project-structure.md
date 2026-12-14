@@ -1194,9 +1194,13 @@ shapes from `directory.ts`.
 
 The Buildings page (`pages/buildings/`, Phase 6B) lists the organization's own
 and granted buildings. One set of fields (`buildingFields()`) serves the new
-building (`ModuleListing`'s `createRecord`) and the edit, which opens a second
-`RecordCreateDialog` with the record's values as defaults and its own
-`titleId`; the status change uses the same dialog with one field. After a
+building (`ModuleListing`'s `createRecord`) and the edit. A row opens the
+building's flats (`Flats.vue`, `/buildings/:building/flats`, Phase 6C); whether
+the user writes them comes with the building (`meta.manages_flats`). Every list
+with its own writes puts `RecordChangeButtons` in the `row-actions` slot and
+one `RecordChanges` beside the listing: its `edit()` (PUT, empty fields
+cleared), `changeStatus()` (PUT …/status) and `remove()` (DELETE after a
+confirmation) hold the dialogs, toasts and server messages. After a
 write `useWorkspace().reloadBuildings()` refreshes the topbar's choices.
 
 The Plans page (`pages/plans/`, Phase 5D-2) shows the plan catalogue to

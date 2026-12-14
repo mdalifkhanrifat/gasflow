@@ -1,17 +1,14 @@
 <script setup lang="ts">
-import { CircleCheck, Pencil, Trash2 } from '@lucide/vue';
-import { computed, nextTick, ref, useTemplateRef, watchEffect } from 'vue';
-import { ApiValidationError, writeJson } from '@/api/client';
-import ConfirmDialog from '@/components/app/forms/ConfirmDialog.vue';
+import { DoorOpen } from '@lucide/vue';
+import { computed, useTemplateRef, watchEffect } from 'vue';
+import { writeJson } from '@/api/client';
 import ModuleListing from '@/components/app/modules/ModuleListing.vue';
-import RecordCreateDialog, {
-    type RecordCreateDefinition,
-} from '@/components/app/modules/RecordCreateDialog.vue';
+import RecordChangeButtons from '@/components/app/modules/RecordChangeButtons.vue';
+import RecordChanges from '@/components/app/modules/RecordChanges.vue';
+import type { RecordCreateDefinition } from '@/components/app/modules/RecordCreateDialog.vue';
 import type { TableColumn } from '@/components/app/tables/columns';
 import { useCan } from '@/composables/useCan';
 import { useLocale } from '@/composables/useLocale';
-import { useStatusCatalogue } from '@/composables/useStatusCatalogue';
-import { useToast } from '@/composables/useToast';
 import { useWorkspace } from '@/composables/useWorkspace';
 import { serverTableSource } from '@/lib/tableQuery';
 import {
@@ -26,14 +23,9 @@ import {
 // building.update changes, moves and deletes it; a grantee only reads.
 const { t } = useLocale();
 const { can } = useCan();
-const { notify } = useToast();
-const { statusOptions } = useStatusCatalogue();
 const { reloadBuildings } = useWorkspace();
 const listing = useTemplateRef('listing');
-const confirm = useTemplateRef('confirm');
-const changeDialog = useTemplateRef('changeDialog');
-const change = ref<RecordCreateDefinition>();
-const busy = ref(false);
+const changes = useTemplateRef('changes');
 
 watchEffect(() => {
     document.title = t('buildings.title') + ' - GasFlow';
@@ -161,81 +153,8 @@ function canChange(row: Building): boolean {
     return row.owned && can('building.update');
 }
 
-async function openChange(definition: RecordCreateDefinition): Promise<void> {
-    change.value = definition;
-    await nextTick();
-    await changeDialog.value?.open();
-}
-
-function edit(row: Building): void {
-    const fields = buildingFields(row);
-    void openChange({
-        label: t('buildings.edit'),
-        description: row.name,
-        layout: 'sheet',
-        fields,
-        save: async (values) => {
-            // A field left empty is not among the values: it is cleared.
-            await writeJson(`${buildingsUrl}/${row.id}`, {
-                ...Object.fromEntries(fields.map(({ name }) => [name, null])),
-                ...values,
-            });
-        },
-    });
-}
-
-function changeStatus(row: Building): void {
-    const options = statusOptions('buildings')
-        .filter(
-            ({ code }) => code !== row.status && movableStatuses.includes(code),
-        )
-        .map(({ code, label }) => ({ value: code, label }));
-    void openChange({
-        label: t('buildings.change_status'),
-        description: row.name,
-        fields: [
-            {
-                name: 'status',
-                label: t('buildings.new_status'),
-                hint: t('buildings.status_hint'),
-                defaultValue: options[0]?.value,
-                options,
-            },
-        ],
-        save: async (values) => {
-            await writeJson(`${buildingsUrl}/${row.id}/status`, values);
-        },
-    });
-}
-
-async function changed(message: string): Promise<void> {
-    notify(message);
+async function changed(): Promise<void> {
     await Promise.all([listing.value?.reload(), reloadBuildings()]);
-}
-
-async function remove(row: Building): Promise<void> {
-    const confirmed = await confirm.value?.ask({
-        title: t('buildings.delete_title'),
-        message: t('buildings.delete_message').replace('{building}', row.name),
-        confirm: t('module.delete'),
-        danger: true,
-    });
-    if (!confirmed) {
-        return;
-    }
-    busy.value = true;
-    try {
-        await writeJson(`${buildingsUrl}/${row.id}`, {}, 'DELETE');
-        await changed(t('buildings.deleted'));
-    } catch (error) {
-        notify(
-            (error instanceof ApiValidationError && error.firstMessage) ||
-                t('module.save_failed'),
-            'danger',
-        );
-    } finally {
-        busy.value = false;
-    }
 }
 </script>
 
@@ -268,44 +187,48 @@ async function remove(row: Building): Promise<void> {
             </dl>
         </template>
         <template #row-actions="{ row }">
-            <template v-if="canChange(row)">
-                <button
-                    type="button"
-                    class="table-action"
-                    :title="t('buildings.edit')"
-                    :aria-label="t('buildings.edit') + ': ' + row.name"
-                    @click="edit(row)"
-                >
-                    <Pencil />
-                </button>
-                <button
-                    type="button"
-                    class="table-action"
-                    :title="t('buildings.change_status')"
-                    :aria-label="t('buildings.change_status') + ': ' + row.name"
-                    @click="changeStatus(row)"
-                >
-                    <CircleCheck />
-                </button>
-                <button
-                    type="button"
-                    class="table-action"
-                    :title="t('buildings.delete')"
-                    :aria-label="t('buildings.delete') + ': ' + row.name"
-                    :disabled="busy"
-                    @click="remove(row)"
-                >
-                    <Trash2 />
-                </button>
-            </template>
+            <RouterLink
+                :to="{ name: 'building-flats', params: { building: row.id } }"
+                class="table-action"
+                :title="t('flats.title')"
+                :aria-label="t('flats.title') + ': ' + row.name"
+            >
+                <DoorOpen />
+            </RouterLink>
+            <RecordChangeButtons
+                v-if="canChange(row)"
+                :record="row.name"
+                @edit="
+                    changes?.edit({
+                        url: `${buildingsUrl}/${row.id}`,
+                        label: t('buildings.edit'),
+                        record: row.name,
+                        fields: buildingFields(row),
+                    })
+                "
+                @status="
+                    changes?.changeStatus({
+                        url: `${buildingsUrl}/${row.id}`,
+                        record: row.name,
+                        entity: 'buildings',
+                        current: row.status,
+                        codes: movableStatuses,
+                        hint: t('buildings.status_hint'),
+                    })
+                "
+                @remove="
+                    changes?.remove({
+                        url: `${buildingsUrl}/${row.id}`,
+                        title: t('buildings.delete_title'),
+                        message: t('buildings.delete_message').replace(
+                            '{building}',
+                            row.name,
+                        ),
+                        done: t('buildings.deleted'),
+                    })
+                "
+            />
         </template>
     </ModuleListing>
-    <RecordCreateDialog
-        v-if="change"
-        ref="changeDialog"
-        title-id="building-change-title"
-        :definition="change"
-        @created="changed(t('module.saved'))"
-    />
-    <ConfirmDialog ref="confirm" title-id="building-confirm-title" />
+    <RecordChanges ref="changes" @changed="changed" />
 </template>
