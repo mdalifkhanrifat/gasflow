@@ -16,12 +16,16 @@ use Illuminate\Support\Facades\DB;
  * database agree. The codes are the union of the user's roles: platform
  * roles, roles in the context organization and, for a building (the given
  * one, else the context building), the building roles there. Platform staff
- * switched into an organization only read (D62-4): there only view codes
- * (and the platform's own) count. Read once per request, building and context.
+ * switched into an organization only read and give roles (D62-4, D82): there
+ * only view codes, membership.assign_role and the platform's own count. Read
+ * once per request, building and context.
  */
 #[Scoped]
 final class Permissions
 {
+    /** The writes platform staff keep while switched into an organization (D82). */
+    private const array SWITCH_WRITES = ['membership.assign_role'];
+
     /** @var array<string, list<string>> */
     private array $codes = [];
 
@@ -68,7 +72,7 @@ final class Permissions
             );
 
             $this->codes[$key] = $this->tenant->isPlatformSwitch()
-                ? array_values(array_filter($codes, fn (string $code): bool => self::readsOnly($code)))
+                ? array_values(array_filter($codes, fn (string $code): bool => self::countsInSwitch($code)))
                 : $codes;
         }
 
@@ -77,10 +81,13 @@ final class Permissions
 
     /**
      * The codes platform staff keep while switched into an organization: the
-     * view codes, and the platform's own (to switch on into another one).
+     * view codes, the few named writes, and the platform's own (to switch on
+     * into another one).
      */
-    private static function readsOnly(string $code): bool
+    private static function countsInSwitch(string $code): bool
     {
-        return str_ends_with($code, '.view') || str_starts_with($code, 'platform.');
+        return str_ends_with($code, '.view')
+            || str_starts_with($code, 'platform.')
+            || in_array($code, self::SWITCH_WRITES, true);
     }
 }

@@ -247,7 +247,7 @@ describe('organization roles', function () {
             ->toThrow(QueryException::class, 'membership_roles row: delete needs permission membership.assign_role');
     });
 
-    it('cannot be given by platform staff switched into an organization with an admin', function () {
+    it('are given by platform staff switched into an organization with an admin (D82)', function () {
         // Arrange
         $world = staffWorld('organization.admin');
         $staffId = TestRecords::user();
@@ -255,9 +255,11 @@ describe('organization roles', function () {
         setDatabaseContext(['user_id' => $staffId, 'organization_id' => $world['organization']]);
         useAppRole();
 
-        // Act & Assert
-        expect(fn () => TestRecords::membershipRole($world['membership'], 'organization.admin'))
-            ->toThrow(QueryException::class, 'needs permission membership.assign_role');
+        // Act
+        TestRecords::membershipRole($world['membership'], 'organization.admin');
+
+        // Assert
+        expect(DB::table('membership_roles')->where('membership_id', $world['membership'])->exists())->toBeTrue();
     });
 });
 

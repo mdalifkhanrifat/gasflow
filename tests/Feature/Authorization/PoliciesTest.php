@@ -4,7 +4,8 @@
  * The RBAC matrix through the policies (design 01 §12.2, D62): each role may
  * do exactly what its permissions say, only on records of the request's
  * organization; a record of another organization is out of reach whatever
- * the user holds there (no IDOR), and platform staff switched in only read.
+ * the user holds there (no IDOR), and platform staff switched in only read
+ * and give roles.
  */
 
 use App\Models\Buildings\Building;
@@ -117,8 +118,8 @@ describe('the RBAC matrix', function () {
         'building manager' => ['building.manager', ['work in own building']],
         'caretaker' => ['building.caretaker', ['work in own building']],
         'member without a role' => ['organization.test_role', []],
-        'super admin switched in (only reads)' => ['platform.super_admin', [
-            'view own organization', 'list members', 'view a member', 'work in own building', 'work in a second building',
+        'super admin switched in (reads and gives roles)' => ['platform.super_admin', [
+            'view own organization', 'list members', 'view a member', 'give a member a role', 'work in own building', 'work in a second building',
         ]],
     ]);
 

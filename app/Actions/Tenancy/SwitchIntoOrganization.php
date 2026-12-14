@@ -14,9 +14,10 @@ use Illuminate\Validation\ValidationException;
  * Platform staff switch into one organization (D58 Q4, D61-2, D62-3): only
  * with the permission platform.organization_switch and an active platform
  * role, checked by the database lookup; anyone else, or an unknown or deleted
- * organization, gets the same answer. Inside, staff only read (D62-4). The switch is kept in
- * the server session, written to the organization's audit trail and, from the
- * next request on, sets the context and the access session's organization.
+ * organization, gets the same answer. Inside, staff only read and give roles
+ * (D62-4, D82). The switch is kept in the server session, written to the
+ * organization's audit trail and, from the next request on, sets the context
+ * and the access session's organization.
  * One organization at a time: entering another first leaves the current one.
  */
 final class SwitchIntoOrganization

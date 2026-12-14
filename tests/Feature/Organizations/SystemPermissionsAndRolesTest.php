@@ -128,7 +128,8 @@ describe('the role matrix (D62-3)', function () {
             'organization.view', 'organization.create', 'role.view', 'platform_role.assign', 'platform.organization_switch', 'membership.view',
             'platform.two_factor_reset', 'platform.catalogue.manage', 'platform.subscription.manage', 'platform.subscription.view',
             'platform.organization_directory', 'recycle_bin.view', 'recycle_bin.restore', 'audit.view',
-            'building.view', 'flat.view', 'setup.view',
+            'building.view', 'flat.view', 'setup.view', 'building_access.view', 'building_membership.view', 'customer.view',
+            'occupancy.view', 'ownership.view', 'subscription.view', 'membership.assign_role',
         ]],
         'organization admin' => ['organization.admin', [
             'organization.view', 'organization.update',
@@ -152,9 +153,9 @@ describe('the role matrix (D62-3)', function () {
         'caretaker' => ['building.caretaker', ['organization.view', 'building.view', 'flat.view', 'setup.view']],
     ]);
 
-    it('gives the super admin no write inside an organization', function () {
+    it('gives the super admin no write inside an organization but roles (D82)', function () {
         // Arrange
-        $organizationWrites = ['organization.update', 'membership.invite', 'membership.update', 'membership.assign_role',
+        $organizationWrites = ['organization.update', 'membership.invite', 'membership.update',
             'building_access.grant', 'building_access.revoke', 'building_membership.assign',
             'building.create', 'building.update', 'flat.manage', 'customer.manage', 'occupancy.manage', 'ownership.manage', 'setup.manage'];
 
@@ -163,6 +164,17 @@ describe('the role matrix (D62-3)', function () {
 
         // Assert
         expect(array_intersect($held, $organizationWrites))->toBe([]);
+    });
+
+    it('gives the super admin every view code (D82)', function () {
+        // Arrange
+        $viewCodes = DB::table('permissions')->whereLike('code', '%.view')->orderBy('code')->pluck('code')->all();
+
+        // Act
+        $held = permissionsOfRole('platform.super_admin');
+
+        // Assert
+        expect(array_values(array_diff($viewCodes, $held)))->toBe([]);
     });
 
     it('gives no role a transition permission of a later phase yet', function () {

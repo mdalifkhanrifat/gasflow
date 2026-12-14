@@ -5,7 +5,7 @@
  * an active platform role holding platform.organization_switch, validated on
  * the server, kept in the server session, written to the organization's audit
  * trail on entering and leaving, still one organization at a time (never a
- * cross-tenant read), and there they only read.
+ * cross-tenant read), and there they only read and give roles.
  */
 
 use App\Actions\Tenancy\LeaveOrganizationSwitch;

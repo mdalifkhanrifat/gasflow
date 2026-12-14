@@ -29,6 +29,18 @@ function actAsMemberOf(User $user, int $organizationId): void
     useAppRole();
 }
 
+/**
+ * A super admin who is a member nowhere, switched into the organization.
+ */
+function actAsStaffSwitchedInto(int $organizationId): void
+{
+    $staff = User::factory()->withTwoFactor()->create();
+    DB::table('platform_user_roles')->insert(['user_id' => $staff->id, 'role_id' => TestRecords::roleId('platform.super_admin')]);
+    $publicId = (string) DB::table('organizations')->where('id', $organizationId)->value('public_id');
+    test()->actingAs($staff)->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $organizationId, 'building_id' => null, 'switched_into' => $publicId]]);
+    useAppRole();
+}
+
 function membershipStatus(int $id): string
 {
     DB::statement('RESET ROLE');
@@ -169,6 +181,17 @@ describe('the status of a member', function () {
         $response->assertUnprocessable()->assertJsonValidationErrors('membership');
     });
 
+    it('is not changed by a super admin switched in', function () {
+        // Arrange
+        actAsStaffSwitchedInto($this->organizationId);
+
+        // Act
+        $response = $this->putJson("/api/v1/tenancy/memberships/{$this->membership}", ['status' => 'suspended']);
+
+        // Assert
+        $response->assertForbidden();
+    });
+
     it('is not changed by gas vendor staff', function () {
         // Arrange
         $other = TestRecords::member($this->organizationId);
@@ -229,6 +252,28 @@ describe('the roles of a member', function () {
 
         // Assert
         $response->assertUnprocessable()->assertJsonValidationErrors('membership');
+    });
+
+    it('are replaced by a super admin switched in (D82)', function () {
+        // Arrange
+        actAsStaffSwitchedInto($this->organizationId);
+
+        // Act
+        $response = $this->putJson("/api/v1/tenancy/memberships/{$this->membership}/roles", ['roles' => ['organization.admin']]);
+
+        // Assert
+        $response->assertOk()->assertJsonPath('data.roles', ['organization.admin']);
+    });
+
+    it('are not given by a super admin in another organization than the one switched into', function () {
+        // Arrange
+        actAsStaffSwitchedInto(TestRecords::organization());
+
+        // Act
+        $response = $this->putJson("/api/v1/tenancy/memberships/{$this->membership}/roles", ['roles' => ['organization.admin']]);
+
+        // Assert
+        $response->assertNotFound();
     });
 
     it('are not given by gas vendor staff', function () {

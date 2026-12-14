@@ -100,7 +100,7 @@ describe('the permissions of the request\'s user', function () {
 
         // Assert
         expect($codes)->toBe([
-            'audit.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'membership.view',
+            'audit.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'membership.assign_role', 'membership.view',
             'occupancy.view', 'organization.view', 'ownership.view', 'recycle_bin.view', 'role.view', 'setup.view', 'subscription.view',
         ]);
     });

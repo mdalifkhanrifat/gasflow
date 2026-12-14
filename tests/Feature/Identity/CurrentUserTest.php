@@ -125,7 +125,7 @@ describe('the current user', function () {
         expect([$response->json('data.permissions'), $response->json('data.tenancy.organization')])->toBe([[], null]);
     });
 
-    it('shows platform staff their roles, and only reads while switched in', function () {
+    it('shows platform staff their roles, and only reads and gives roles while switched in', function () {
         // Arrange
         $user = User::factory()->create();
         DB::table('platform_user_roles')->insert(['user_id' => $user->id, 'role_id' => TestRecords::roleId('platform.super_admin')]);
@@ -139,7 +139,7 @@ describe('the current user', function () {
 
         // Assert
         expect([$response->json('data.platform_roles'), $response->json('data.permissions'), $response->json('data.tenancy.platform_switch')])
-            ->toBe([['platform.super_admin'], ['audit.view', 'building.view', 'flat.view', 'membership.view', 'organization.view', 'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'recycle_bin.view', 'role.view', 'setup.view'], true]);
+            ->toBe([['platform.super_admin'], ['audit.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'membership.assign_role', 'membership.view', 'occupancy.view', 'organization.view', 'ownership.view', 'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'recycle_bin.view', 'role.view', 'setup.view', 'subscription.view'], true]);
     });
 
     it('leaves out a platform role that is switched off', function () {

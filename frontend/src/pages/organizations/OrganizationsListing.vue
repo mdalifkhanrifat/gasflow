@@ -20,7 +20,7 @@ import { type OrganizationType, organizationTypes } from './organizationTypes';
 // Organizations (D64-2): the platform super admin's own organizations or
 // those the user works in. The super admin creates one with its first
 // admin's invitation; an admin edits their organization's profile; staff
-// with the switch permission work inside one (only reading).
+// with the switch permission work inside one (reading and giving roles).
 const { t } = useLocale();
 const { can } = useCan();
 const { notify } = useToast();

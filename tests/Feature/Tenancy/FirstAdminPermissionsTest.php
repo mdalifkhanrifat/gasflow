@@ -64,9 +64,10 @@ describe('the super admin in an organization without an admin', function () {
 
         // Assert
         expect($codes)->toBe([
-            'audit.view', 'building.view', 'flat.view', 'membership.view', 'organization.create', 'organization.view', 'platform.catalogue.manage',
-            'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view',
-            'platform.two_factor_reset', 'platform_role.assign', 'recycle_bin.restore', 'recycle_bin.view', 'role.view', 'setup.view',
+            'audit.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view',
+            'membership.assign_role', 'membership.view', 'occupancy.view', 'organization.create', 'organization.view', 'ownership.view',
+            'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view',
+            'platform.two_factor_reset', 'platform_role.assign', 'recycle_bin.restore', 'recycle_bin.view', 'role.view', 'setup.view', 'subscription.view',
         ]);
     });
 
@@ -125,7 +126,7 @@ describe('the super admin in an organization without an admin', function () {
 });
 
 describe('the super admin once an admin is there', function () {
-    it('holds nothing of the organization while the admin is invited', function () {
+    it('no longer invites while the admin is invited, and still gives roles (D82)', function () {
         // Arrange
         $organizationId = TestRecords::organization();
         invitedWithRole($organizationId, 'organization.admin');
@@ -135,10 +136,10 @@ describe('the super admin once an admin is there', function () {
         $codes = heldCodes();
 
         // Assert
-        expect($codes)->not->toContain('membership.invite')->not->toContain('membership.assign_role');
+        expect($codes)->not->toContain('membership.invite')->toContain('membership.assign_role');
     });
 
-    it('holds nothing of the organization once the admin is active', function () {
+    it('no longer invites once the admin is active', function () {
         // Arrange
         $organizationId = TestRecords::organization();
         invitedWithRole($organizationId, 'organization.admin', 'active');

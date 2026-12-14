@@ -34,7 +34,7 @@ import type { OrganizationType } from './organizationTypes';
 // Every organization on the platform (platform.organization_directory,
 // D73-4): read-only figures through a narrow lookup, never a tenant's
 // records. A row opens its buildings and subscriptions; staff with
-// platform.organization_switch work inside one from there (only reading).
+// platform.organization_switch work inside one from there (reading and giving roles).
 const { t, locale } = useLocale();
 const { can } = useCan();
 const { notify } = useToast();
