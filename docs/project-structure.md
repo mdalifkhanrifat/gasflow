@@ -1187,6 +1187,13 @@ history, and for `.manage` its actions), and the read-only switch
 types and their labels come from `organizationTypes.ts`, the directory's
 shapes from `directory.ts`.
 
+The Buildings page (`pages/buildings/`, Phase 6B) lists the organization's own
+and granted buildings. One set of fields (`buildingFields()`) serves the new
+building (`ModuleListing`'s `createRecord`) and the edit, which opens a second
+`RecordCreateDialog` with the record's values as defaults and its own
+`titleId`; the status change uses the same dialog with one field. After a
+write `useWorkspace().reloadBuildings()` refreshes the topbar's choices.
+
 The Plans page (`pages/plans/`, Phase 5D-2) shows the plan catalogue to
 every signed-in user: `PlanCard.vue` per plan (today's price per interval
 and the features it sells), `PlanSheet.vue` (a `FormDialog` sheet) with the

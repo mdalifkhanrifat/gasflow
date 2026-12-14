@@ -57,6 +57,13 @@ export function useWorkspace() {
         await loadBuildings();
     }
 
+    // After a building was added, changed or deleted: read the choices again
+    // (and the chosen building, which may no longer be available).
+    async function reloadBuildings(): Promise<void> {
+        buildingsFor = undefined;
+        await refresh();
+    }
+
     async function chooseOrganization(id: string): Promise<void> {
         await writeJson('/api/v1/tenancy/organization', { organization: id });
         await refresh();
@@ -87,6 +94,7 @@ export function useWorkspace() {
         platformSwitch,
         contextKey,
         loadBuildings,
+        reloadBuildings,
         chooseOrganization,
         chooseBuilding,
         switchInto,

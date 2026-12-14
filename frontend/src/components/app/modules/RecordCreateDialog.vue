@@ -35,7 +35,12 @@ import { useFormErrors } from '@/composables/useFormErrors';
 import { useLocale } from '@/composables/useLocale';
 import { useToast } from '@/composables/useToast';
 
-const props = defineProps<{ definition: RecordCreateDefinition }>();
+// A page that also edits with it (defaults taken from the record) gives its
+// second dialog another titleId.
+const props = withDefaults(
+    defineProps<{ definition: RecordCreateDefinition; titleId?: string }>(),
+    { titleId: 'module-create-title' },
+);
 const emit = defineEmits<{ created: [] }>();
 const { t } = useLocale();
 const dialog = useTemplateRef('dialog');
@@ -121,7 +126,7 @@ defineExpose({ open });
 <template>
     <FormDialog
         ref="dialog"
-        title-id="module-create-title"
+        :title-id="titleId"
         :title="definition.label"
         :layout="definition.layout"
         :description="definition.description ?? t('module.preview_changes')"

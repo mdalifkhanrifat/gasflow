@@ -123,6 +123,12 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings',
+            name: 'buildings',
+            component: () => import('@/pages/buildings/Index.vue'),
+            meta: { permission: ['building.view'] },
+        },
+        {
             path: '/users',
             name: 'users',
             component: () => import('@/pages/users/Index.vue'),
