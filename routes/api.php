@@ -10,6 +10,7 @@ use App\Http\Controllers\Buildings\OccupancyController;
 use App\Http\Controllers\Buildings\OccupancyStatusController;
 use App\Http\Controllers\Buildings\OwnershipController;
 use App\Http\Controllers\Buildings\OwnershipEndController;
+use App\Http\Controllers\Buildings\PipelineZoneController;
 use App\Http\Controllers\Buildings\VendorAssignmentController;
 use App\Http\Controllers\Buildings\VendorAssignmentStatusController;
 use App\Http\Controllers\Customers\CustomerController;
@@ -192,6 +193,13 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::post('buildings/{building}/vendor-assignments', [VendorAssignmentController::class, 'store'])->name('api.buildings.vendor-assignments.store');
         Route::put('buildings/{building}/vendor-assignments/{assignment}/status', [VendorAssignmentStatusController::class, 'update'])
             ->whereNumber('assignment')->name('api.buildings.vendor-assignments.status.update');
+        // System Setup (D80-6F): pipeline zones, read with setup.view there; written as the flats where the plan has module.system_setup.
+        Route::get('buildings/{building}/pipeline-zones', [PipelineZoneController::class, 'index'])->name('api.buildings.pipeline-zones.index');
+        Route::post('buildings/{building}/pipeline-zones', [PipelineZoneController::class, 'store'])->name('api.buildings.pipeline-zones.store');
+        Route::whereNumber('zone')->group(function (): void {
+            Route::put('buildings/{building}/pipeline-zones/{zone}', [PipelineZoneController::class, 'update'])->name('api.buildings.pipeline-zones.update');
+            Route::delete('buildings/{building}/pipeline-zones/{zone}', [PipelineZoneController::class, 'destroy'])->name('api.buildings.pipeline-zones.destroy');
+        });
 
         // Customers (D80-6C): the context organization's own; a role in any of its buildings counts.
         Route::get('customers', [CustomerController::class, 'index'])->name('api.customers.index');

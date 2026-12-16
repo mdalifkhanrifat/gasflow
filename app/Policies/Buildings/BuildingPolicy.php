@@ -5,6 +5,7 @@ namespace App\Policies\Buildings;
 use App\Models\Buildings\Building;
 use App\Models\User;
 use App\Services\Authorization\Permissions;
+use App\Services\Subscriptions\Entitlements;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 
@@ -19,6 +20,7 @@ final class BuildingPolicy
     public function __construct(
         private readonly TenantContext $tenant,
         private readonly Permissions $permissions,
+        private readonly Entitlements $entitlements,
     ) {}
 
     /**
@@ -126,5 +128,31 @@ final class BuildingPolicy
     {
         return $building->tenant_organization_id === $this->tenant->organization()?->id
             && $user->can('ownership.manage', $building);
+    }
+
+    /**
+     * Its pipeline zones and setup tasks: setup.view there.
+     */
+    public function viewSetup(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && Building::query()->accessibleBy($organization->id)->whereKey($building->id)->exists()
+            && $user->can('setup.view', $building);
+    }
+
+    /**
+     * Written as the flats (the owner's people, or under a building_manager
+     * grant), in a building whose plan has module.system_setup (V7.44).
+     */
+    public function manageSetup(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && $user->can('setup.manage', $building)
+            && $this->entitlements->allows('module.system_setup', $building)
+            && (bool) DB::scalar("select organization_holds_building_access(?, ?, '{building_manager}')", [$organization->id, $building->id]);
     }
 }

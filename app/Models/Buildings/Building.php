@@ -55,6 +55,12 @@ class Building extends Model
         return $this->hasMany(Flat::class);
     }
 
+    /** @return HasMany<PipelineZone, $this> */
+    public function pipelineZones(): HasMany
+    {
+        return $this->hasMany(PipelineZone::class);
+    }
+
     /** @return HasMany<BuildingOwnership, $this> */
     public function ownerships(): HasMany
     {
