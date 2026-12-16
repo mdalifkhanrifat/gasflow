@@ -21,8 +21,8 @@ final class RecycleBin
 {
     public const string REDACTED = '[redacted]';
 
-    /** A row's title is the first of these columns it has (name, then title …). */
-    public const array TITLE_COLUMNS = ['name', 'title', 'code', 'email', 'version_no'];
+    /** A row's title is the first of these columns it has (name, then title …; a customer by full_name). */
+    public const array TITLE_COLUMNS = ['name', 'title', 'code', 'full_name', 'email', 'version_no'];
 
     /** A table with none of these columns belongs to the platform, not to a tenant. */
     public const array TENANT_COLUMNS = ['organization_id', 'tenant_organization_id', 'building_id'];

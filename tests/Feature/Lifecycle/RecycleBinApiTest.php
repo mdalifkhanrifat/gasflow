@@ -155,6 +155,19 @@ describe('the rows of a table', function () {
         expect($titles)->toBe(['North riser']);
     });
 
+    it('shows and finds a customer by name', function () {
+        // Arrange
+        $customerId = TestRecords::customer($this->organizationId, ['full_name' => 'Nasrin Akter', 'email' => 'nasrin@example.test']);
+        DB::table('customers')->where('id', $customerId)->delete();
+        openRecycleBinAs($this->admin, $this->organizationId);
+
+        // Act
+        $titles = array_column(test()->getJson('/api/v1/recycle-bin/customers?search=nasrin akter')->assertOk()->json('data'), 'title');
+
+        // Assert
+        expect($titles)->toBe(['Nasrin Akter']);
+    });
+
     it('does not show another organization\'s hidden rows', function () {
         // Arrange
         $otherBuilding = TestRecords::building(TestRecords::organization());
