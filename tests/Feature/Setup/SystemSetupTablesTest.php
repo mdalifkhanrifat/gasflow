@@ -11,19 +11,19 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\TestRecords;
 
 describe('lifecycle registration', function () {
-    it('registers each table with the policies of the design', function (string $table, string $class, string $defaultStatus) {
-        // Arrange: migration 2026_11_19_000065 has run
+    it('registers each table with the policies of the design', function (string $table, string $class, bool $transitions, string $defaultStatus) {
+        // Arrange: migration 2026_11_19_000065 has run (setup tasks follow transitions from V7.50)
 
         // Act
         $entity = DB::table('lifecycle_entities')->where('entity_name', $table)->first();
 
         // Assert
         expect([$entity->module, $entity->record_class, $entity->soft_delete_policy, $entity->hard_delete_policy, $entity->enforce_transitions, $entity->default_status])
-            ->toBe(['installations', $class, 'allowed', 'forbidden', false, $defaultStatus]);
+            ->toBe(['installations', $class, 'allowed', 'forbidden', $transitions, $defaultStatus]);
     })->with([
-        ['setup_area_catalog', 'configuration', 'active'],
-        ['pipeline_zones', 'master', 'active'],
-        ['building_setup_tasks', 'workflow', 'pending'],
+        ['setup_area_catalog', 'configuration', false, 'active'],
+        ['pipeline_zones', 'master', false, 'active'],
+        ['building_setup_tasks', 'workflow', true, 'pending'],
     ]);
 });
 
@@ -144,11 +144,11 @@ describe('building setup tasks', function () {
     });
 
     it('record who completed them and when together', function (array $completion) {
-        // Arrange
-        $row = $completion;
+        // Arrange: a task starts pending (V7.50), so completion is an update
+        $id = TestRecords::setupTask();
 
         // Act & Assert
-        expect(fn () => TestRecords::setupTask(overrides: $row))
+        expect(fn () => DB::table('building_setup_tasks')->where('id', $id)->update($completion))
             ->toThrow(QueryException::class, 'ck_building_setup_tasks_completion');
     })->with([
         'time without person' => [['status' => 'completed', 'completed_at' => '2026-10-01 10:00:00+06']],
@@ -157,15 +157,15 @@ describe('building setup tasks', function () {
 });
 
 describe('who works on a setup task', function () {
-    it('is completed exactly when its completion is recorded', function (array $row) {
-        // Arrange
-        $values = $row;
+    it('is completed exactly when its completion is recorded', function (array $row, string $constraint) {
+        // Arrange: no user context, so the person is not stamped (V7.50 stamps the time)
+        $id = TestRecords::setupTask();
 
         // Act & Assert
-        expect(fn () => TestRecords::setupTask(overrides: $values))->toThrow(QueryException::class, 'ck_building_setup_tasks_completed');
+        expect(fn () => DB::table('building_setup_tasks')->where('id', $id)->update($row))->toThrow(QueryException::class, $constraint);
     })->with([
-        'completed without completion' => [['status' => 'completed']],
-        'completion on a pending task' => [fn () => ['completed_at' => '2026-10-01 10:00:00+06', 'completed_by' => User::factory()->create()->id]],
+        'completed without a person' => [['status' => 'completed'], 'ck_building_setup_tasks_completion'],
+        'completion on a pending task' => [fn () => ['completed_at' => '2026-10-01 10:00:00+06', 'completed_by' => User::factory()->create()->id], 'ck_building_setup_tasks_completed'],
     ]);
 
     it('is completed with its time and person', function () {

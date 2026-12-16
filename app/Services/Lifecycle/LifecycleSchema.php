@@ -463,6 +463,30 @@ final class LifecycleSchema
     }
 
     /**
+     * Stamps a "done by" column with the context user (app.user_id) when a
+     * row reaches one of the statuses: on INSERT, or on an UPDATE that
+     * changes the status, an empty column gets the user and a value naming
+     * anyone else is refused. Without a user context a given value is kept
+     * (schema owner, seeding); the maintenance override passes. Pair it with
+     * stampWhenStatus() for the time and writeOnce() for both (V7.50):
+     *
+     *     LifecycleSchema::stampActorWhenStatus('building_setup_tasks', 'completed_by', ['completed']);
+     *
+     * Calls the PostgreSQL function lifecycle_stamp_actor_when_status(),
+     * which checks the table, column and statuses and creates the trigger
+     * trg_<table>_stamp_<column>. Calling it again replaces the rule.
+     *
+     * @param  list<string>  $statuses  at least one, defined for the table
+     */
+    public static function stampActorWhenStatus(string $table, string $column, array $statuses, ?string $connection = null): void
+    {
+        DB::connection($connection)->statement(
+            'select lifecycle_stamp_actor_when_status(?::text, ?::text, array(select jsonb_array_elements_text(?::jsonb)))',
+            [$table, $column, json_encode($statuses, JSON_THROW_ON_ERROR)],
+        );
+    }
+
+    /**
      * Makes a "done by" column come from the request context: left empty on
      * insert it is filled with app.user_id, and a value naming anyone else
      * (or any value without a user context) is refused; clearing it on an
