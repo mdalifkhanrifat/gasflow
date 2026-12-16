@@ -42,11 +42,12 @@ final class ManageCustomers
     }
 
     /**
-     * @throws ValidationException while the customer has a current or coming occupancy
+     * @throws ValidationException while the customer has a current or coming occupancy (not a cancelled one)
      */
     public function delete(Customer $customer): void
     {
         if (DB::table('flat_occupancies')->where('customer_id', $customer->id)->where('is_deleted', false)
+            ->whereIn('status', ['active', 'ended'])
             ->whereRaw('(valid_to is null or valid_to >= current_date)')->exists()) {
             throw ValidationException::withMessages(['customer' => __('customers.has_occupancy')]);
         }

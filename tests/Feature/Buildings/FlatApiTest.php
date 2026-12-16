@@ -167,6 +167,19 @@ describe('a flat', function () {
         // Assert
         $response->assertUnprocessable()->assertJsonValidationErrors(['flat' => __('buildings.flat_is_occupied')]);
     });
+
+    it('is deleted once its occupancy was cancelled', function () {
+        // Arrange
+        $occupancyId = TestRecords::occupancy($this->flatId, '2026-01-01');
+        DB::table('flat_occupancies')->where('id', $occupancyId)->update(['status' => 'cancelled']);
+        workOnFlatsAs('organization.admin', $this->organizationId);
+
+        // Act
+        $response = test()->deleteJson("{$this->url}/{$this->flatId}");
+
+        // Assert
+        $response->assertNoContent();
+    });
 });
 
 describe('under a grant', function () {

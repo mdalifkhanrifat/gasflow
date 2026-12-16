@@ -229,7 +229,11 @@ final class LifecycleSchema
      *
      * Calls lifecycle_refuse_hiding_with_current_children(), which creates
      * trg_<parent>_hide_<name> (name defaults to the child table) as
-     * refuseHidingWithChildren() does (V7.47).
+     * refuseHidingWithChildren() does (V7.47). With child statuses, only
+     * children in them block (a cancelled one does not), through
+     * lifecycle_refuse_hiding_with_current_children_in_status() (V7.51).
+     *
+     * @param  list<string>  $childStatuses  statuses that block; empty = all
      */
     public static function refuseHidingWithCurrentChildren(
         string $parent,
@@ -238,10 +242,20 @@ final class LifecycleSchema
         string $untilColumn,
         ?string $name = null,
         ?string $connection = null,
+        array $childStatuses = [],
     ): void {
+        if ($childStatuses === []) {
+            DB::connection($connection)->statement(
+                'select lifecycle_refuse_hiding_with_current_children(?::text, ?::text, ?::text, ?::text, ?::text)',
+                [$parent, $name ?? $child, $child, $foreignKey, $untilColumn],
+            );
+
+            return;
+        }
+
         DB::connection($connection)->statement(
-            'select lifecycle_refuse_hiding_with_current_children(?::text, ?::text, ?::text, ?::text, ?::text)',
-            [$parent, $name ?? $child, $child, $foreignKey, $untilColumn],
+            'select lifecycle_refuse_hiding_with_current_children_in_status(?::text, ?::text, ?::text, ?::text, ?::text, array(select jsonb_array_elements_text(?::jsonb)))',
+            [$parent, $name ?? $child, $child, $foreignKey, $untilColumn, json_encode($childStatuses, JSON_THROW_ON_ERROR)],
         );
     }
 

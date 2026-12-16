@@ -42,11 +42,12 @@ final class ManageFlats
     }
 
     /**
-     * @throws ValidationException while someone lives there or is about to
+     * @throws ValidationException while someone lives there or is about to (a cancelled occupancy does not count)
      */
     public function delete(Flat $flat): void
     {
         if (DB::table('flat_occupancies')->where('flat_id', $flat->id)->where('is_deleted', false)
+            ->whereIn('status', ['active', 'ended'])
             ->whereRaw('(valid_to is null or valid_to >= current_date)')->exists()) {
             throw ValidationException::withMessages(['flat' => __('buildings.flat_is_occupied')]);
         }

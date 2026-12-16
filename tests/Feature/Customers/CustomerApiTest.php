@@ -184,6 +184,19 @@ describe('a customer', function () {
         // Assert
         $response->assertUnprocessable()->assertJsonValidationErrors(['customer' => __('customers.has_occupancy')]);
     });
+
+    it('is deleted once its occupancy was cancelled', function () {
+        // Arrange
+        $occupancyId = TestRecords::occupancy(TestRecords::flat(TestRecords::building($this->organizationId)), '2026-01-01', ['customer_id' => $this->customerId]);
+        DB::table('flat_occupancies')->where('id', $occupancyId)->update(['status' => 'cancelled']);
+        workOnCustomersAs('organization.admin', $this->organizationId);
+
+        // Act
+        $response = test()->deleteJson($this->url);
+
+        // Assert
+        $response->assertNoContent();
+    });
 });
 
 dataset('customer writes', [

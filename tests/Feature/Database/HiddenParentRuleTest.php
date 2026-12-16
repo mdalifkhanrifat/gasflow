@@ -3,7 +3,7 @@
 /**
  * The generic rules between a hidden parent and its children (design V7.47):
  * LifecycleSchema::refuseHidingWithCurrentChildren(), as flats and customers
- * use it for their occupancies, and refuseChildrenOfHiddenParent(), as flats
+ * use it for their occupancies (a cancelled one does not count, V7.51), and refuseChildrenOfHiddenParent(), as flats
  * use it for their building.
  */
 
@@ -45,6 +45,18 @@ describe('a parent with a current dated child', function () {
         // Assert
         expect(DB::table($table)->where('id', $id)->value('is_deleted'))->toBeTrue();
     })->with(['flats', 'customers']);
+
+    it('is hidden once the child was cancelled', function (string $table) {
+        // Arrange
+        $ids = occupiedFlat(null);
+        DB::table('flat_occupancies')->where('flat_id', $ids['flats'])->update(['status' => 'cancelled']);
+
+        // Act
+        DB::table($table)->where('id', $ids[$table])->delete();
+
+        // Assert
+        expect(DB::table($table)->where('id', $ids[$table])->value('is_deleted'))->toBeTrue();
+    })->with(['flats', 'customers']);
 });
 
 describe('a hidden parent', function () {
@@ -85,5 +97,6 @@ describe('declaring the rules', function () {
 
 dataset('hidden parent rules', [
     'current children' => [fn (?string $connection) => LifecycleSchema::refuseHidingWithCurrentChildren('flats', child: 'flat_occupancies', foreignKey: 'flat_id', untilColumn: 'left_on', connection: $connection)],
+    'current children in a status' => [fn (?string $connection) => LifecycleSchema::refuseHidingWithCurrentChildren('flats', child: 'flat_occupancies', foreignKey: 'flat_id', untilColumn: 'left_on', connection: $connection, childStatuses: ['active'])],
     'children of a hidden parent' => [fn (?string $connection) => LifecycleSchema::refuseChildrenOfHiddenParent('flats', parent: 'buildings', foreignKey: 'house_id', connection: $connection)],
 ]);
