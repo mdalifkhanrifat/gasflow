@@ -25,6 +25,7 @@ class PlatformSubscriptionController extends Controller
             ->toBase()
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
+            ->orderBy('status')
             ->pluck('total', 'status')
             ->map(fn (mixed $total): int => (int) $total);
 

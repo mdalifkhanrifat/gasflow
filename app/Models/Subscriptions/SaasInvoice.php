@@ -169,6 +169,8 @@ class SaasInvoice extends Model
         $rows = (clone $listing)->toBase()->reorder()->select([])
             ->selectRaw('saas_invoices.status, saas_invoices.currency, count(*) as invoices, sum(invoice_balance.due) as due')
             ->groupBy('saas_invoices.status', 'saas_invoices.currency')
+            ->orderBy('saas_invoices.status')
+            ->orderBy('saas_invoices.currency')
             ->get();
 
         $statuses = [];
