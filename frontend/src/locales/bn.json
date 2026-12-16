@@ -809,5 +809,20 @@
     "setup.completed": "সম্পন্ন",
     "setup.add_task": "কাজ যোগ করুন",
     "setup.edit_task": "কাজ বদলান",
-    "setup.status_hint": "কাজ সম্পন্ন করলে কখন ও কে করেছেন তা লেখা থাকে; সম্পন্ন বা বাতিল কাজ আর বদলায় না।"
+    "setup.status_hint": "কাজ সম্পন্ন করলে কখন ও কে করেছেন তা লেখা থাকে; সম্পন্ন বা বাতিল কাজ আর বদলায় না।",
+    "navigation.meter_types": "মিটারের ধরন",
+    "meter_types.title": "মিটারের ধরন",
+    "meter_types.intro": "প্রতিটি ভবন এই তালিকা থেকে মিটারের ধরন বেছে নেয়। বন্ধ করা ধরনের পুরনো মিটার থেকে যায়, কিন্তু নতুন মিটারের জন্য সেটা আর দেখানো হয় না। হিসাব মেলানো আর বিল মেইন মিটারের ধরনের উপর নির্ভর করে, তাই এটা সবসময় চালু থাকে।",
+    "meter_types.name": "নাম",
+    "meter_types.code": "কোড",
+    "meter_types.code_hint": "ছোট হাতের ইংরেজি অক্ষর, অঙ্ক ও আন্ডারস্কোর, যেমন bulk_meter। পরে আর বদলায় না।",
+    "meter_types.description": "বিবরণ",
+    "meter_types.name_in.en": "ইংরেজিতে নাম",
+    "meter_types.name_in.bn": "বাংলায় নাম",
+    "meter_types.description_in.en": "ইংরেজিতে বিবরণ",
+    "meter_types.description_in.bn": "বাংলায় বিবরণ",
+    "meter_types.add": "মিটারের ধরন যোগ করুন",
+    "meter_types.add_description": "বাংলা খালি রাখলে ইংরেজিটাই দেখাবে।",
+    "meter_types.edit": "মিটারের ধরন বদলান",
+    "meter_types.status_hint": "বন্ধ করা ধরনের মিটারগুলো থেকে যায়; নতুন মিটারে এটা দেওয়া যায় না।"
 }

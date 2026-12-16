@@ -74,6 +74,12 @@ export const navigation = [
             },
             { label: 'navigation.plans', icon: Package, route: 'plans' },
             {
+                label: 'navigation.meter_types',
+                icon: Gauge,
+                route: 'meter-types',
+                permission: ['platform.catalogue.manage'],
+            },
+            {
                 label: 'navigation.saas_invoices',
                 icon: ReceiptText,
                 route: 'saas-invoices',

@@ -268,6 +268,13 @@ const router = createRouter({
             component: () => import('@/pages/plans/Index.vue'),
         },
         {
+            // The meter type catalogue (D80): the platform's to change.
+            path: '/meter-types',
+            name: 'meter-types',
+            component: () => import('@/pages/meter-types/Index.vue'),
+            meta: { permission: ['platform.catalogue.manage'] },
+        },
+        {
             // Building subscriptions: the platform's every one, an owner's
             // of its own buildings (D77).
             path: '/subscriptions',

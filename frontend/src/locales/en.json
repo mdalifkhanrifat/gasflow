@@ -809,5 +809,20 @@
     "setup.completed": "Completed",
     "setup.add_task": "Add task",
     "setup.edit_task": "Edit task",
-    "setup.status_hint": "Completing a task records when and by whom; a completed or cancelled task no longer changes."
+    "setup.status_hint": "Completing a task records when and by whom; a completed or cancelled task no longer changes.",
+    "navigation.meter_types": "Meter types",
+    "meter_types.title": "Meter types",
+    "meter_types.intro": "The kinds of meter every building chooses from. A switched-off type keeps its meters but is not offered for new ones. The main meter type is what reconciliation and billing rely on, so it always stays active.",
+    "meter_types.name": "Name",
+    "meter_types.code": "Code",
+    "meter_types.code_hint": "Lower-case letters, digits and underscores, such as bulk_meter. It never changes.",
+    "meter_types.description": "Description",
+    "meter_types.name_in.en": "Name in English",
+    "meter_types.name_in.bn": "Name in Bangla",
+    "meter_types.description_in.en": "Description in English",
+    "meter_types.description_in.bn": "Description in Bangla",
+    "meter_types.add": "Add meter type",
+    "meter_types.add_description": "A Bangla text left empty shows the English one.",
+    "meter_types.edit": "Edit meter type",
+    "meter_types.status_hint": "A switched-off type keeps its meters; new meters cannot take it."
 }
