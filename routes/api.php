@@ -5,8 +5,11 @@ use App\Http\Controllers\Buildings\BuildingController;
 use App\Http\Controllers\Buildings\BuildingStatusController;
 use App\Http\Controllers\Buildings\FlatController;
 use App\Http\Controllers\Buildings\FlatStatusController;
+use App\Http\Controllers\Buildings\GasVendorController;
 use App\Http\Controllers\Buildings\OwnershipController;
 use App\Http\Controllers\Buildings\OwnershipEndController;
+use App\Http\Controllers\Buildings\VendorAssignmentController;
+use App\Http\Controllers\Buildings\VendorAssignmentStatusController;
 use App\Http\Controllers\Customers\CustomerController;
 use App\Http\Controllers\Customers\CustomerStatusController;
 use App\Http\Controllers\I18n\LocaleController;
@@ -174,6 +177,12 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
             Route::put('buildings/{building}/ownerships/{ownership}', [OwnershipController::class, 'update'])->name('api.buildings.ownerships.update');
             Route::put('buildings/{building}/ownerships/{ownership}/end', [OwnershipEndController::class, 'update'])->name('api.buildings.ownerships.end');
         });
+        // Its gas vendors over time (D80-6D): as the owners; a vendor comes from the gas vendor directory.
+        Route::get('gas-vendors', [GasVendorController::class, 'index'])->name('api.gas-vendors.index');
+        Route::get('buildings/{building}/vendor-assignments', [VendorAssignmentController::class, 'index'])->name('api.buildings.vendor-assignments.index');
+        Route::post('buildings/{building}/vendor-assignments', [VendorAssignmentController::class, 'store'])->name('api.buildings.vendor-assignments.store');
+        Route::put('buildings/{building}/vendor-assignments/{assignment}/status', [VendorAssignmentStatusController::class, 'update'])
+            ->whereNumber('assignment')->name('api.buildings.vendor-assignments.status.update');
 
         // Customers (D80-6C): the context organization's own; a role in any of its buildings counts.
         Route::get('customers', [CustomerController::class, 'index'])->name('api.customers.index');

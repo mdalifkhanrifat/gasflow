@@ -61,6 +61,12 @@ class Building extends Model
         return $this->hasMany(BuildingOwnership::class);
     }
 
+    /** @return HasMany<BuildingVendorAssignment, $this> */
+    public function vendorAssignments(): HasMany
+    {
+        return $this->hasMany(BuildingVendorAssignment::class);
+    }
+
     /**
      * The building the request's user may change (BuildingPolicy::update()).
      */
