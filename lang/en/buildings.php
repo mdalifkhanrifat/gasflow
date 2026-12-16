@@ -15,5 +15,9 @@ return [
     'vendor_overlap' => 'Another gas vendor already serves this building from that day; choose a later first day.',
     'vendor_closed' => 'This gas vendor assignment has already been closed.',
     'vendor_in_use' => 'Tariffs, receipts or invoices use this gas vendor assignment; end it instead.',
+    'occupancy_customer_unknown' => 'No customer of your organization has this id.',
+    'occupancy_primary_overlap' => 'Another primary contact is placed in this flat on some of these days.',
+    'occupancy_closed' => 'This occupancy has already been closed.',
+    'occupancy_end_fixed' => 'Its last day is already :day and cannot change.',
 
 ];
