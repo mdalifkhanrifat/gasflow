@@ -1,3 +1,5 @@
+import { shallowRef } from 'vue';
+import { readJson } from '@/api/client';
 import { type locales, useLocale } from '@/composables/useLocale';
 import { useStatusCatalogue } from '@/composables/useStatusCatalogue';
 import {
@@ -32,6 +34,8 @@ export interface TableColumn<Row> {
     sortValue?: (row: Row) => string | number;
     // status_definitions.entity_name, for status columns.
     statusEntity?: string;
+    // Date columns of a history that spans years show the year too.
+    includeYear?: boolean;
 }
 
 export interface CellFormatting {
@@ -59,7 +63,7 @@ export function formatCell<Row>(
         case 'money':
             return formatMoney(Number(value), locale);
         case 'date':
-            return formatDate(String(value), locale);
+            return formatDate(String(value), locale, column.includeYear);
         case 'month':
             return formatMonth(String(value), locale);
         case 'status':
@@ -146,5 +150,43 @@ export function usePreviewTableSource<Row>(
             void locale.value;
             return rows();
         },
+    };
+}
+
+// A list the API sends whole ({ data, meta }, not paginated): read once, then
+// searched, filtered and sorted in the browser; refresh() reads it again after
+// a write. `meta` is the payload's, for what the page needs (meta.manages).
+export function useWholeListSource<Row>(
+    url: string,
+    columns: () => readonly TableColumn<Row>[],
+    meta?: (value: Record<string, unknown>) => void,
+): TableSource<Row> & {
+    changes: () => readonly Row[];
+    refresh: () => Promise<void>;
+} {
+    const rows = shallowRef<readonly Row[]>([]);
+    let read: Promise<void> | undefined;
+    const local = usePreviewTableSource(() => rows.value, columns);
+
+    async function refresh(): Promise<void> {
+        const payload = (await readJson(url)) as {
+            data: Row[];
+            meta?: Record<string, unknown>;
+        };
+        meta?.(payload.meta ?? {});
+        rows.value = payload.data;
+    }
+
+    return {
+        ...local,
+        load: async (query) => {
+            read ??= refresh().catch((error: unknown) => {
+                read = undefined;
+                throw error;
+            });
+            await read;
+            return local.load(query);
+        },
+        refresh,
     };
 }

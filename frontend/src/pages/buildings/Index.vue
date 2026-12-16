@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DoorOpen } from '@lucide/vue';
+import { DoorOpen, ScrollText } from '@lucide/vue';
 import { computed, useTemplateRef, watchEffect } from 'vue';
 import { writeJson } from '@/api/client';
 import ModuleListing from '@/components/app/modules/ModuleListing.vue';
@@ -194,6 +194,18 @@ async function changed(): Promise<void> {
                 :aria-label="t('flats.title') + ': ' + row.name"
             >
                 <DoorOpen />
+            </RouterLink>
+            <RouterLink
+                v-if="can('ownership.view')"
+                :to="{
+                    name: 'building-ownership',
+                    params: { building: row.id },
+                }"
+                class="table-action"
+                :title="t('navigation.ownerships')"
+                :aria-label="t('navigation.ownerships') + ': ' + row.name"
+            >
+                <ScrollText />
             </RouterLink>
             <RecordChangeButtons
                 v-if="canChange(row)"

@@ -1110,10 +1110,12 @@ On the server, a list endpoint's form request extends
 and `meta`). Anything not allow-listed is a 422. In the UI, a page declares its
 columns once with `TableColumn` (`components/app/tables/columns.ts`: key,
 label, value, type `text | number | money | date | month | status`,
-`sortable`) and gives `ModuleListing` a source from `lib/tableQuery.ts`:
+`sortable`, `includeYear` for dates) and gives `ModuleListing` a source from `lib/tableQuery.ts`:
 `serverTableSource('/api/v1/…', mapRow)` for real data (the Organizations
 page is the first) or
-`usePreviewTableSource()` for preview rows. Both run through
+`usePreviewTableSource()` for preview rows; a list the API sends whole (no
+paging) uses `useWholeListSource(url, columns, meta)`, read once and again on
+`refresh()` after a write. All run through
 `useTableQuery`, so search, filters, sorting, paging, selection and CSV behave
 the same. The table parts (`DataTable`, `TableFilters`, `TablePagination`,
 `RecordActions`, `RecordDialog`) are shared; on phones the rows become cards
@@ -1199,6 +1201,11 @@ building (`ModuleListing`'s `createRecord`) and the edit. A row opens the
 building's flats (`Flats.vue`, `/buildings/:building/flats`, Phase 6C); whether
 the user writes them comes with the building (`meta.manages_flats`). After a write
 `useWorkspace().reloadBuildings()` refreshes the topbar's choices.
+Its ownership page (`Ownership.vue`, `/buildings/:building/ownership`,
+Phase 6D) shows the owners (`OwnersListing.vue`) or, with `?view=vendors`,
+the gas vendors (`VendorsListing.vue`), with `OwnershipViews.vue` as tabs;
+`meta.manages` of each list allows the writes. The menu's `/ownership` opens
+it for the building chosen in the topbar, else the Buildings page.
 
 Every list with its own writes puts `RecordChangeButtons` in the `row-actions`
 slot and one `RecordChanges` beside the listing: its `edit()` (PUT, empty

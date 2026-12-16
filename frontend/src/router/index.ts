@@ -136,6 +136,33 @@ const router = createRouter({
             meta: { navigationRoute: 'buildings', permission: ['flat.view'] },
         },
         {
+            path: '/buildings/:building/ownership',
+            name: 'building-ownership',
+            component: () => import('@/pages/buildings/Ownership.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'ownerships',
+                permission: ['ownership.view'],
+            },
+        },
+        {
+            // The menu's entry: the building chosen in the topbar, else the
+            // Buildings page to pick one from.
+            path: '/ownership',
+            name: 'ownerships',
+            component: () => import('@/pages/buildings/Ownership.vue'),
+            meta: { permission: ['ownership.view'] },
+            beforeEnter: () => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-ownership',
+                          params: { building: building.value.id },
+                      }
+                    : { name: 'buildings' };
+            },
+        },
+        {
             path: '/customers',
             name: 'customers',
             component: () => import('@/pages/customers/Index.vue'),

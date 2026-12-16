@@ -37,3 +37,27 @@ export interface Flat {
     status: string;
     created_at: string;
 }
+
+// An owner of a building as GET …/ownerships lists it (D81-6D): a history,
+// newest first; valid_to empty while the owner still holds the share.
+export interface Ownership {
+    id: number;
+    owner_name: string;
+    contact_phone: string | null;
+    ownership_share: string | null;
+    valid_from: string;
+    valid_to: string | null;
+    created_at: string;
+}
+
+// The gas vendor of a building over time (…/vendor-assignments): one active
+// at a time, then ended (with valid_to) or cancelled.
+export interface VendorAssignment {
+    id: number;
+    vendor: { public_id: string; name: string };
+    agreement_reference: string | null;
+    valid_from: string;
+    valid_to: string | null;
+    status: string;
+    created_at: string;
+}
