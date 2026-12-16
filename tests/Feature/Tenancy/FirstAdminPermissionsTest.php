@@ -65,9 +65,10 @@ describe('the super admin in an organization without an admin', function () {
         // Assert
         expect($codes)->toBe([
             'audit.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view',
-            'membership.assign_role', 'membership.view', 'occupancy.view', 'organization.create', 'organization.view', 'ownership.view',
-            'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view',
-            'platform.two_factor_reset', 'platform_role.assign', 'recycle_bin.restore', 'recycle_bin.view', 'role.view', 'setup.view', 'subscription.view',
+            'membership.assign_role', 'membership.view', 'meter.view', 'occupancy.view', 'organization.create', 'organization.view',
+            'ownership.view', 'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch',
+            'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'platform_role.assign', 'reading.view',
+            'reconciliation.view', 'recycle_bin.restore', 'recycle_bin.view', 'role.view', 'setup.view', 'subscription.view',
         ]);
     });
 

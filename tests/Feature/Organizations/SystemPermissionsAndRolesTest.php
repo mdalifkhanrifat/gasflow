@@ -24,6 +24,12 @@ const PAGE_PERMISSIONS = [
     'recycle_bin.view', 'recycle_bin.restore', 'audit.view',
     'building.view', 'building.create', 'building.update', 'flat.view', 'flat.manage', 'customer.view', 'customer.manage',
     'occupancy.view', 'occupancy.manage', 'ownership.view', 'ownership.manage', 'setup.view', 'setup.manage',
+    'meter.view', 'meter.manage', 'reading.view', 'reading.submit', 'reading_period.manage', 'reconciliation.view',
+];
+
+/** Transition codes (V7.26) that Phase 7 gives to roles (D83); the others wait for their phase. */
+const METERING_TRANSITION_PERMISSIONS = [
+    'meter_reading.approve', 'meter_reading.revise', 'reading_period.approve', 'reading_period.lock', 'reading_period.cancel', 'reconciliation.review',
 ];
 
 /**
@@ -51,7 +57,7 @@ describe('permission catalogue', function () {
         $seeded = DB::table('permissions')->orderBy('code')->pluck('code')->all();
 
         // Assert
-        expect($seeded)->toHaveCount(67)->toBe($expected);
+        expect($seeded)->toHaveCount(73)->toBe($expected);
     });
 
     it('describes every permission', function () {
@@ -130,6 +136,7 @@ describe('the role matrix (D62-3)', function () {
             'platform.organization_directory', 'recycle_bin.view', 'recycle_bin.restore', 'audit.view',
             'building.view', 'flat.view', 'setup.view', 'building_access.view', 'building_membership.view', 'customer.view',
             'occupancy.view', 'ownership.view', 'subscription.view', 'membership.assign_role',
+            'meter.view', 'reading.view', 'reconciliation.view',
         ]],
         'organization admin' => ['organization.admin', [
             'organization.view', 'organization.update',
@@ -140,24 +147,33 @@ describe('the role matrix (D62-3)', function () {
             'subscription.view', 'recycle_bin.view', 'recycle_bin.restore', 'audit.view',
             'building.view', 'building.create', 'building.update', 'flat.view', 'flat.manage', 'customer.view', 'customer.manage',
             'occupancy.view', 'occupancy.manage', 'ownership.view', 'ownership.manage', 'setup.view', 'setup.manage',
+            'meter.view', 'meter.manage', 'reading.view', 'reading.submit', 'reading_period.manage', 'reconciliation.view',
+            'meter_reading.approve', 'meter_reading.revise', 'reading_period.approve', 'reading_period.lock', 'reading_period.cancel',
+            'reconciliation.review',
         ]],
         'gas vendor staff' => ['organization.vendor_staff', [
             'organization.view', 'membership.view', 'role.view', 'building_access.view', 'building_membership.view',
             'building.view', 'flat.view', 'customer.view', 'occupancy.view',
+            'meter.view', 'reading.view', 'reconciliation.view',
         ]],
         'building manager' => ['building.manager', [
             'organization.view', 'building_membership.view', 'building_membership.assign',
             'building.view', 'flat.view', 'flat.manage', 'customer.view', 'customer.manage',
             'occupancy.view', 'occupancy.manage', 'ownership.view', 'setup.view', 'setup.manage',
+            'meter.view', 'meter.manage', 'reading.view', 'reading.submit', 'reading_period.manage', 'reconciliation.view',
+            'meter_reading.approve', 'reading_period.approve', 'reconciliation.review',
         ]],
-        'caretaker' => ['building.caretaker', ['organization.view', 'building.view', 'flat.view', 'setup.view']],
+        'caretaker' => ['building.caretaker', [
+            'organization.view', 'building.view', 'flat.view', 'setup.view', 'meter.view', 'reading.view', 'reading.submit',
+        ]],
     ]);
 
     it('gives the super admin no write inside an organization but roles (D82)', function () {
         // Arrange
         $organizationWrites = ['organization.update', 'membership.invite', 'membership.update',
             'building_access.grant', 'building_access.revoke', 'building_membership.assign',
-            'building.create', 'building.update', 'flat.manage', 'customer.manage', 'occupancy.manage', 'ownership.manage', 'setup.manage'];
+            'building.create', 'building.update', 'flat.manage', 'customer.manage', 'occupancy.manage', 'ownership.manage', 'setup.manage',
+            'meter.manage', 'reading.submit', 'reading_period.manage', ...METERING_TRANSITION_PERMISSIONS];
 
         // Act
         $held = permissionsOfRole('platform.super_admin');
@@ -178,9 +194,9 @@ describe('the role matrix (D62-3)', function () {
     });
 
     it('gives no role a transition permission of a later phase yet', function () {
-        // Arrange: the membership transitions name page codes (V7.32)
+        // Arrange: the membership transitions name page codes (V7.32); metering's are given in Phase 7 (D83)
         $transitionPermissions = DB::table('status_transitions')->whereNotNull('permission_code')
-            ->whereNotIn('permission_code', PAGE_PERMISSIONS)->distinct()->pluck('permission_code');
+            ->whereNotIn('permission_code', [...PAGE_PERMISSIONS, ...METERING_TRANSITION_PERMISSIONS])->distinct()->pluck('permission_code');
 
         // Act
         $granted = DB::table('role_permissions')
