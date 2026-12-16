@@ -163,6 +163,33 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/flats/:flat/occupancy',
+            name: 'flat-occupancy',
+            component: () => import('@/pages/buildings/Occupancy.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'occupancies',
+                permission: ['occupancy.view'],
+            },
+        },
+        {
+            // The menu's entry: the flats of the building chosen in the
+            // topbar, each opening its occupancy, else the Buildings page.
+            path: '/occupancy',
+            name: 'occupancies',
+            component: () => import('@/pages/buildings/Flats.vue'),
+            meta: { permission: ['occupancy.view'] },
+            beforeEnter: () => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-flats',
+                          params: { building: building.value.id },
+                      }
+                    : { name: 'buildings' };
+            },
+        },
+        {
             path: '/customers',
             name: 'customers',
             component: () => import('@/pages/customers/Index.vue'),

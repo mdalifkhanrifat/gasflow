@@ -61,3 +61,31 @@ export interface VendorAssignment {
     status: string;
     created_at: string;
 }
+
+// Who lived in or answered for a flat for a time (…/flats/{flat}/occupancies,
+// D80-6E), newest first. customer is null where it belongs to another
+// organization; an active one is ended (with valid_to) or cancelled.
+export const occupancyTypes = [
+    'owner',
+    'tenant',
+    'authorized_contact',
+] as const;
+export type OccupancyType = (typeof occupancyTypes)[number];
+
+export interface Occupancy {
+    id: number;
+    customer: { public_id: string; code: string; name: string } | null;
+    occupancy_type: OccupancyType;
+    is_primary_contact: boolean;
+    valid_from: string;
+    valid_to: string | null;
+    status: string;
+    created_at: string;
+}
+
+// A stretch of days with no occupancy (meta.vacancies); to is null while the
+// flat is still empty.
+export interface Vacancy {
+    from: string;
+    to: string | null;
+}

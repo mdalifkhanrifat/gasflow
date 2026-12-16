@@ -1079,6 +1079,10 @@ panels that do not block the page use the native `popover` attribute. After an
 action succeeds, call `notify()` from `composables/useToast.ts`; the single
 `ToastRegion` in `App.vue` announces it politely and pauses while hovered or
 focused. Errors that block a form stay inside the form.
+A `RecordCreateDefinition` field with `search` instead of `options` is a
+`components/app/forms/SearchSelect.vue`: for a list too long to send whole,
+such as the customers, what the user types asks `search(text)` for the
+matching options.
 
 Fonts are self-hosted, never loaded from a CDN. Each font has its own folder
 under `src/assets/fonts/` with the file, its licence and a `SOURCE.md` that
@@ -1206,6 +1210,12 @@ Phase 6D) shows the owners (`OwnersListing.vue`) or, with `?view=vendors`,
 the gas vendors (`VendorsListing.vue`), with `OwnershipViews.vue` as tabs;
 `meta.manages` of each list allows the writes. The menu's `/ownership` opens
 it for the building chosen in the topbar, else the Buildings page.
+A flat's row opens its occupancy (`Occupancy.vue`,
+`/buildings/:building/flats/:flat/occupancy`, Phase 6E): who lived there,
+newest first, with the days it stood empty (`meta.vacancies`) above the list;
+`meta.manages` allows placing a customer and ending or cancelling a stay. The
+menu's `/occupancy` opens the Flats page of the building chosen in the topbar,
+else the Buildings page.
 
 Every list with its own writes puts `RecordChangeButtons` in the `row-actions`
 slot and one `RecordChanges` beside the listing: its `edit()` (PUT, empty

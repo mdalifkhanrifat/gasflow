@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft } from '@lucide/vue';
+import { ArrowLeft, DoorOpen } from '@lucide/vue';
 import { computed, ref, useTemplateRef, watchEffect } from 'vue';
 import { readJson, writeJson } from '@/api/client';
 import ModuleListing from '@/components/app/modules/ModuleListing.vue';
@@ -7,6 +7,7 @@ import RecordChangeButtons from '@/components/app/modules/RecordChangeButtons.vu
 import RecordChanges from '@/components/app/modules/RecordChanges.vue';
 import type { RecordCreateDefinition } from '@/components/app/modules/RecordCreateDialog.vue';
 import type { TableColumn } from '@/components/app/tables/columns';
+import { useCan } from '@/composables/useCan';
 import { useLocale } from '@/composables/useLocale';
 import { serverTableSource } from '@/lib/tableQuery';
 import { type Building, buildingsUrl, type Flat } from './buildings';
@@ -16,6 +17,7 @@ import { type Building, buildingsUrl, type Flat } from './buildings';
 // (meta.manages_flats), as a building role counts only in its own building.
 const props = defineProps<{ building: string }>();
 const { t } = useLocale();
+const { can } = useCan();
 const listing = useTemplateRef('listing');
 const changes = useTemplateRef('changes');
 const record = ref<Building>();
@@ -138,6 +140,18 @@ const createRecord = computed<RecordCreateDefinition | undefined>(() =>
             </div>
         </template>
         <template #row-actions="{ row }">
+            <RouterLink
+                v-if="can('occupancy.view')"
+                :to="{
+                    name: 'flat-occupancy',
+                    params: { building: props.building, flat: row.id },
+                }"
+                class="table-action"
+                :title="t('occupancy.title')"
+                :aria-label="t('occupancy.title') + ': ' + row.code"
+            >
+                <DoorOpen />
+            </RouterLink>
             <RecordChangeButtons
                 v-if="manages"
                 :record="row.code"

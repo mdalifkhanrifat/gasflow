@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { SearchOption } from '@/components/app/forms/SearchSelect.vue';
+
 export interface RecordCreateDefinition {
     label: string;
     // Use a sheet for longer forms.
@@ -11,6 +13,8 @@ export interface RecordCreateDefinition {
         type?: 'text' | 'email' | 'month' | 'date' | 'number';
         defaultValue?: string;
         options?: readonly { value: string; label: string }[];
+        // Options found as the user types, for a list too long to send whole.
+        search?: (text: string) => Promise<readonly SearchOption[]>;
         min?: number | string;
         step?: number;
         // Left empty, the field is not sent.
@@ -26,6 +30,7 @@ export interface RecordCreateDefinition {
 </script>
 
 <script setup lang="ts">
+import SearchSelect from '@/components/app/forms/SearchSelect.vue';
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import FormDialog from '@/components/app/forms/FormDialog.vue';
 import FormField from '@/components/app/forms/FormField.vue';
@@ -141,8 +146,17 @@ defineExpose({ open });
                 :error="errors[field.name]"
                 :required="!field.optional"
             >
+                <SearchSelect
+                    v-if="field.search"
+                    v-bind="control"
+                    :name="field.name"
+                    :model-value="String(draft[field.name] ?? '')"
+                    :search="field.search"
+                    :autofocus="index === 0"
+                    @update:model-value="draft[field.name] = $event"
+                />
                 <NativeSelect
-                    v-if="field.options"
+                    v-else-if="field.options"
                     v-bind="control"
                     class="w-full"
                     :name="field.name"

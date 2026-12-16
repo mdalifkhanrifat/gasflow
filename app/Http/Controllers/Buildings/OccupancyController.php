@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * Who lives in one flat over time, newest first, with the days it stood
- * empty (meta.vacancies) and whether the user writes it (meta.manages). A
- * building the user may not read (or, for a write, not manage), or a flat
- * not live in it, is not found.
+ * empty (meta.vacancies), the flat itself (meta.flat) and whether the user
+ * writes it (meta.manages). A building the user may not read (or, for a
+ * write, not manage), or a flat not live in it, is not found.
  */
 class OccupancyController extends Controller
 {
@@ -27,6 +27,7 @@ class OccupancyController extends Controller
         return OccupancyResource::collection($flatRecord->occupancies()->getQuery()->live()->withCustomer()
             ->orderByDesc('valid_from')->orderByDesc('flat_occupancies.id')->get())
             ->additional(['meta' => [
+                'flat' => ['id' => $flatRecord->id, 'code' => $flatRecord->code],
                 'manages' => Gate::allows('manageOccupancy', $record),
                 'vacancies' => $occupancies->vacancies($flatRecord),
             ]]);

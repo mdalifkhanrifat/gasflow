@@ -55,7 +55,7 @@ function workOnOccupanciesAs(string $role, int $organizationId, ?int $buildingId
 }
 
 describe('the occupancies of a flat', function () {
-    it('are listed newest first, with the customer', function (bool $rowLevelSecurity) {
+    it('are listed newest first, with the customer and the flat', function (bool $rowLevelSecurity) {
         // Arrange
         placedOccupancy($this->flatId, $this->customerId, '2025-01-01', '2025-12-31');
         placedOccupancy($this->flatId, $this->customerId, '2026-01-01', primary: true);
@@ -67,6 +67,7 @@ describe('the occupancies of a flat', function () {
         // Assert
         $response->assertOk()->assertJsonPath('data.0.valid_from', '2026-01-01')
             ->assertJsonPath('data.0.customer.name', 'Nasrin Akter')->assertJsonPath('data.0.is_primary_contact', true)
+            ->assertJsonPath('meta.flat', ['id' => $this->flatId, 'code' => DB::table('flats')->where('id', $this->flatId)->value('code')])
             ->assertJsonPath('meta.manages', true);
     })->with('occupancy layers');
 
