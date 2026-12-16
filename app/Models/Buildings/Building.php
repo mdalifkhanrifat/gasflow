@@ -55,6 +55,12 @@ class Building extends Model
         return $this->hasMany(Flat::class);
     }
 
+    /** @return HasMany<BuildingOwnership, $this> */
+    public function ownerships(): HasMany
+    {
+        return $this->hasMany(BuildingOwnership::class);
+    }
+
     /**
      * The building the request's user may change (BuildingPolicy::update()).
      */

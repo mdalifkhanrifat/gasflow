@@ -5,6 +5,8 @@ use App\Http\Controllers\Buildings\BuildingController;
 use App\Http\Controllers\Buildings\BuildingStatusController;
 use App\Http\Controllers\Buildings\FlatController;
 use App\Http\Controllers\Buildings\FlatStatusController;
+use App\Http\Controllers\Buildings\OwnershipController;
+use App\Http\Controllers\Buildings\OwnershipEndController;
 use App\Http\Controllers\Customers\CustomerController;
 use App\Http\Controllers\Customers\CustomerStatusController;
 use App\Http\Controllers\I18n\LocaleController;
@@ -164,6 +166,13 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
             Route::put('buildings/{building}/flats/{flat}', [FlatController::class, 'update'])->name('api.buildings.flats.update');
             Route::delete('buildings/{building}/flats/{flat}', [FlatController::class, 'destroy'])->name('api.buildings.flats.destroy');
             Route::put('buildings/{building}/flats/{flat}/status', [FlatStatusController::class, 'update'])->name('api.buildings.flats.status.update');
+        });
+        // The owners of a building over time (D80-6D): ownership.view there; only the owner organization writes them.
+        Route::get('buildings/{building}/ownerships', [OwnershipController::class, 'index'])->name('api.buildings.ownerships.index');
+        Route::post('buildings/{building}/ownerships', [OwnershipController::class, 'store'])->name('api.buildings.ownerships.store');
+        Route::whereNumber('ownership')->group(function (): void {
+            Route::put('buildings/{building}/ownerships/{ownership}', [OwnershipController::class, 'update'])->name('api.buildings.ownerships.update');
+            Route::put('buildings/{building}/ownerships/{ownership}/end', [OwnershipEndController::class, 'update'])->name('api.buildings.ownerships.end');
         });
 
         // Customers (D80-6C): the context organization's own; a role in any of its buildings counts.

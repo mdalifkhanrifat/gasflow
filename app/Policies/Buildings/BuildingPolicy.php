@@ -80,4 +80,25 @@ final class BuildingPolicy
             && $user->can('flat.manage', $building)
             && (bool) DB::scalar("select organization_holds_building_access(?, ?, '{building_manager}')", [$organization->id, $building->id]);
     }
+
+    /**
+     * Its owners and gas vendors over time: ownership.view there.
+     */
+    public function viewOwnership(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && Building::query()->accessibleBy($organization->id)->whereKey($building->id)->exists()
+            && $user->can('ownership.view', $building);
+    }
+
+    /**
+     * Only the owner's people write them, never a grantee (V7.44).
+     */
+    public function manageOwnership(User $user, Building $building): bool
+    {
+        return $building->tenant_organization_id === $this->tenant->organization()?->id
+            && $user->can('ownership.manage', $building);
+    }
 }
