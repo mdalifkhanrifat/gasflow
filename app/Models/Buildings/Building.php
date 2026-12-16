@@ -61,6 +61,12 @@ class Building extends Model
         return $this->hasMany(PipelineZone::class);
     }
 
+    /** @return HasMany<SetupTask, $this> */
+    public function setupTasks(): HasMany
+    {
+        return $this->hasMany(SetupTask::class);
+    }
+
     /** @return HasMany<BuildingOwnership, $this> */
     public function ownerships(): HasMany
     {

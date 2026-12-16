@@ -11,6 +11,9 @@ use App\Http\Controllers\Buildings\OccupancyStatusController;
 use App\Http\Controllers\Buildings\OwnershipController;
 use App\Http\Controllers\Buildings\OwnershipEndController;
 use App\Http\Controllers\Buildings\PipelineZoneController;
+use App\Http\Controllers\Buildings\SetupAssigneeController;
+use App\Http\Controllers\Buildings\SetupTaskController;
+use App\Http\Controllers\Buildings\SetupTaskStatusController;
 use App\Http\Controllers\Buildings\VendorAssignmentController;
 use App\Http\Controllers\Buildings\VendorAssignmentStatusController;
 use App\Http\Controllers\Customers\CustomerController;
@@ -199,6 +202,14 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::whereNumber('zone')->group(function (): void {
             Route::put('buildings/{building}/pipeline-zones/{zone}', [PipelineZoneController::class, 'update'])->name('api.buildings.pipeline-zones.update');
             Route::delete('buildings/{building}/pipeline-zones/{zone}', [PipelineZoneController::class, 'destroy'])->name('api.buildings.pipeline-zones.destroy');
+        });
+        // Its setup tasks: as the zones; the assignee comes from the writer's organization (setup-assignees).
+        Route::get('buildings/{building}/setup-tasks', [SetupTaskController::class, 'index'])->name('api.buildings.setup-tasks.index');
+        Route::post('buildings/{building}/setup-tasks', [SetupTaskController::class, 'store'])->name('api.buildings.setup-tasks.store');
+        Route::get('buildings/{building}/setup-assignees', [SetupAssigneeController::class, 'index'])->name('api.buildings.setup-assignees.index');
+        Route::whereNumber('task')->group(function (): void {
+            Route::put('buildings/{building}/setup-tasks/{task}', [SetupTaskController::class, 'update'])->name('api.buildings.setup-tasks.update');
+            Route::put('buildings/{building}/setup-tasks/{task}/status', [SetupTaskStatusController::class, 'update'])->name('api.buildings.setup-tasks.status.update');
         });
 
         // Customers (D80-6C): the context organization's own; a role in any of its buildings counts.

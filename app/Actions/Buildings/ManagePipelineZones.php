@@ -4,6 +4,7 @@ namespace App\Actions\Buildings;
 
 use App\Models\Buildings\Building;
 use App\Models\Buildings\PipelineZone;
+use App\Models\Buildings\SetupTask;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -16,9 +17,6 @@ use Illuminate\Validation\ValidationException;
  */
 final class ManagePipelineZones
 {
-    /** Setup task statuses that keep their zone (V7.50). */
-    public const array OPEN_TASK_STATUSES = ['pending', 'in_progress', 'blocked'];
-
     /**
      * @param  array<string, mixed>  $details  validated by SavePipelineZoneRequest
      */
@@ -46,7 +44,7 @@ final class ManagePipelineZones
     public function delete(PipelineZone $zone): void
     {
         if (DB::table('building_setup_tasks')->where('pipeline_zone_id', $zone->id)->where('is_deleted', false)
-            ->whereIn('status', self::OPEN_TASK_STATUSES)->exists()) {
+            ->whereIn('status', SetupTask::OPEN_STATUSES)->exists()) {
             throw ValidationException::withMessages(['zone' => __('buildings.zone_has_open_tasks')]);
         }
 
