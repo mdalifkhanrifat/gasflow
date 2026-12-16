@@ -206,6 +206,7 @@ describe('writing as a tenant', function () {
         $this->ownBuilding = TestRecords::building($this->own);
         $this->otherBuilding = TestRecords::building($this->other);
         $this->otherMeter = TestRecords::meter($this->otherBuilding);
+        $this->otherInvoice = TestRecords::invoice();
         actAsAdminOf($this->own);
     });
 
@@ -230,11 +231,12 @@ describe('writing as a tenant', function () {
             'public_id' => strtolower((string) Str::ulid()), 'tenant_organization_id' => $test->other,
             'customer_code' => 'C-OTHER', 'full_name' => 'Rahima Begum',
         ])],
-        'building scope' => ['reading_periods', fn ($test) => DB::table('reading_periods')->insert(
-            ['building_id' => $test->otherBuilding, 'period_year' => 2026, 'period_month' => 9, 'starts_on' => '2026-09-01', 'ends_on' => '2026-09-30'],
+        // Metering writes are guarded before row-level security since V7.52, so its tables no longer show the policies here.
+        'building scope' => ['building_billing_settings', fn ($test) => DB::table('building_billing_settings')->insert(
+            ['building_id' => $test->otherBuilding, 'effective_from' => '2026-09-01', 'billing_mode' => 'internal_cost_allocation', 'frequency' => 'monthly'],
         )],
-        'parent scope' => ['meter_events', fn ($test) => DB::table('meter_events')->insert(
-            ['meter_id' => $test->otherMeter, 'event_type' => 'installed', 'event_at' => now(), 'reading_at_event' => 0],
+        'parent scope' => ['invoice_lines', fn ($test) => DB::table('invoice_lines')->insert(
+            ['invoice_id' => $test->otherInvoice, 'line_type' => 'service_charge', 'description' => 'Other', 'line_total' => 10],
         )],
     ]);
 

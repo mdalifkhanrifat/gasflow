@@ -256,6 +256,8 @@ describe('reading periods under the maintenance override', function () {
         ]);
         setDatabaseContext(['organization_id' => $organizationId], $this->operator);
         $buildingId = operatorBuilding($this->operator, $organizationId);
+        // The operator holds no reading_period.manage (V7.52), so the period is entered with the override too.
+        setDatabaseContext(['maintenance_override' => 'on', 'lifecycle_reason' => 'Reading period entered on paper'], $this->operator);
         $id = $this->operator->table('reading_periods')->insertGetId([
             'building_id' => $buildingId,
             'period_year' => 2026,
@@ -263,6 +265,7 @@ describe('reading periods under the maintenance override', function () {
             'starts_on' => '2026-09-01',
             'ends_on' => '2026-09-30',
         ]);
+        setDatabaseContext(['maintenance_override' => '', 'lifecycle_reason' => ''], $this->operator);
         $this->operator->select(
             "select set_config('app.maintenance_override', 'on', true), set_config('app.lifecycle_reason', ?, true)",
             ['Owner request #51: close a period opened by mistake'],

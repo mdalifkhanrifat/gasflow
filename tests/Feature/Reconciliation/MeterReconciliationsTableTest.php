@@ -137,9 +137,19 @@ describe('reconciliation checks', function () {
         // Arrange
         DB::table('meter_reconciliations')->insert(reconciliationRow($this));
 
-        // Act & Assert
+        // Act & Assert: a meter keeps its type (V7.52), which the update meets before the foreign key below
         expect(fn () => DB::table('meters')->where('id', $this->mainMeterId)->update(['meter_type' => 'sub_meter']))
-            ->toThrow(QueryException::class, 'fk_meter_reconciliation_main_meter');
+            ->toThrow(QueryException::class, 'meter_type can no longer change');
+    });
+
+    it('name the main meter together with its building and type', function () {
+        // Act
+        $definition = DB::scalar(
+            "select pg_get_constraintdef(oid) from pg_constraint where conname = 'fk_meter_reconciliation_main_meter' and conrelid = 'meter_reconciliations'::regclass",
+        );
+
+        // Assert
+        expect($definition)->toBe('FOREIGN KEY (main_meter_id, building_id, main_meter_type) REFERENCES meters(id, building_id, meter_type)');
     });
 });
 
