@@ -183,6 +183,18 @@ describe('the records of a building', function () {
         'read only' => ['read_only', []],
     ]);
 
+    it('place only a customer of the organization the writer works in', function () {
+        // Arrange
+        $world = masterDataWorld();
+        $granteeId = TestRecords::organization();
+        TestRecords::accessGrant($world['building'], $granteeId, ['access_role' => 'building_manager']);
+        workWithRole('organization.admin', $granteeId, $world['building']);
+
+        // Act & Assert
+        expect(fn () => DB::table('flat_occupancies')->insert(newMasterDataRow('flat_occupancies', $world)))
+            ->toThrow(QueryException::class, "customers {$world['customer']} belongs to organization {$world['organization']}");
+    });
+
     it('are hidden only by who manages them', function (?string $role, bool $hidden) {
         // Arrange
         $world = masterDataWorld();

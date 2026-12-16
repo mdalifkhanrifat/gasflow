@@ -252,7 +252,9 @@ final class LifecycleSchema
      *     LifecycleSchema::refuseChildrenOfHiddenParent('flats', parent: 'buildings', foreignKey: 'building_id');
      *
      * Calls lifecycle_refuse_children_of_hidden_parent(), which creates
-     * trg_<table>_hidden_parent. Calling it again replaces the rule (V7.47).
+     * trg_<table>_hidden_<parent> (trg_<table>_hidden_parent before V7.49), so
+     * a table may have the rule for each of its parents. Calling it again
+     * replaces the rule.
      */
     public static function refuseChildrenOfHiddenParent(
         string $table,
@@ -263,6 +265,32 @@ final class LifecycleSchema
         DB::connection($connection)->statement(
             'select lifecycle_refuse_children_of_hidden_parent(?::text, ?::text, ?::text)',
             [$table, $parent, $foreignKey],
+        );
+    }
+
+    /**
+     * Lets a row point only at a parent of the organization the writer works
+     * in (app_current_organization_id()): a foreign key also finds the rows
+     * row-level security hides. Checked when the row is created or its
+     * foreign key changes; the schema owner, maintenance and the override pass.
+     *
+     *     LifecycleSchema::requireOwnParent('flat_occupancies', parent: 'customers', foreignKey: 'customer_id',
+     *         organizationColumn: 'tenant_organization_id', name: 'customer');
+     *
+     * Calls lifecycle_require_own_parent(), which creates trg_<table>_own_<name>.
+     * Calling it again with the same name replaces the rule (V7.49).
+     */
+    public static function requireOwnParent(
+        string $table,
+        string $parent,
+        string $foreignKey,
+        string $organizationColumn,
+        string $name,
+        ?string $connection = null,
+    ): void {
+        DB::connection($connection)->statement(
+            'select lifecycle_require_own_parent(?::text, ?::text, ?::text, ?::text, ?::text)',
+            [$table, $name, $parent, $foreignKey, $organizationColumn],
         );
     }
 

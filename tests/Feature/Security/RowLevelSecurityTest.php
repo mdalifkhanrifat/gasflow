@@ -282,7 +282,7 @@ describe('integrity checks under row-level security', function () {
 
         // Act & Assert
         expect(fn () => TestRecords::occupancy($flatId, '2026-01-01', ['customer_id' => $this->otherCustomer]))
-            ->toThrow(QueryException::class, 'The customer belongs to an organization without access to this building');
+            ->toThrow(QueryException::class, "customers {$this->otherCustomer} belongs to organization {$this->other}");
     });
 
     it('refuse a setup task of its building for another tenant\'s user', function () {
