@@ -20,6 +20,9 @@ final class RestoreHiddenRecord
     /** SQLSTATE class of integrity constraint violations. */
     private const string INTEGRITY_CLASS = '23';
 
+    /** How lifecycle_guard_hidden_parent() refuses a row under a hidden parent (V7.47). */
+    private const string HIDDEN_PARENT = 'cannot be added or restored:';
+
     public function __construct(
         private readonly RecycleBin $recycleBin,
         private readonly ConnectionInterface $connection,
@@ -30,6 +33,7 @@ final class RestoreHiddenRecord
      * @throws LifecycleViolation when the database refuses the restore, also when
      *                            another row now holds its place (a unique, exclusion,
      *                            foreign key or check constraint, SQLSTATE class 23)
+     *                            or the record it belongs to is hidden
      */
     public function handle(string $entity, string $recordKey, ?string $reason = null): void
     {
@@ -50,6 +54,12 @@ final class RestoreHiddenRecord
             }
 
             throw LifecycleViolation::withMessages([LifecycleViolation::FIELD => __('lifecycle.restore_conflict')]);
+        } catch (LifecycleViolation $violation) {
+            if (! str_contains((string) $violation->validator->errors()->first(LifecycleViolation::FIELD), self::HIDDEN_PARENT)) {
+                throw $violation;
+            }
+
+            throw LifecycleViolation::withMessages([LifecycleViolation::FIELD => __('lifecycle.restore_parent_hidden')]);
         }
 
         if ($restored === 0) {

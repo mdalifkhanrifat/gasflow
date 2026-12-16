@@ -266,6 +266,20 @@ describe('restoring', function () {
         $response->assertUnprocessable()->assertJsonValidationErrors('lifecycle');
     });
 
+    it('answers 422 with a readable reason when the record it belongs to is deleted', function () {
+        // Arrange
+        $flatId = TestRecords::flat($this->buildingId);
+        DB::table('flats')->where('id', $flatId)->delete();
+        DB::table('buildings')->where('id', $this->buildingId)->delete();
+        openRecycleBinAs($this->admin, $this->organizationId);
+
+        // Act
+        $response = test()->postJson("/api/v1/recycle-bin/flats/{$flatId}/restore", ['reason' => 'Deleted by mistake']);
+
+        // Assert
+        $response->assertUnprocessable()->assertJsonValidationErrors(['lifecycle' => __('lifecycle.restore_parent_hidden')]);
+    });
+
     it('lets the super admin bring back a plan version', function () {
         // Arrange
         $versionId = TestRecords::planVersion();
