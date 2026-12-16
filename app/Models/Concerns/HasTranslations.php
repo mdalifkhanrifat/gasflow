@@ -66,7 +66,8 @@ trait HasTranslations
             }
         }
 
-        $this->setAttribute('translations', $translations);
+        // No translation left is the empty object the column takes, not an empty list.
+        $this->setAttribute('translations', $translations === [] ? new \stdClass : $translations);
 
         return $this;
     }

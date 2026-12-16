@@ -30,6 +30,8 @@ use App\Http\Controllers\Lifecycle\HiddenRecordRestoreController;
 use App\Http\Controllers\Lifecycle\RecordHistoryController;
 use App\Http\Controllers\Lifecycle\RecycleBinController;
 use App\Http\Controllers\Lifecycle\StatusCatalogueController;
+use App\Http\Controllers\Metering\MeterTypeController;
+use App\Http\Controllers\Metering\MeterTypeStatusController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryBuildingController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryController;
@@ -117,6 +119,14 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
             Route::put('plans/{plan}/versions/{version}', [PlanVersionController::class, 'update'])->name('api.plans.versions.update');
             Route::delete('plans/{plan}/versions/{version}', [PlanVersionController::class, 'destroy'])->name('api.plans.versions.destroy');
             Route::put('plans/{plan}/versions/{version}/status', [PlanVersionStatusController::class, 'update'])->name('api.plans.versions.status.update');
+        });
+
+        // The meter type catalogue (D80, Phase 7B): active types for every signed-in user; all and the writes for the platform.
+        Route::get('meter-types', [MeterTypeController::class, 'index'])->name('api.meter-types.index');
+        Route::post('meter-types', [MeterTypeController::class, 'store'])->name('api.meter-types.store');
+        Route::where(['meterType' => '[a-z][a-z0-9_]*'])->group(function (): void {
+            Route::put('meter-types/{meterType}', [MeterTypeController::class, 'update'])->name('api.meter-types.update');
+            Route::put('meter-types/{meterType}/status', [MeterTypeStatusController::class, 'update'])->name('api.meter-types.status.update');
         });
 
         // Building subscriptions (D77): the platform's every one, an owner's of its own buildings.
