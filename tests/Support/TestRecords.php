@@ -136,18 +136,26 @@ final class TestRecords
 
     /**
      * A gas vendor assignment of the building to a new vendor organization,
-     * open-ended from the given day.
+     * open-ended from the given day. Assignments follow their transitions
+     * (V7.48): an ended or cancelled one was active first.
      *
      * @param  array<string, mixed>  $overrides
      */
     public static function vendorAssignment(int $buildingId, string $validFrom, array $overrides = []): int
     {
-        return (int) DB::table('building_vendor_assignments')->insertGetId([
+        $status = $overrides['status'] ?? 'active';
+        $id = (int) DB::table('building_vendor_assignments')->insertGetId([
             'building_id' => $buildingId,
             'vendor_organization_id' => self::organization(),
             'valid_from' => $validFrom,
             ...$overrides,
+            'status' => 'active',
         ]);
+        if ($status !== 'active') {
+            DB::table('building_vendor_assignments')->where('id', $id)->update(['status' => $status]);
+        }
+
+        return $id;
     }
 
     /**

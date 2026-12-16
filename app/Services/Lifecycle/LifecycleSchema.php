@@ -267,6 +267,62 @@ final class LifecycleSchema
     }
 
     /**
+     * Lets a row point only at a parent whose column has one of the given
+     * values. Checked when the row is created or its foreign key changes.
+     *
+     *     LifecycleSchema::requireParentKind('building_vendor_assignments', parent: 'organizations',
+     *         foreignKey: 'vendor_organization_id', column: 'organization_type', kinds: ['gas_vendor'], name: 'vendor');
+     *
+     * Calls lifecycle_require_parent_kind(), which creates
+     * trg_<table>_kind_<name>. Calling it again with the same name replaces
+     * the rule (V7.48).
+     *
+     * @param  list<string>  $kinds  at least one
+     */
+    public static function requireParentKind(
+        string $table,
+        string $parent,
+        string $foreignKey,
+        string $column,
+        array $kinds,
+        string $name,
+        ?string $connection = null,
+    ): void {
+        DB::connection($connection)->statement(
+            'select lifecycle_require_parent_kind(?::text, ?::text, ?::text, ?::text, ?::text, array(select jsonb_array_elements_text(?::jsonb)))',
+            [$table, $name, $parent, $foreignKey, $column, json_encode($kinds, JSON_THROW_ON_ERROR)],
+        );
+    }
+
+    /**
+     * Keeps the visible rows of a group that are in force on the same day
+     * (from $from to $until, an empty until open-ended) at most $ceiling in
+     * total. A row without an amount does not count.
+     *
+     *     LifecycleSchema::limitTotalOverTime('building_ownerships', group: 'building_id', amount: 'ownership_share',
+     *         from: 'valid_from', until: 'valid_to', ceiling: 100, name: 'share');
+     *
+     * Calls lifecycle_limit_total_over_time(), which creates
+     * trg_<table>_total_<name>. Calling it again with the same name replaces
+     * the rule (V7.48).
+     */
+    public static function limitTotalOverTime(
+        string $table,
+        string $group,
+        string $amount,
+        string $from,
+        string $until,
+        int|float|string $ceiling,
+        string $name,
+        ?string $connection = null,
+    ): void {
+        DB::connection($connection)->statement(
+            'select lifecycle_limit_total_over_time(?::text, ?::text, ?::text, ?::text, ?::text, ?::text, ?::numeric)',
+            [$table, $name, $group, $amount, $from, $until, (string) $ceiling],
+        );
+    }
+
+    /**
      * Freezes columns once a row leaves its editable statuses: an UPDATE that
      * changes one of them is refused while the row's current status is not
      * editable (only the maintenance override may still correct it).

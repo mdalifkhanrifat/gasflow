@@ -89,9 +89,9 @@ describe('buildings', function () {
 });
 
 describe('ownerships', function () {
-    it('refuse a share above one hundred percent', function () {
+    it('refuse a share below zero', function () {
         // Arrange
-        $row = ['building_id' => TestRecords::building(), 'owner_name' => 'Karim', 'ownership_share' => 100.5, 'valid_from' => '2026-01-01'];
+        $row = ['building_id' => TestRecords::building(), 'owner_name' => 'Karim', 'ownership_share' => -0.5, 'valid_from' => '2026-01-01'];
 
         // Act & Assert
         expect(fn () => DB::table('building_ownerships')->insert($row))->toThrow(QueryException::class, 'ck_building_ownerships_share');
