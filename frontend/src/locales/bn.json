@@ -796,5 +796,18 @@
     "setup.edit_zone": "জোন বদলান",
     "setup.delete_zone_title": "এই জোন মুছবেন?",
     "setup.delete_zone_message": "{zone} রিসাইকেল বিনে যাবে, সেখান থেকে ফেরানো যাবে। খোলা সেটআপের কাজ থাকা জোন মোছা যায় না।",
-    "setup.zone_deleted": "জোন মোছা হয়েছে"
+    "setup.zone_deleted": "জোন মোছা হয়েছে",
+    "setup.views": "সেটআপের তালিকা",
+    "setup.tasks_view": "সেটআপের কাজ",
+    "setup.task": "কাজ",
+    "setup.area": "এলাকা",
+    "setup.assignee": "দায়িত্বে",
+    "setup.nobody": "এখনো কেউ নয়",
+    "setup.no_zone": "পুরো ভবন",
+    "setup.due_date": "শেষ তারিখ",
+    "setup.notes": "নোট",
+    "setup.completed": "সম্পন্ন",
+    "setup.add_task": "কাজ যোগ করুন",
+    "setup.edit_task": "কাজ বদলান",
+    "setup.status_hint": "কাজ সম্পন্ন করলে কখন ও কে করেছেন তা লেখা থাকে; সম্পন্ন বা বাতিল কাজ আর বদলায় না।"
 }

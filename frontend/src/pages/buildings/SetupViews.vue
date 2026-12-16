@@ -6,8 +6,12 @@ import { readJson } from '@/api/client';
 import { useLocale } from '@/composables/useLocale';
 import { type Building, buildingsUrl } from './buildings';
 
-// The head of the setup page: back to Buildings and the building.
-const props = defineProps<{ building: string }>();
+// The head of the setup page: back to Buildings, the building, and the two
+// lists as tabs (links, so the URL keeps the view).
+const props = defineProps<{
+    building: string;
+    current: 'tasks' | 'zones';
+}>();
 const emit = defineEmits<{ loaded: [name: string] }>();
 const { t } = useLocale();
 const record = ref<Building>();
@@ -36,4 +40,24 @@ void loadBuilding();
             {{ record.name }} ({{ record.code }})
         </p>
     </div>
+    <nav class="detail-tabs" :aria-label="t('setup.views')">
+        <RouterLink
+            :to="{ name: 'building-setup', params: { building } }"
+            class="detail-tab inline-flex items-center"
+            :aria-current="current === 'tasks' ? 'page' : undefined"
+        >
+            {{ t('setup.tasks_view') }}
+        </RouterLink>
+        <RouterLink
+            :to="{
+                name: 'building-setup',
+                params: { building },
+                query: { view: 'zones' },
+            }"
+            class="detail-tab inline-flex items-center"
+            :aria-current="current === 'zones' ? 'page' : undefined"
+        >
+            {{ t('setup.zones_view') }}
+        </RouterLink>
+    </nav>
 </template>

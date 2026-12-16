@@ -103,7 +103,11 @@ const createRecord = computed<RecordCreateDefinition | undefined>(() =>
         :create-record="createRecord"
     >
         <template #intro>
-            <SetupViews :building="props.building" @loaded="name = $event" />
+            <SetupViews
+                :building="props.building"
+                current="zones"
+                @loaded="name = $event"
+            />
         </template>
         <template #row-actions="{ row }">
             <RecordChangeButtons

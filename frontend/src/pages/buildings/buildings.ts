@@ -100,3 +100,28 @@ export interface PipelineZone {
     status: string;
     created_at: string;
 }
+
+// A setup task of a building (…/setup-tasks, D80-6F): an area of the setup
+// catalogue (its name in every language), maybe a zone, maybe someone of the
+// organization (by public id). Pending, in progress or blocked is open; the
+// database stamps completed_at and completed_by when it is completed.
+export const openSetupStatuses = ['pending', 'in_progress', 'blocked'];
+
+export interface SetupArea {
+    code: string;
+    name: Record<string, string | null> | null;
+}
+
+export interface SetupTask {
+    id: number;
+    title: string;
+    area: SetupArea;
+    zone: { id: number; code: string; name: string } | null;
+    assignee: { id: string; name: string } | null;
+    due_date: string | null;
+    notes: string | null;
+    status: string;
+    completed_at: string | null;
+    completed_by: { id: string; name: string } | null;
+    created_at: string;
+}

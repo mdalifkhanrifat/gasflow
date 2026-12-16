@@ -796,5 +796,18 @@
     "setup.edit_zone": "Edit zone",
     "setup.delete_zone_title": "Delete this zone?",
     "setup.delete_zone_message": "{zone} moves to the recycle bin and can be restored from there. A zone with open setup tasks is not deleted.",
-    "setup.zone_deleted": "Zone deleted"
+    "setup.zone_deleted": "Zone deleted",
+    "setup.views": "Setup lists",
+    "setup.tasks_view": "Setup tasks",
+    "setup.task": "Task",
+    "setup.area": "Area",
+    "setup.assignee": "Assigned to",
+    "setup.nobody": "No one yet",
+    "setup.no_zone": "Whole building",
+    "setup.due_date": "Due",
+    "setup.notes": "Notes",
+    "setup.completed": "Completed",
+    "setup.add_task": "Add task",
+    "setup.edit_task": "Edit task",
+    "setup.status_hint": "Completing a task records when and by whom; a completed or cancelled task no longer changes."
 }
