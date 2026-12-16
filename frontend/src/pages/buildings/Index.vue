@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DoorOpen, ScrollText } from '@lucide/vue';
+import { DoorOpen, ListChecks, ScrollText } from '@lucide/vue';
 import { computed, useTemplateRef, watchEffect } from 'vue';
 import { writeJson } from '@/api/client';
 import ModuleListing from '@/components/app/modules/ModuleListing.vue';
@@ -22,7 +22,7 @@ import {
 // (building.view). The owner's holder of building.create adds one, of
 // building.update changes, moves and deletes it; a grantee only reads.
 const { t } = useLocale();
-const { can } = useCan();
+const { can, canOpen } = useCan();
 const { reloadBuildings } = useWorkspace();
 const listing = useTemplateRef('listing');
 const changes = useTemplateRef('changes');
@@ -206,6 +206,20 @@ async function changed(): Promise<void> {
                 :aria-label="t('navigation.ownerships') + ': ' + row.name"
             >
                 <ScrollText />
+            </RouterLink>
+            <RouterLink
+                v-if="
+                    canOpen({
+                        permission: 'setup.view',
+                        feature: 'module.system_setup',
+                    })
+                "
+                :to="{ name: 'building-setup', params: { building: row.id } }"
+                class="table-action"
+                :title="t('navigation.setup')"
+                :aria-label="t('navigation.setup') + ': ' + row.name"
+            >
+                <ListChecks />
             </RouterLink>
             <RecordChangeButtons
                 v-if="canChange(row)"

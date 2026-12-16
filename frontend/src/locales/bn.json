@@ -786,5 +786,15 @@
     "customers.edit": "গ্রাহকের তথ্য বদলান",
     "customers.delete_title": "এই গ্রাহক মুছবেন?",
     "customers.delete_message": "{customer} রিসাইকেল বিনে যাবেন, সেখান থেকে ফেরানো যাবে। ফ্ল্যাটে থাকা অবস্থায় গ্রাহক মোছা যায় না।",
-    "customers.deleted": "গ্রাহক মোছা হয়েছে"
+    "customers.deleted": "গ্রাহক মোছা হয়েছে",
+    "setup.zones_view": "পাইপলাইন জোন",
+    "setup.zone_code": "কোড",
+    "setup.zone_code_hint": "বড় হাতের অক্ষর, অঙ্ক ও হাইফেন, যেমন Z-1। ভবনে একটাই থাকবে।",
+    "setup.zone_name": "জোন",
+    "setup.zone_description": "বিবরণ",
+    "setup.add_zone": "জোন যোগ করুন",
+    "setup.edit_zone": "জোন বদলান",
+    "setup.delete_zone_title": "এই জোন মুছবেন?",
+    "setup.delete_zone_message": "{zone} রিসাইকেল বিনে যাবে, সেখান থেকে ফেরানো যাবে। খোলা সেটআপের কাজ থাকা জোন মোছা যায় না।",
+    "setup.zone_deleted": "জোন মোছা হয়েছে"
 }

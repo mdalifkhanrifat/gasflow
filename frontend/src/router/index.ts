@@ -190,6 +190,37 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/setup',
+            name: 'building-setup',
+            component: () => import('@/pages/buildings/Setup.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'setup',
+                permission: ['setup.view'],
+                feature: 'module.system_setup',
+            },
+        },
+        {
+            // The menu's entry: the building chosen in the topbar, else the
+            // Buildings page to pick one from.
+            path: '/setup',
+            name: 'setup',
+            component: () => import('@/pages/buildings/Setup.vue'),
+            meta: {
+                permission: ['setup.view'],
+                feature: 'module.system_setup',
+            },
+            beforeEnter: () => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-setup',
+                          params: { building: building.value.id },
+                      }
+                    : { name: 'buildings' };
+            },
+        },
+        {
             path: '/customers',
             name: 'customers',
             component: () => import('@/pages/customers/Index.vue'),

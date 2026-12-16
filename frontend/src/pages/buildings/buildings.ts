@@ -89,3 +89,14 @@ export interface Vacancy {
     from: string;
     to: string | null;
 }
+
+// A pipeline zone of a building (…/pipeline-zones, D80-6F): a part of its
+// gas lines that setup tasks are planned by. Its code is unique there.
+export interface PipelineZone {
+    id: number;
+    code: string;
+    name: string;
+    description: string | null;
+    status: string;
+    created_at: string;
+}

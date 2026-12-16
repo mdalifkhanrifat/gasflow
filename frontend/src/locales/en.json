@@ -786,5 +786,15 @@
     "customers.edit": "Edit customer",
     "customers.delete_title": "Delete this customer?",
     "customers.delete_message": "{customer} moves to the recycle bin and can be restored from there. A customer who still has a flat is not deleted.",
-    "customers.deleted": "Customer deleted"
+    "customers.deleted": "Customer deleted",
+    "setup.zones_view": "Pipeline zones",
+    "setup.zone_code": "Code",
+    "setup.zone_code_hint": "Capital letters, digits and hyphens, such as Z-1. Unique in the building.",
+    "setup.zone_name": "Zone",
+    "setup.zone_description": "Description",
+    "setup.add_zone": "Add zone",
+    "setup.edit_zone": "Edit zone",
+    "setup.delete_zone_title": "Delete this zone?",
+    "setup.delete_zone_message": "{zone} moves to the recycle bin and can be restored from there. A zone with open setup tasks is not deleted.",
+    "setup.zone_deleted": "Zone deleted"
 }

@@ -103,7 +103,10 @@ export const navigation = [
             {
                 label: 'navigation.setup',
                 icon: ListChecks,
+                route: 'setup',
+                permission: ['setup.view'],
                 feature: 'module.system_setup',
+                needsOrganization: true,
             },
             {
                 label: 'navigation.buildings',
