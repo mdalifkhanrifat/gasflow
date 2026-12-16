@@ -829,6 +829,12 @@ and it never changes once saved.
   same first, to answer in the user's language.
   A dated child (an occupancy) blocks only while current or coming:
   `refuseHidingWithCurrentChildren('flats', child: 'flat_occupancies', foreignKey: 'flat_id', untilColumn: 'valid_to')`.
+  Children that name the parent by another key than `id` (meters by a meter
+  type's code) add `parentKey: 'code'` (`trg_<parent>_used_by_<name>`, V7.53).
+- Rows the system names in code (the meter type `main`) get
+  `LifecycleSchema::retainRows('meter_type_catalog', keyColumn: 'code', keys: ['main'], name: 'main')`:
+  never switched off, deleted or given another key; only their texts change
+  (`trg_<table>_retain_<name>`, after the permission rule, V7.53).
 - A row that must not appear or come back under a deleted parent gets
   `LifecycleSchema::refuseChildrenOfHiddenParent('flats', parent: 'buildings', foreignKey: 'building_id')`
   (`trg_<table>_hidden_parent`, V7.47).

@@ -202,7 +202,13 @@ final class LifecycleSchema
      *
      * Calls lifecycle_refuse_hiding_with_children(), which creates
      * trg_<parent>_hide_<name> (name defaults to the child table). Calling it
-     * again with the same name replaces the rule (V7.46).
+     * again with the same name replaces the rule (V7.46). A parent the
+     * children name by another key than id (a catalogue's code) gives it as
+     * parentKey, through lifecycle_refuse_hiding_with_children_by_key(),
+     * which creates trg_<parent>_used_by_<name> (V7.53).
+     *
+     *     LifecycleSchema::refuseHidingWithChildren('meter_type_catalog', child: 'meters',
+     *         foreignKey: 'meter_type', parentKey: 'code');
      *
      * @param  list<string>  $childStatuses  statuses that block; empty = all
      */
@@ -213,10 +219,47 @@ final class LifecycleSchema
         array $childStatuses = [],
         ?string $name = null,
         ?string $connection = null,
+        string $parentKey = 'id',
     ): void {
+        if ($parentKey !== 'id') {
+            DB::connection($connection)->statement(
+                'select lifecycle_refuse_hiding_with_children_by_key(?::text, ?::text, ?::text, ?::text, ?::text, array(select jsonb_array_elements_text(?::jsonb)))',
+                [$parent, $name ?? $child, $child, $foreignKey, $parentKey, json_encode($childStatuses, JSON_THROW_ON_ERROR)],
+            );
+
+            return;
+        }
+
         DB::connection($connection)->statement(
             'select lifecycle_refuse_hiding_with_children(?::text, ?::text, ?::text, ?::text, array(select jsonb_array_elements_text(?::jsonb)))',
             [$parent, $name ?? $child, $child, $foreignKey, json_encode($childStatuses, JSON_THROW_ON_ERROR)],
+        );
+    }
+
+    /**
+     * Keeps rows the system relies on (named by key, as a catalogue's code
+     * written in code): they are never switched off (is_active, by status
+     * too), deleted or given another key; names and translations still
+     * change. Only the maintenance override passes.
+     *
+     *     LifecycleSchema::retainRows('meter_type_catalog', keyColumn: 'code', keys: ['main'], name: 'main');
+     *
+     * Calls lifecycle_retain_rows(), which creates trg_<table>_retain_<name>,
+     * after the permission rule (V7.53). Calling it again with the same name
+     * replaces the rule.
+     *
+     * @param  list<string>  $keys  the rows to keep; each must exist
+     */
+    public static function retainRows(
+        string $table,
+        string $keyColumn,
+        array $keys,
+        string $name,
+        ?string $connection = null,
+    ): void {
+        DB::connection($connection)->statement(
+            'select lifecycle_retain_rows(?::text, ?::text, ?::text, array(select jsonb_array_elements_text(?::jsonb)))',
+            [$table, $name, $keyColumn, json_encode($keys, JSON_THROW_ON_ERROR)],
         );
     }
 
