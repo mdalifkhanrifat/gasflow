@@ -492,18 +492,27 @@ final class TestRecords
     /**
      * A submitted reading in the period of a meter of the period's building (a
      * new meter when none is given): 0 → 10 at factor 1, taken now by a new
-     * user, with a fresh idempotency key.
+     * user, with a fresh idempotency key. It names the placement the meter has
+     * on that day, unless a placement or handover is given.
      *
      * @param  array<string, mixed>  $overrides
      */
     public static function meterReading(int $readingPeriodId, ?int $meterId = null, array $overrides = []): int
     {
         $buildingId = DB::table('reading_periods')->where('id', $readingPeriodId)->value('building_id');
+        $meterId ??= self::meter($buildingId);
+        if (! array_key_exists('meter_assignment_id', $overrides) && ! isset($overrides['meter_occupancy_assignment_id'])) {
+            $overrides['meter_assignment_id'] = DB::scalar(
+                'select a.id from meter_assignments a join buildings b on b.id = a.building_id
+                  where a.meter_id = ? and (?::timestamptz at time zone b.timezone)::date between a.valid_from and coalesce(a.valid_to, \'infinity\')',
+                [$meterId, $overrides['reading_taken_at'] ?? now()],
+            );
+        }
 
         return (int) DB::table('meter_readings')->insertGetId([
             'reading_period_id' => $readingPeriodId,
             'building_id' => $buildingId,
-            'meter_id' => $meterId ?? self::meter($buildingId),
+            'meter_id' => $meterId,
             'previous_reading' => 0,
             'current_reading' => 10,
             'meter_factor_snapshot' => 1,
@@ -513,6 +522,19 @@ final class TestRecords
             'idempotency_key' => (string) Str::uuid7(),
             ...$overrides,
         ]);
+    }
+
+    /**
+     * As meterReading(), approved: what a revision needs.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    public static function approvedMeterReading(int $readingPeriodId, ?int $meterId = null, array $overrides = []): int
+    {
+        $id = self::meterReading($readingPeriodId, $meterId, $overrides);
+        DB::table('meter_readings')->where('id', $id)->update(['status' => 'approved']);
+
+        return $id;
     }
 
     /**

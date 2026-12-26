@@ -791,6 +791,11 @@ and it never changes once saved.
   setup task's `completed_by`) gets
   `LifecycleSchema::stampActorWhenStatus('building_setup_tasks', 'completed_by', ['completed'])`:
   the context user, and nobody else, when the row reaches the status (V7.50).
+  Tables with the shared statuses take it too: `reading_approvals`'
+  `reviewer_user_id` on `['active']` (V7.56).
+- What a meter measured comes from the SQL function `meter_consumption(previous,
+  current, factor, rollover max)`; `trg_meter_readings_values` refuses a reading
+  with another consumption, factor, day or placement (V7.56).
 - "Done by" columns (an audit actor, later an approver or the person who
   invited or granted) come from the request:
   `LifecycleSchema::actorFromContext('audit_logs', 'actor_user_id')`. Left

@@ -81,7 +81,7 @@ final class TenantWorld
 
         // Readings.
         $periodId = TestRecords::readingPeriod($buildingId, 9);
-        $readingId = TestRecords::meterReading($periodId, $meterId);
+        $readingId = TestRecords::approvedMeterReading($periodId, $meterId, ['submitted_by' => $userId]);
         DB::table('meter_reading_revisions')->insert([
             'meter_reading_id' => $readingId, 'revision_no' => 1, 'previous_reading' => 0, 'current_reading' => 12,
             'consumption' => 12, 'reason' => 'Photo shows 12, not 10', 'submitted_by' => $userId,

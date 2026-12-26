@@ -44,7 +44,7 @@ describe('lifecycle registration', function () {
         'reading periods (design 12, 39)' => ['reading_periods', fn () => TestRecords::readingPeriod()],
         'meter readings' => ['meter_readings', fn () => TestRecords::meterReading(TestRecords::readingPeriod())],
         'reading revisions' => ['meter_reading_revisions', fn () => DB::table('meter_reading_revisions')->insertGetId([
-            'meter_reading_id' => TestRecords::meterReading(TestRecords::readingPeriod()),
+            'meter_reading_id' => TestRecords::approvedMeterReading(TestRecords::readingPeriod()),
             'revision_no' => 1,
             'previous_reading' => 0,
             'current_reading' => 12,
@@ -446,6 +446,10 @@ describe('meter readings', function () {
         // Arrange
         $id = TestRecords::meterReading($this->periodId, $this->meterId);
         DB::table('meter_readings')->where('id', $id)->update(['status' => 'approved']);
+        DB::table('meter_reading_revisions')->insert([
+            'meter_reading_id' => $id, 'revision_no' => 1, 'previous_reading' => 0, 'current_reading' => 12, 'consumption' => 12,
+            'reason' => 'Photo shows 12, not 10', 'submitted_by' => TestRecords::user(),
+        ]);
 
         // Act
         DB::table('meter_readings')->where('id', $id)->update(['status' => 'superseded']);
@@ -481,7 +485,7 @@ describe('reading revisions', function () {
     it('refuse a revision number the reading already has', function () {
         // Arrange
         $row = [
-            'meter_reading_id' => TestRecords::meterReading(TestRecords::readingPeriod()),
+            'meter_reading_id' => TestRecords::approvedMeterReading(TestRecords::readingPeriod()),
             'revision_no' => 1,
             'previous_reading' => 0,
             'current_reading' => 12,
@@ -570,7 +574,7 @@ describe('readings of a closed period', function () {
 
     it('cannot have their numbers changed once the period is approved', function () {
         // Arrange
-        $id = TestRecords::meterReading($this->periodId);
+        $id = TestRecords::approvedMeterReading($this->periodId);
         moveReadingPeriod($this->periodId, 'approved');
 
         // Act & Assert

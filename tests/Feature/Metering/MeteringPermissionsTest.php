@@ -42,7 +42,7 @@ function meteringWorld(): array
     $mainMeterId = TestRecords::meter($buildingId, ['meter_type' => 'main']);
     $assignmentId = TestRecords::meterAssignment($meterId, $flatId, '2025-01-01', ['valid_to' => '2025-12-31']);
     $periodId = TestRecords::readingPeriod($buildingId, 1);
-    $readingId = TestRecords::meterReading($periodId, $meterId);
+    $readingId = TestRecords::approvedMeterReading($periodId, $meterId);
     $personId = TestRecords::user();
 
     return [
@@ -81,9 +81,11 @@ function meteringWorld(): array
 }
 
 /**
+ * Without a person the current user is filled in.
+ *
  * @return array<string, mixed>
  */
-function meteringRevisionRow(int $readingId, int $revisionNo, int $personId): array
+function meteringRevisionRow(int $readingId, int $revisionNo, ?int $personId = null): array
 {
     return [
         'meter_reading_id' => $readingId, 'revision_no' => $revisionNo, 'previous_reading' => 0, 'current_reading' => 11,
@@ -111,10 +113,10 @@ function newMeteringRow(string $table, array $world): array
         'meter_readings' => [
             'reading_period_id' => $world['period'], 'building_id' => $world['building'], 'meter_id' => $world['freeMeter'],
             'previous_reading' => 0, 'current_reading' => 5, 'meter_factor_snapshot' => 1, 'consumption' => 5, 'reading_taken_at' => '2026-01-31',
-            'submitted_by' => $world['person'], 'idempotency_key' => (string) Str::uuid7(),
+            'idempotency_key' => (string) Str::uuid7(),
         ],
-        'meter_reading_revisions' => meteringRevisionRow($world['reading'], 2, $world['person']),
-        'reading_approvals' => ['meter_reading_id' => $world['reading'], 'reviewer_user_id' => $world['person'], 'decision' => 'correction_requested'],
+        'meter_reading_revisions' => meteringRevisionRow($world['reading'], 2),
+        'reading_approvals' => ['meter_reading_id' => $world['reading'], 'decision' => 'correction_requested', 'reason' => 'Blurred photo'],
         'meter_reconciliations' => [
             'building_id' => $world['building'], 'reading_period_id' => $world['nextPeriod'], 'main_meter_id' => $world['mainMeter'],
             'main_consumption' => 50, 'submeter_total' => 50, 'variance' => 0,
