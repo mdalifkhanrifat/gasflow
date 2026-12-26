@@ -30,6 +30,8 @@ use App\Http\Controllers\Lifecycle\HiddenRecordRestoreController;
 use App\Http\Controllers\Lifecycle\RecordHistoryController;
 use App\Http\Controllers\Lifecycle\RecycleBinController;
 use App\Http\Controllers\Lifecycle\StatusCatalogueController;
+use App\Http\Controllers\Metering\MeterController;
+use App\Http\Controllers\Metering\MeterStatusController;
 use App\Http\Controllers\Metering\MeterTypeController;
 use App\Http\Controllers\Metering\MeterTypeStatusController;
 use App\Http\Controllers\Organizations\OrganizationController;
@@ -192,6 +194,14 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
             Route::post('buildings/{building}/flats/{flat}/occupancies', [OccupancyController::class, 'store'])->name('api.buildings.flats.occupancies.store');
             Route::put('buildings/{building}/flats/{flat}/occupancies/{occupancy}/status', [OccupancyStatusController::class, 'update'])
                 ->name('api.buildings.flats.occupancies.status.update');
+        });
+        // The meters of a building (D80-7C): meter.view there; written as the flats, with meter.manage.
+        Route::get('buildings/{building}/meters', [MeterController::class, 'index'])->name('api.buildings.meters.index');
+        Route::post('buildings/{building}/meters', [MeterController::class, 'store'])->name('api.buildings.meters.store');
+        Route::whereNumber(['meter', 'assignment'])->group(function (): void {
+            Route::put('buildings/{building}/meters/{meter}', [MeterController::class, 'update'])->name('api.buildings.meters.update');
+            Route::delete('buildings/{building}/meters/{meter}', [MeterController::class, 'destroy'])->name('api.buildings.meters.destroy');
+            Route::put('buildings/{building}/meters/{meter}/status', [MeterStatusController::class, 'update'])->name('api.buildings.meters.status.update');
         });
         // The owners of a building over time (D80-6D): ownership.view there; only the owner organization writes them.
         Route::get('buildings/{building}/ownerships', [OwnershipController::class, 'index'])->name('api.buildings.ownerships.index');

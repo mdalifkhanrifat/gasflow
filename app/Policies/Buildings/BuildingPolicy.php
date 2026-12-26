@@ -110,6 +110,31 @@ final class BuildingPolicy
     }
 
     /**
+     * Its meters, where they sit and what happened to them: meter.view there.
+     */
+    public function viewMeters(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && Building::query()->accessibleBy($organization->id)->whereKey($building->id)->exists()
+            && $user->can('meter.view', $building);
+    }
+
+    /**
+     * Written as the flats: the owner's people, and those of an organization
+     * working there under a building_manager grant (V7.52).
+     */
+    public function manageMeters(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && $user->can('meter.manage', $building)
+            && (bool) DB::scalar("select organization_holds_building_access(?, ?, '{building_manager}')", [$organization->id, $building->id]);
+    }
+
+    /**
      * Its owners and gas vendors over time: ownership.view there.
      */
     public function viewOwnership(User $user, Building $building): bool
