@@ -114,7 +114,13 @@ final class LifecycleSchema
      *
      * Calls lifecycle_require_parent_status(), which creates
      * trg_<table>_parent_<name> (name defaults to the parent table). Calling
-     * it again with the same name replaces the rule.
+     * it again with the same name replaces the rule. A parent the row names by
+     * another key than id (a catalogue's code) gives it as parentKey, through
+     * lifecycle_require_parent_status_by_key(), which creates
+     * trg_<table>_status_of_<name>, after the permission rule (V7.54).
+     *
+     *     LifecycleSchema::requireParentStatus('meters', parent: 'meter_type_catalog', foreignKey: 'meter_type',
+     *         parentStatuses: ['active'], name: 'meter_type', parentKey: 'code');
      *
      * @param  list<string>  $parentStatuses  at least one
      * @param  list<string>  $whenStatuses  statuses of the row that need it; empty = all
@@ -127,7 +133,17 @@ final class LifecycleSchema
         array $whenStatuses = [],
         ?string $name = null,
         ?string $connection = null,
+        string $parentKey = 'id',
     ): void {
+        if ($parentKey !== 'id') {
+            DB::connection($connection)->statement(
+                'select lifecycle_require_parent_status_by_key(?::text, ?::text, ?::text, ?::text, ?::text, array(select jsonb_array_elements_text(?::jsonb)), array(select jsonb_array_elements_text(?::jsonb)))',
+                [$table, $name ?? $parent, $parent, $foreignKey, $parentKey, json_encode($parentStatuses, JSON_THROW_ON_ERROR), json_encode($whenStatuses, JSON_THROW_ON_ERROR)],
+            );
+
+            return;
+        }
+
         DB::connection($connection)->statement(
             'select lifecycle_require_parent_status(?::text, ?::text, ?::text, ?::text, array(select jsonb_array_elements_text(?::jsonb)), array(select jsonb_array_elements_text(?::jsonb)))',
             [$table, $name ?? $parent, $parent, $foreignKey, json_encode($parentStatuses, JSON_THROW_ON_ERROR), json_encode($whenStatuses, JSON_THROW_ON_ERROR)],
@@ -579,7 +595,12 @@ final class LifecycleSchema
      *
      * Calls the PostgreSQL function lifecycle_require_permission(), which
      * checks its arguments and creates the trigger trg_<table>_perm_<code>.
-     * Calling it again replaces the rule (V7.30).
+     * Calling it again replaces the rule (V7.30). With first, the rule is
+     * named trg_<table>_0_perm_<code> (lifecycle_require_permission_first(),
+     * V7.54) and runs before every other rule of the table, so a caller
+     * without the permission always hears that first:
+     *
+     *     LifecycleSchema::requirePermission('meters', 'meter.manage', ['INSERT', 'UPDATE'], 'building_id', first: true);
      *
      * @param  list<'INSERT'|'UPDATE'|'DELETE'>  $operations
      */
@@ -590,9 +611,12 @@ final class LifecycleSchema
         ?string $buildingColumn = null,
         ?string $parentTable = null,
         ?string $connection = null,
+        bool $first = false,
     ): void {
         DB::connection($connection)->statement(
-            'select lifecycle_require_permission(?::text, ?::text, ?::text[], ?::text, ?::text)',
+            $first
+                ? 'select lifecycle_require_permission_first(?::text, ?::text, ?::text[], ?::text, ?::text)'
+                : 'select lifecycle_require_permission(?::text, ?::text, ?::text[], ?::text, ?::text)',
             [$table, $code, '{'.implode(',', $operations).'}', $buildingColumn, $parentTable],
         );
     }
