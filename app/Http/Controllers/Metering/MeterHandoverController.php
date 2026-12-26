@@ -31,7 +31,7 @@ class MeterHandoverController extends Controller
 
     public function store(HandOverMeterRequest $request, HandOverMeters $handovers): JsonResponse
     {
-        /** @var array{occupancy_id: int, handed_over_on: string, reading: int|float|string, note?: string|null} $details */
+        /** @var array{occupancy_id: int, handed_over_on: string, reading: int|float|string, closing_reading?: int|float|string|null, note?: string|null} $details */
         $details = $request->validated();
 
         return (new MeterHandoverResource($handovers->handOver($request->meter(), $details)))->response()->setStatusCode(201);

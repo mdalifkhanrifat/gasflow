@@ -110,15 +110,15 @@ describe('handing a meter over', function () {
         'an unknown occupant' => [['occupancy_id' => 0], 'occupancy_id'],
     ]);
 
-    it('takes only a current owner or tenant of that flat', function (string $case) {
+    it('takes only an owner or tenant of that flat', function (string $case) {
         // Arrange
         $occupancyId = match ($case) {
             'contact' => TestRecords::occupancy($this->flatId, '2026-01-01', ['occupancy_type' => 'authorized_contact']),
             'another flat' => TestRecords::occupancy(TestRecords::flat($this->buildingId), '2026-01-01'),
-            'ended' => $this->firstId,
+            'cancelled' => $this->firstId,
         };
-        if ($case === 'ended') {
-            DB::table('flat_occupancies')->where('id', $occupancyId)->update(['status' => 'ended', 'valid_to' => '2026-05-31']);
+        if ($case === 'cancelled') {
+            DB::table('flat_occupancies')->where('id', $occupancyId)->update(['status' => 'cancelled']);
         }
         handOverMetersAs('organization.admin', $this->organizationId);
 
@@ -127,7 +127,7 @@ describe('handing a meter over', function () {
 
         // Assert
         $response->assertUnprocessable()->assertJsonValidationErrors(['occupancy_id' => __('metering.handover_occupancy_unknown')]);
-    })->with(['contact', 'another flat', 'ended']);
+    })->with(['contact', 'another flat', 'cancelled']);
 
     it('refuses the occupant it is billed to already', function () {
         // Arrange
@@ -426,6 +426,73 @@ describe('cancelling a handover', function () {
         // Assert
         $response->assertUnprocessable()->assertJsonValidationErrors(['handover' => __($message)]);
     })->with([['cancelled', 'metering.handover_cancelled'], ['followed', 'metering.handover_not_latest'], ['read', 'metering.handover_in_use']]);
+});
+
+describe('writing a handover again after it was cancelled', function () {
+    it('takes both readings for an occupant who left', function (bool $rowLevelSecurity) {
+        // Arrange: 70 was written for 75
+        $wrongId = TestRecords::meterOccupancyAssignment($this->placementId, $this->firstId, '2026-01-01',
+            ['opening_reading' => 10, 'valid_to' => '2026-05-31', 'closing_reading' => 70]);
+        DB::table('flat_occupancies')->where('id', $this->firstId)->update(['status' => 'ended', 'valid_to' => '2026-05-31']);
+        handOverMetersAs('building.manager', $this->organizationId, $this->buildingId, $rowLevelSecurity);
+
+        // Act
+        $cancelled = test()->putJson("{$this->url}/handovers/{$wrongId}/cancellation", ['reason' => 'Misread']);
+        $again = test()->postJson("{$this->url}/handovers", ['occupancy_id' => $this->firstId, 'handed_over_on' => '2026-01-01', 'reading' => 10, 'closing_reading' => 75]);
+
+        // Assert
+        $cancelled->assertOk();
+        $again->assertCreated();
+        expect(writtenHandovers())->toBe([
+            [$this->firstId, '2026-01-01', '2026-05-31', 10.0, 70.0, 'cancelled'],
+            [$this->firstId, '2026-01-01', '2026-05-31', 10.0, 75.0, 'active'],
+        ]);
+    })->with('meter handover layers');
+
+    it('ends it with the meter that was taken out', function (?int $closing, ?string $field) {
+        // Arrange
+        DB::table('meter_assignments')->where('id', $this->placementId)->update(['valid_to' => '2026-05-31', 'closing_reading' => 90]);
+        DB::table('meters')->where('id', $this->meterId)->update(['status' => 'removed']);
+        handOverMetersAs('organization.admin', $this->organizationId);
+
+        // Act
+        $response = test()->postJson("{$this->url}/handovers", ['occupancy_id' => $this->firstId, 'handed_over_on' => '2026-01-01', 'reading' => 10, 'closing_reading' => $closing]);
+
+        // Assert
+        $field === null ? $response->assertCreated()->assertJsonPath('data.valid_to', '2026-05-31')
+            : $response->assertUnprocessable()->assertJsonValidationErrors($field);
+    })->with(['its last reading' => [90, null], 'another reading' => [80, 'closing_reading'], 'no reading' => [null, 'closing_reading']]);
+
+    it('refuses a last reading that is missing, too low or not due', function (string $status, ?int $closing, string $message) {
+        // Arrange
+        if ($status === 'ended') {
+            DB::table('flat_occupancies')->where('id', $this->firstId)->update(['status' => 'ended', 'valid_to' => '2026-05-31']);
+        }
+        handOverMetersAs('organization.admin', $this->organizationId);
+
+        // Act
+        $response = test()->postJson("{$this->url}/handovers", ['occupancy_id' => $this->firstId, 'handed_over_on' => '2026-01-01', 'reading' => 10, 'closing_reading' => $closing]);
+
+        // Assert
+        $response->assertUnprocessable()->assertJsonValidationErrors(['closing_reading' => __($message, ['day' => '2026-05-31', 'reading' => '10'])]);
+    })->with([
+        'missing' => ['ended', null, 'metering.handover_closing_needed'],
+        'too low' => ['ended', 9, 'metering.reading_below_opening'],
+        'still there' => ['active', 70, 'metering.handover_not_over'],
+    ]);
+
+    it('takes a note in place of the last reading of a faulty meter', function () {
+        // Arrange
+        DB::table('flat_occupancies')->where('id', $this->firstId)->update(['status' => 'ended', 'valid_to' => '2026-05-31']);
+        DB::table('meters')->where('id', $this->meterId)->update(['status' => 'faulty']);
+        handOverMetersAs('organization.admin', $this->organizationId);
+
+        // Act
+        $response = test()->postJson("{$this->url}/handovers", ['occupancy_id' => $this->firstId, 'handed_over_on' => '2026-01-01', 'reading' => 10, 'note' => 'Dial broken']);
+
+        // Assert
+        $response->assertCreated()->assertJsonPath('data.closing_reading', null)->assertJsonPath('data.valid_to', '2026-05-31');
+    });
 });
 
 describe('the handovers of a meter', function () {
