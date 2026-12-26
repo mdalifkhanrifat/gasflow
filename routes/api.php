@@ -30,7 +30,12 @@ use App\Http\Controllers\Lifecycle\HiddenRecordRestoreController;
 use App\Http\Controllers\Lifecycle\RecordHistoryController;
 use App\Http\Controllers\Lifecycle\RecycleBinController;
 use App\Http\Controllers\Lifecycle\StatusCatalogueController;
+use App\Http\Controllers\Metering\MeterAssignmentController;
+use App\Http\Controllers\Metering\MeterAssignmentEndController;
 use App\Http\Controllers\Metering\MeterController;
+use App\Http\Controllers\Metering\MeterHistoryController;
+use App\Http\Controllers\Metering\MeterRemovalController;
+use App\Http\Controllers\Metering\MeterReplacementController;
 use App\Http\Controllers\Metering\MeterStatusController;
 use App\Http\Controllers\Metering\MeterTypeController;
 use App\Http\Controllers\Metering\MeterTypeStatusController;
@@ -202,6 +207,12 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
             Route::put('buildings/{building}/meters/{meter}', [MeterController::class, 'update'])->name('api.buildings.meters.update');
             Route::delete('buildings/{building}/meters/{meter}', [MeterController::class, 'destroy'])->name('api.buildings.meters.destroy');
             Route::put('buildings/{building}/meters/{meter}/status', [MeterStatusController::class, 'update'])->name('api.buildings.meters.status.update');
+            Route::get('buildings/{building}/meters/{meter}/history', [MeterHistoryController::class, 'show'])->name('api.buildings.meters.history.show');
+            Route::post('buildings/{building}/meters/{meter}/assignments', [MeterAssignmentController::class, 'store'])->name('api.buildings.meters.assignments.store');
+            Route::put('buildings/{building}/meters/{meter}/assignments/{assignment}/end', [MeterAssignmentEndController::class, 'update'])
+                ->name('api.buildings.meters.assignments.end');
+            Route::put('buildings/{building}/meters/{meter}/removal', [MeterRemovalController::class, 'update'])->name('api.buildings.meters.removal.update');
+            Route::post('buildings/{building}/meters/{meter}/replacement', [MeterReplacementController::class, 'store'])->name('api.buildings.meters.replacement.store');
         });
         // The owners of a building over time (D80-6D): ownership.view there; only the owner organization writes them.
         Route::get('buildings/{building}/ownerships', [OwnershipController::class, 'index'])->name('api.buildings.ownerships.index');
