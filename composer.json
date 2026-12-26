@@ -72,6 +72,7 @@
             "@php artisan config:clear --ansi",
             "@lint:check",
             "@types:check",
+            "Composer\\Config::disableProcessTimeout",
             "@php artisan test"
         ],
         "post-autoload-dump": [
