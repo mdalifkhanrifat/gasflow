@@ -23,5 +23,7 @@ return [
     'occupancy_primary_overlap' => 'Another primary contact is placed in this flat on some of these days.',
     'occupancy_closed' => 'This occupancy has already been closed.',
     'occupancy_end_fixed' => 'Its last day is already :day and cannot change.',
+    'occupancy_has_meter' => 'A meter was billed to this occupant; cancel that handover first.',
+    'occupancy_meter_future' => 'A meter is billed to this occupant, so the last day needs a reading and cannot be in the future.',
 
 ];

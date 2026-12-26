@@ -3,10 +3,13 @@
 namespace App\Models\Buildings;
 
 use App\Models\Concerns\HasLifecycle;
+use App\Models\Metering\MeterHandover;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -44,6 +47,22 @@ class FlatOccupancy extends Model
     public function flat(): BelongsTo
     {
         return $this->belongsTo(Flat::class);
+    }
+
+    /** @return HasMany<MeterHandover, $this> */
+    public function handovers(): HasMany
+    {
+        return $this->hasMany(MeterHandover::class);
+    }
+
+    /**
+     * The meter billed to it now: one at most, as a flat has one meter.
+     *
+     * @return HasOne<MeterHandover, $this>
+     */
+    public function openHandover(): HasOne
+    {
+        return $this->hasOne(MeterHandover::class)->standing()->whereNull('valid_to');
     }
 
     /**

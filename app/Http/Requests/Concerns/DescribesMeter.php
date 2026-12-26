@@ -13,6 +13,8 @@ use Illuminate\Validation\Rule;
  */
 trait DescribesMeter
 {
+    use TakesReadings;
+
     /**
      * @return array<string, list<mixed>>
      */
@@ -27,13 +29,5 @@ trait DescribesMeter
             $prefix.'initial_reading' => [...$this->readingRules(), 'required'],
             $prefix.'rollover_max' => ['nullable', 'numeric', 'decimal:0,6', 'max:9999999999999', 'gt:'.$prefix.'initial_reading'],
         ];
-    }
-
-    /**
-     * @return list<string>
-     */
-    protected function readingRules(): array
-    {
-        return ['numeric', 'decimal:0,6', 'min:0', 'max:9999999999999'];
     }
 }

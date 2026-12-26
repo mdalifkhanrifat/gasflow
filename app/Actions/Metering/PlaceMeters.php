@@ -7,6 +7,7 @@ use App\Models\Buildings\Flat;
 use App\Models\Metering\Meter;
 use App\Models\Metering\MeterAssignment;
 use App\Models\Metering\MeterEvent;
+use App\Models\Metering\MeterHandover;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,13 +16,14 @@ use Illuminate\Validation\ValidationException;
  * Places a meter, takes it out of its place, removes it for good or puts
  * another in its place (meter.manage; V7.54). Each is one transaction and
  * records its event before the status, as a removed or replaced meter gets
- * no new event. The database holds the same rules (one place per meter, one
+ * no new event; the occupant billed there is closed with the same reading.
+ * The database holds the same rules (one place per meter, one
  * meter per flat, first and last day once); the checks here answer with
  * field errors in the user's language.
  */
 final class PlaceMeters
 {
-    public function __construct(private readonly ManageMeters $meters) {}
+    public function __construct(private readonly ManageMeters $meters, private readonly HandOverMeters $handovers) {}
 
     /**
      * @param  array{flat_id?: int|null, valid_from: string, opening_reading: int|float|string}  $details  validated by PlaceMeterRequest
@@ -96,7 +98,7 @@ final class PlaceMeters
     /**
      * Puts a new meter of the same type in the place of this one from the
      * given day; the old one's last day is the day before, as a flat has one
-     * meter a day.
+     * meter a day. The occupant billed for the old one is billed for the new.
      *
      * @param  array{replaced_on: string, closing_reading?: int|float|string|null, reason?: string|null, meter: array<string, mixed>}  $details  validated by ReplaceMeterRequest
      * @return Meter the new meter
@@ -116,12 +118,15 @@ final class PlaceMeters
             $reason = $details['reason'] ?? null;
             $lastDay = Date::parse($details['replaced_on'])->subDay()->toDateString();
 
-            $this->close($locked, $placement, $lastDay, 'replaced_on', $reading, $reason);
+            $handover = $this->close($locked, $placement, $lastDay, 'replaced_on', $reading, $reason);
             $this->record($building, $locked, 'replaced', $details['replaced_on'], $reading, $reason);
             $locked->transitionTo('replaced', $reason);
 
             $new = $this->meters->create($building, [...$details['meter'], 'meter_type' => $locked->meter_type]);
-            $this->install($building, $new, $placement->flat_id, $details['replaced_on'], $new->initial_reading);
+            $newPlacement = $this->install($building, $new, $placement->flat_id, $details['replaced_on'], $new->initial_reading);
+            if ($handover !== null) {
+                $this->handovers->carryOver($handover, $newPlacement, $details['replaced_on'], $new->initial_reading);
+            }
 
             return $this->meters->reload($new);
         });
@@ -178,13 +183,15 @@ final class PlaceMeters
     /**
      * Writes the last day and closing reading, once. A reading below the
      * opening one is only possible on a meter that rolls over; none at all
-     * only on a faulty one, with a reason.
+     * only on a faulty one, with a reason. The open handover ends first, on
+     * the same day.
      *
      * @param  string  $dayField  the field the caller named the day by
+     * @return MeterHandover|null the handover it ended
      *
      * @throws ValidationException when the day or reading does not fit
      */
-    private function close(Meter $meter, MeterAssignment $placement, string $lastDay, string $dayField, int|float|string|null $reading, ?string $reason): void
+    private function close(Meter $meter, MeterAssignment $placement, string $lastDay, string $dayField, int|float|string|null $reading, ?string $reason): ?MeterHandover
     {
         if ($lastDay < $placement->valid_from->toDateString()) {
             throw ValidationException::withMessages([$dayField => __('metering.placement_day_too_early', ['day' => $placement->valid_from->toDateString()])]);
@@ -192,7 +199,10 @@ final class PlaceMeters
         if ($reading !== null && $meter->rollover_max === null && (float) $reading < (float) $placement->opening_reading) {
             throw ValidationException::withMessages(['closing_reading' => __('metering.reading_below_opening', ['reading' => (string) (float) $placement->opening_reading])]);
         }
+        $handover = $this->handovers->closeIn($meter, $placement, $lastDay, $dayField, $reading, $reason);
         $placement->forceFill(['valid_to' => $lastDay, 'closing_reading' => $reading, 'note' => $reason ?? $placement->note])->save();
+
+        return $handover;
     }
 
     /**

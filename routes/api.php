@@ -33,6 +33,8 @@ use App\Http\Controllers\Lifecycle\StatusCatalogueController;
 use App\Http\Controllers\Metering\MeterAssignmentController;
 use App\Http\Controllers\Metering\MeterAssignmentEndController;
 use App\Http\Controllers\Metering\MeterController;
+use App\Http\Controllers\Metering\MeterHandoverCancellationController;
+use App\Http\Controllers\Metering\MeterHandoverController;
 use App\Http\Controllers\Metering\MeterHistoryController;
 use App\Http\Controllers\Metering\MeterRemovalController;
 use App\Http\Controllers\Metering\MeterReplacementController;
@@ -211,6 +213,11 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
             Route::post('buildings/{building}/meters/{meter}/assignments', [MeterAssignmentController::class, 'store'])->name('api.buildings.meters.assignments.store');
             Route::put('buildings/{building}/meters/{meter}/assignments/{assignment}/end', [MeterAssignmentEndController::class, 'update'])
                 ->name('api.buildings.meters.assignments.end');
+            // Whom the meter is billed to over time (D80-7D); reading it needs occupancy.view too.
+            Route::get('buildings/{building}/meters/{meter}/handovers', [MeterHandoverController::class, 'index'])->name('api.buildings.meters.handovers.index');
+            Route::post('buildings/{building}/meters/{meter}/handovers', [MeterHandoverController::class, 'store'])->name('api.buildings.meters.handovers.store');
+            Route::put('buildings/{building}/meters/{meter}/handovers/{handover}/cancellation', [MeterHandoverCancellationController::class, 'update'])
+                ->name('api.buildings.meters.handovers.cancellation.update');
             Route::put('buildings/{building}/meters/{meter}/removal', [MeterRemovalController::class, 'update'])->name('api.buildings.meters.removal.update');
             Route::post('buildings/{building}/meters/{meter}/replacement', [MeterReplacementController::class, 'store'])->name('api.buildings.meters.replacement.store');
         });

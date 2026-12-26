@@ -6,6 +6,7 @@ use App\Models\Buildings\Flat;
 use App\Models\Concerns\HasLifecycle;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -38,6 +39,16 @@ class MeterAssignment extends Model
     public function meter(): BelongsTo
     {
         return $this->belongsTo(Meter::class);
+    }
+
+    /**
+     * Whom it was billed to there over time.
+     *
+     * @return HasMany<MeterHandover, $this>
+     */
+    public function handovers(): HasMany
+    {
+        return $this->hasMany(MeterHandover::class);
     }
 
     /**

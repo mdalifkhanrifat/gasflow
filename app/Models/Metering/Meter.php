@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +76,16 @@ class Meter extends Model
     public function events(): HasMany
     {
         return $this->hasMany(MeterEvent::class);
+    }
+
+    /**
+     * Whom it was billed to over time, in all its places.
+     *
+     * @return HasManyThrough<MeterHandover, MeterAssignment, $this>
+     */
+    public function handovers(): HasManyThrough
+    {
+        return $this->hasManyThrough(MeterHandover::class, MeterAssignment::class);
     }
 
     public function hasEnded(): bool

@@ -24,7 +24,7 @@ class OccupancyController extends Controller
         $record = Building::allowing('viewOccupancy', $building);
         $flatRecord = $record->flats()->live()->findOrFail($flat);
 
-        return OccupancyResource::collection($flatRecord->occupancies()->getQuery()->live()->withCustomer()
+        return OccupancyResource::collection($flatRecord->occupancies()->getQuery()->live()->withCustomer()->with('openHandover.placement.meter')
             ->orderByDesc('valid_from')->orderByDesc('flat_occupancies.id')->get())
             ->additional(['meta' => [
                 'flat' => ['id' => $flatRecord->id, 'code' => $flatRecord->code],

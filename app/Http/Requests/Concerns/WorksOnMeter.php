@@ -50,18 +50,10 @@ trait WorksOnMeter
     }
 
     /**
-     * The closing reading is required, except on a faulty meter, which then
-     * needs a reason.
-     *
      * @return array<string, list<string>>
      */
     protected function closingRules(): array
     {
-        $faulty = $this->meter()->status === 'faulty';
-
-        return [
-            'closing_reading' => [$faulty ? 'nullable' : 'required', ...$this->readingRules()],
-            'reason' => [...($faulty ? ['required_without:closing_reading'] : []), 'nullable', 'string', 'max:500'],
-        ];
+        return $this->closingRulesOf($this->meter());
     }
 }

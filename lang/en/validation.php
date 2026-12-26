@@ -199,14 +199,17 @@ return [
 
     'attributes' => [
         'billing_interval' => 'interval',
+        'closing_reading' => 'last reading',
         'copy_from' => 'version to copy',
         'description.bn' => 'Bangla description',
         'description.en' => 'English description',
         'due_on' => 'due date',
         'effective_from' => 'first day',
         'features.*.limit' => 'limit',
+        'handed_over_on' => 'handover day',
         'name.bn' => 'Bangla name',
         'name.en' => 'English name',
+        'occupancy_id' => 'occupant',
         'paid_at' => 'payment time',
         'provider_reference' => 'reference',
         'subscription_id' => 'subscription',
