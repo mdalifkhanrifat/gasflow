@@ -80,6 +80,14 @@ export interface Occupancy {
     valid_from: string;
     valid_to: string | null;
     status: string;
+    // The meter billed to it now (V7.55); ending the stay needs its last reading.
+    meter: {
+        id: number;
+        meter_number: string;
+        status: string;
+        billed_from: string;
+        opening_reading: string;
+    } | null;
     created_at: string;
 }
 

@@ -12,7 +12,7 @@ import {
 } from '@/components/app/tables/columns';
 import { useLocale } from '@/composables/useLocale';
 import { useStatusCatalogue } from '@/composables/useStatusCatalogue';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatNumber } from '@/lib/format';
 import {
     type Building,
     buildingsUrl,
@@ -196,6 +196,8 @@ const createRecord = computed<RecordCreateDefinition | undefined>(() =>
 );
 
 function close(row: Occupancy): void {
+    const meter = row.meter;
+    const faulty = meter?.status === 'faulty';
     changes.value?.edit({
         url: `${url}/${row.id}/status`,
         label: t('module.change_status'),
@@ -206,7 +208,12 @@ function close(row: Occupancy): void {
                 label: t('module.new_status'),
                 defaultValue: 'ended',
                 options: statusOptions('flat_occupancies')
-                    .filter(({ code }) => code !== 'active')
+                    // While a meter is billed to it, its handover is cancelled first.
+                    .filter(
+                        ({ code }) =>
+                            code !== 'active' &&
+                            !(meter && code === 'cancelled'),
+                    )
                     .map(({ code, label }) => ({ value: code, label })),
             },
             {
@@ -218,6 +225,36 @@ function close(row: Occupancy): void {
                 defaultValue: row.valid_to ?? today(),
                 optional: true,
             },
+            ...(meter
+                ? [
+                      {
+                          name: 'closing_reading',
+                          label: t('meters.closing_reading'),
+                          hint: t(
+                              faulty
+                                  ? 'meters.closing_faulty_hint'
+                                  : 'occupancy.meter_hint',
+                          )
+                              .replace('{meter}', meter.meter_number)
+                              .replace(
+                                  '{reading}',
+                                  formatNumber(
+                                      Number(meter.opening_reading),
+                                      locale.value,
+                                  ),
+                              ),
+                          type: 'number' as const,
+                          min: 0,
+                          step: 0.000001,
+                          optional: faulty,
+                      },
+                      {
+                          name: 'reason',
+                          label: t('meters.reason'),
+                          optional: true,
+                      },
+                  ]
+                : []),
         ],
     });
 }

@@ -1,4 +1,4 @@
-import { buildingsUrl } from '../buildings/buildings';
+import { buildingsUrl, type OccupancyType } from '../buildings/buildings';
 
 // A meter of a building (…/buildings/{building}/meters, D80-7C), with where
 // it sits now: placement is null while it sits nowhere, its flat is null
@@ -54,6 +54,24 @@ export interface MeterEvent {
 export interface MeterHistory {
     placements: MeterPlacement[];
     events: MeterEvent[];
+}
+
+// Whom the meter was billed to for a time (GET …/meters/{meter}/handovers,
+// newest first, V7.55); a cancelled one stays in the list.
+export interface MeterHandover {
+    id: number;
+    placement_id: number;
+    occupancy: {
+        id: number;
+        occupancy_type: OccupancyType;
+        customer: { public_id: string; code: string; name: string } | null;
+    } | null;
+    valid_from: string;
+    valid_to: string | null;
+    opening_reading: string;
+    closing_reading: string | null;
+    note: string | null;
+    status: string;
 }
 
 // What the sheet of a meter offers to do with it.

@@ -15,10 +15,17 @@ import { useToast } from '@/composables/useToast';
 import { serverTableSource } from '@/lib/tableQuery';
 import { type Building, buildingsUrl } from '../buildings/buildings';
 import { type MeterType, meterTypesUrl } from '../meter-types/meterTypes';
+import {
+    billableOccupants,
+    cancelHandoverForm,
+    handoverForm,
+    handoverPlacement,
+} from './handoverForms';
 import { meterFields, workForm } from './meterForms';
 import {
     hasEnded,
     type Meter,
+    type MeterHandover,
     type MeterHistory,
     type MeterWork,
     metersUrl,
@@ -171,16 +178,50 @@ async function startWork(
     meter: Meter,
     history: MeterHistory,
 ): Promise<void> {
-    working.value = workForm(
-        t,
-        work,
-        props.building,
-        timezone.value,
-        meter,
-        history,
+    await openWork(
+        workForm(t, work, props.building, timezone.value, meter, history),
     );
+}
+
+async function openWork(definition: RecordCreateDefinition): Promise<void> {
+    working.value = definition;
     await nextTick();
     await workDialog.value?.open();
+}
+
+async function startHandover(
+    meter: Meter,
+    history: MeterHistory,
+    handovers: readonly MeterHandover[],
+): Promise<void> {
+    const placement = handoverPlacement(history);
+    if (!placement) {
+        return;
+    }
+    try {
+        const occupants = await billableOccupants(
+            props.building,
+            placement,
+            handovers,
+        );
+        if (!occupants.length) {
+            notify(t('meters.no_occupant'), 'danger');
+            return;
+        }
+        await openWork(
+            handoverForm(
+                t,
+                props.building,
+                timezone.value,
+                meter,
+                placement,
+                handovers,
+                occupants,
+            ),
+        );
+    } catch {
+        notify(t('module.load_failed'), 'danger');
+    }
 }
 
 function worked(): void {
@@ -260,6 +301,11 @@ function worked(): void {
         :manages="manages"
         :type-name="typeName"
         @work="startWork"
+        @handover="startHandover"
+        @cancel-handover="
+            (meter, handover) =>
+                openWork(cancelHandoverForm(t, building, meter, handover))
+        "
     />
     <RecordCreateDialog
         v-if="working"

@@ -15,7 +15,7 @@ import {
 type Translate = ReturnType<typeof useLocale>['t'];
 type Fields = RecordCreateDefinition['fields'];
 
-const readingStep = 0.000001;
+export const readingStep = 0.000001;
 
 // What a meter measures with: a new meter's, or the given one's. prefix is
 // for a form that holds more than the meter ("meter.").
