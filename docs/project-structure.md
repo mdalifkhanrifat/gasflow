@@ -1228,6 +1228,7 @@ it for the building chosen in the topbar, else the Buildings page.
 A building's row and the menu open its meters (`pages/meters/`,
 `/buildings/:building/meters`): `Index.vue` lists, adds, edits and deletes;
 `MeterSheet.vue` shows one meter's history and offers the work on it;
+`handoverForms.ts` holds the forms that bill it to an occupant and cancel that;
 `meterForms.ts` holds the form of each piece of work and saves it to its
 endpoint. `serverTableSource(url, mapRow, meta)` hands the page the list's
 extra `meta` (such as `manages`), and `RecordCreateDialog` shows a server
