@@ -396,6 +396,44 @@ final class LifecycleSchema
     }
 
     /**
+     * Keeps a dated row inside the days of its parent (an empty until is
+     * open-ended), checked from both sides: the row when it is written, and
+     * the parent when its days or status change, so the children end before
+     * their parent does. In parentOpenStatuses the parent's last day is only
+     * planned: an open-ended child may stay open past it.
+     *
+     *     LifecycleSchema::requireDatesWithinParent('meter_occupancy_assignments', parent: 'flat_occupancies',
+     *         foreignKey: 'flat_occupancy_id', from: 'valid_from', until: 'valid_to', parentFrom: 'valid_from',
+     *         parentUntil: 'valid_to', name: 'occupancy', parentOpenStatuses: ['active'], childStatuses: ['active']);
+     *
+     * Calls lifecycle_require_dates_within_parent(), which creates
+     * trg_<table>_within_<name> and trg_<parent>_covers_<table> (so one rule
+     * per pair of tables). Calling it again replaces the rule (V7.55).
+     *
+     * @param  list<string>  $parentOpenStatuses
+     * @param  list<string>  $childStatuses  statuses of the row that count; empty = all
+     */
+    public static function requireDatesWithinParent(
+        string $table,
+        string $parent,
+        string $foreignKey,
+        string $from,
+        string $until,
+        string $parentFrom,
+        string $parentUntil,
+        string $name,
+        array $parentOpenStatuses = [],
+        array $childStatuses = [],
+        ?string $connection = null,
+    ): void {
+        DB::connection($connection)->statement(
+            'select lifecycle_require_dates_within_parent(?::text, ?::text, ?::text, ?::text, ?::text, ?::text, ?::text, ?::text, array(select jsonb_array_elements_text(?::jsonb)), array(select jsonb_array_elements_text(?::jsonb)))',
+            [$table, $name, $parent, $foreignKey, $from, $until, $parentFrom, $parentUntil,
+                json_encode($parentOpenStatuses, JSON_THROW_ON_ERROR), json_encode($childStatuses, JSON_THROW_ON_ERROR)],
+        );
+    }
+
+    /**
      * Keeps the visible rows of a group that are in force on the same day
      * (from $from to $until, an empty until open-ended) at most $ceiling in
      * total. A row without an amount does not count.

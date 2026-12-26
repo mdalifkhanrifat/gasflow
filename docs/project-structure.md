@@ -836,6 +836,11 @@ and it never changes once saved.
   `LifecycleSchema::retainRows('meter_type_catalog', keyColumn: 'code', keys: ['main'], name: 'main')`:
   never switched off, deleted or given another key; only their texts change
   (`trg_<table>_retain_<name>`, after the permission rule, V7.53).
+- A dated row that belongs inside the days of its parent (a handover inside its
+  occupancy and its placement) gets `LifecycleSchema::requireDatesWithinParent()`:
+  checked from both sides, so an action ends the children before the parent.
+  `parentOpenStatuses` names the statuses in which the parent's last day is only
+  planned (`trg_<table>_within_<name>`, `trg_<parent>_covers_<table>`, V7.55).
 - A row that must not appear or come back under a deleted parent gets
   `LifecycleSchema::refuseChildrenOfHiddenParent('flats', parent: 'buildings', foreignKey: 'building_id')`
   (`trg_<table>_hidden_parent`, V7.47).

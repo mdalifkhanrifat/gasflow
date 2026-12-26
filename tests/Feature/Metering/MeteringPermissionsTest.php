@@ -104,7 +104,7 @@ function newMeteringRow(string $table, array $world): array
         'meter_assignments' => ['meter_id' => $world['freeMeter'], 'flat_id' => $world['flat'], 'building_id' => $world['building'], 'valid_from' => '2026-02-01'],
         'meter_occupancy_assignments' => [
             'meter_assignment_id' => $world['assignment'], 'flat_occupancy_id' => $world['occupancy'], 'flat_id' => $world['flat'],
-            'valid_from' => '2025-06-01', 'opening_reading' => 0, 'is_billing_responsible' => false,
+            'valid_from' => '2025-06-01', 'valid_to' => '2025-12-31', 'opening_reading' => 0, 'is_billing_responsible' => false,
         ],
         'meter_events' => ['meter_id' => $world['meter'], 'event_type' => 'verified', 'event_at' => '2026-02-01'],
         'reading_periods' => ['building_id' => $world['building'], 'period_year' => 2026, 'period_month' => 3, 'starts_on' => '2026-03-01', 'ends_on' => '2026-03-31'],
