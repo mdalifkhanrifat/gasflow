@@ -86,17 +86,24 @@ export function readTablePage<Row>(
     };
 }
 
-// Rows from a list endpoint built on TableRequest.
+// Rows from a list endpoint built on TableRequest; meta gets what the
+// endpoint adds to the page's numbers, such as whether the user writes there.
 export function serverTableSource<Row>(
     path: string,
     mapRow: (item: unknown) => Row,
+    meta?: (value: Record<string, unknown>) => void,
 ): TableSource<Row> {
     return {
-        load: async (query) =>
-            readTablePage(
-                await readJson(`${path}?${toSearchParams(query).toString()}`),
-                mapRow,
-            ),
+        load: async (query) => {
+            const payload = await readJson(
+                `${path}?${toSearchParams(query).toString()}`,
+            );
+            const page = readTablePage(payload, mapRow);
+            if (isRecord(payload) && isRecord(payload.meta)) {
+                meta?.(payload.meta);
+            }
+            return page;
+        },
     };
 }
 

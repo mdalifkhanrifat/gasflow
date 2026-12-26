@@ -192,6 +192,18 @@ describe('ending a placement', function () {
         'below the opening reading' => [['closing_reading' => 9], 'closing_reading'],
     ]);
 
+    it('says which opening reading a lower one is below', function () {
+        // Arrange
+        $assignmentId = TestRecords::meterAssignment($this->meterId, $this->flatId, '2026-05-01', ['opening_reading' => 10.5]);
+        placeMetersAs('organization.admin', $this->organizationId);
+
+        // Act
+        $response = test()->putJson("{$this->url}/assignments/{$assignmentId}/end", ['valid_to' => '2026-05-31', 'closing_reading' => 9]);
+
+        // Assert
+        $response->assertUnprocessable()->assertJsonValidationErrors(['closing_reading' => __('metering.reading_below_opening', ['reading' => '10.5'])]);
+    });
+
     it('takes a lower reading of a meter that rolls over', function () {
         // Arrange
         $meterId = TestRecords::meter($this->buildingId, ['rollover_max' => 99999]);

@@ -190,6 +190,30 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/meters',
+            name: 'building-meters',
+            component: () => import('@/pages/meters/Index.vue'),
+            props: true,
+            meta: { navigationRoute: 'meters', permission: ['meter.view'] },
+        },
+        {
+            // The menu's entry: the building chosen in the topbar, else the
+            // Buildings page to pick one from.
+            path: '/meters',
+            name: 'meters',
+            component: () => import('@/pages/meters/Index.vue'),
+            meta: { permission: ['meter.view'] },
+            beforeEnter: () => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-meters',
+                          params: { building: building.value.id },
+                      }
+                    : { name: 'buildings' };
+            },
+        },
+        {
             path: '/buildings/:building/setup',
             name: 'building-setup',
             component: () => import('@/pages/buildings/Setup.vue'),

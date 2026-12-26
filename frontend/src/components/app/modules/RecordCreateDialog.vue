@@ -62,6 +62,14 @@ const values = computed(() =>
         ]),
     ),
 );
+// Messages about the record itself, not a field of this form.
+const otherErrors = computed(() =>
+    Object.entries(errors.value)
+        .filter(([name]) =>
+            props.definition.fields.every((field) => field.name !== name),
+        )
+        .map(([, message]) => message),
+);
 const canSubmit = computed(
     () =>
         !busy.value &&
@@ -188,6 +196,15 @@ defineExpose({ open });
                     maxlength="120"
                 />
             </FormField>
+            <ul
+                v-if="otherErrors.length"
+                role="alert"
+                class="grid gap-1 text-sm text-danger"
+            >
+                <li v-for="message in otherErrors" :key="message">
+                    {{ message }}
+                </li>
+            </ul>
             <div class="flex flex-wrap justify-end gap-2">
                 <button
                     type="button"

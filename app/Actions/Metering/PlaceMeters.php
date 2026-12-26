@@ -190,7 +190,7 @@ final class PlaceMeters
             throw ValidationException::withMessages([$dayField => __('metering.placement_day_too_early', ['day' => $placement->valid_from->toDateString()])]);
         }
         if ($reading !== null && $meter->rollover_max === null && (float) $reading < (float) $placement->opening_reading) {
-            throw ValidationException::withMessages(['closing_reading' => __('metering.reading_below_opening', ['reading' => $placement->opening_reading])]);
+            throw ValidationException::withMessages(['closing_reading' => __('metering.reading_below_opening', ['reading' => (string) (float) $placement->opening_reading])]);
         }
         $placement->forceFill(['valid_to' => $lastDay, 'closing_reading' => $reading, 'note' => $reason ?? $placement->note])->save();
     }

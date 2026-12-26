@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DoorOpen, ListChecks, ScrollText } from '@lucide/vue';
+import { DoorOpen, Gauge, ListChecks, ScrollText } from '@lucide/vue';
 import { computed, useTemplateRef, watchEffect } from 'vue';
 import { writeJson } from '@/api/client';
 import ModuleListing from '@/components/app/modules/ModuleListing.vue';
@@ -194,6 +194,15 @@ async function changed(): Promise<void> {
                 :aria-label="t('flats.title') + ': ' + row.name"
             >
                 <DoorOpen />
+            </RouterLink>
+            <RouterLink
+                v-if="can('meter.view')"
+                :to="{ name: 'building-meters', params: { building: row.id } }"
+                class="table-action"
+                :title="t('navigation.meters')"
+                :aria-label="t('navigation.meters') + ': ' + row.name"
+            >
+                <Gauge />
             </RouterLink>
             <RouterLink
                 v-if="can('ownership.view')"
