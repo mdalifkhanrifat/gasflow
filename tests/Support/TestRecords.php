@@ -414,6 +414,9 @@ final class TestRecords
         return (int) DB::table('attachments')->insertGetId([
             'building_id' => self::building(),
             'object_key' => 'evidence/'.Str::lower(Str::random(16)).'.pdf',
+            'mime_type' => 'application/pdf',
+            'size_bytes' => 1024,
+            'sha256' => hash('sha256', Str::random()),
             ...$overrides,
         ]);
     }
