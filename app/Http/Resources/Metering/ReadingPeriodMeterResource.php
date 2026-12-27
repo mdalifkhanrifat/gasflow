@@ -33,6 +33,7 @@ class ReadingPeriodMeterResource extends JsonResource
                 'current_reading' => $this->current_reading,
                 'consumption' => $this->consumption,
                 'taken_at' => Date::parse($this->reading_taken_at)->toIso8601String(),
+                'has_photo' => $this->reading_has_photo,
             ],
         ];
     }

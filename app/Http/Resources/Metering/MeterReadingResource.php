@@ -37,6 +37,11 @@ class MeterReadingResource extends JsonResource
             'rolled_over' => (float) $this->current_reading < (float) $this->previous_reading,
             'taken_at' => $this->reading_taken_at->toIso8601String(),
             'note' => $this->notes,
+            'photo' => $this->photo === null ? null : [
+                'mime_type' => $this->photo->mime_type,
+                'size_bytes' => $this->photo->size_bytes,
+                'uploaded_at' => $this->photo->created_at->toIso8601String(),
+            ],
             'submitted_by' => $this->person($this->submitter),
             'submitted_at' => $this->submitted_at->toIso8601String(),
             'decisions' => $this->approvals->map(fn (ReadingApproval $approval): array => [

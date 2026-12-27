@@ -66,5 +66,7 @@ return [
     'reading_own' => 'You submitted this reading yourself; someone else must approve it.',
     'reading_period_not_collecting' => 'Readings are submitted and corrected only while the period is collecting.',
     'reading_period_not_deciding' => 'Readings are decided only while the period is collecting or in review.',
+    'reading_photo_fixed' => 'The photo stays once the reading is decided.',
+    'reading_photo_unreadable' => 'This photo cannot be opened, or is larger than :megapixels megapixels. Take it again at a lower resolution.',
 
 ];

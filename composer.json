@@ -11,6 +11,8 @@
     "license": "proprietary",
     "require": {
         "php": "^8.5",
+        "ext-exif": "*",
+        "ext-gd": "*",
         "ext-sodium": "*",
         "geoip2/geoip2": "^3.4",
         "laravel/fortify": "^1.44",

@@ -2,6 +2,7 @@
 
 namespace App\Models\Metering;
 
+use App\Models\Attachments\Attachment;
 use App\Models\Concerns\HasLifecycle;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -32,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $submitted_at
  * @property string $idempotency_key
  * @property string|null $notes
+ * @property int|null $evidence_attachment_id its photo, which stays once it is decided (V7.57)
  * @property string $status submitted / correction_requested / approved / rejected / superseded (status_definitions)
  */
 class MeterReading extends Model
@@ -40,6 +42,9 @@ class MeterReading extends Model
 
     /** Statuses in which it no longer counts, so its meter can be read again. */
     public const array DROPPED = ['rejected', 'superseded'];
+
+    /** Statuses in which its photo can be added or replaced. */
+    public const array UNDECIDED = ['submitted', 'correction_requested'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -66,6 +71,12 @@ class MeterReading extends Model
     public function submitter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    /** @return BelongsTo<Attachment, $this> */
+    public function photo(): BelongsTo
+    {
+        return $this->belongsTo(Attachment::class, 'evidence_attachment_id');
     }
 
     /** @return HasMany<ReadingApproval, $this> */
@@ -96,7 +107,7 @@ class MeterReading extends Model
      */
     public function loadDetail(): static
     {
-        return $this->load(['meter', 'placement.flat', 'submitter',
+        return $this->load(['meter', 'placement.flat', 'submitter', 'photo',
             'approvals' => fn ($approvals) => $approvals->with('reviewer')->orderBy('id'),
             'revisions' => fn ($revisions) => $revisions->with('submitter')->orderBy('revision_no')]);
     }

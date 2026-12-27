@@ -216,6 +216,7 @@ return [
         'phone' => 'ফোন',
         'platform' => 'প্ল্যাটফর্ম',
         'price' => 'দাম',
+        'photo' => 'ছবি',
         'provider_reference' => 'রেফারেন্স',
         'reading' => 'রিডিং',
         'reason' => 'কারণ',

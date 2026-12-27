@@ -39,6 +39,7 @@ use App\Http\Controllers\Metering\MeterHistoryController;
 use App\Http\Controllers\Metering\MeterReadingController;
 use App\Http\Controllers\Metering\MeterReadingCorrectionController;
 use App\Http\Controllers\Metering\MeterReadingDecisionController;
+use App\Http\Controllers\Metering\MeterReadingPhotoController;
 use App\Http\Controllers\Metering\MeterRemovalController;
 use App\Http\Controllers\Metering\MeterReplacementController;
 use App\Http\Controllers\Metering\MeterStatusController;
@@ -248,6 +249,10 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
                     ->name('api.buildings.reading-periods.readings.decision.update');
                 Route::post('buildings/{building}/reading-periods/{period}/readings/{reading}/correction', [MeterReadingCorrectionController::class, 'store'])
                     ->name('api.buildings.reading-periods.readings.correction.store');
+                Route::get('buildings/{building}/reading-periods/{period}/readings/{reading}/photo', [MeterReadingPhotoController::class, 'show'])
+                    ->name('api.buildings.reading-periods.readings.photo.show');
+                Route::post('buildings/{building}/reading-periods/{period}/readings/{reading}/photo', [MeterReadingPhotoController::class, 'store'])
+                    ->name('api.buildings.reading-periods.readings.photo.store');
             });
         });
         // The owners of a building over time (D80-6D): ownership.view there; only the owner organization writes them.

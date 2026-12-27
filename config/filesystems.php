@@ -38,6 +38,15 @@ return [
             'report' => false,
         ],
 
+        // Uploaded evidence (config/attachments.php): sent only by the app, after its own check.
+        'private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/attachments'),
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

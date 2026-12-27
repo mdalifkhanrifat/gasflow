@@ -38,6 +38,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $current_reading
  * @property string|null $consumption
  * @property string|null $reading_taken_at
+ * @property bool $reading_has_photo
  */
 class MeterAssignment extends Model
 {
@@ -116,6 +117,7 @@ class MeterAssignment extends Model
                 ->select('placed.*', 'meters.meter_number', 'meters.meter_type', 'meters.status as meter_status', 'flats.code as flat_code',
                     'reading.id as reading_id', 'reading.status as reading_status', 'reading.previous_reading', 'reading.current_reading',
                     'reading.consumption', 'reading.reading_taken_at')
+                ->selectRaw('reading.evidence_attachment_id is not null as reading_has_photo')
                 ->selectRaw("case when reading.id is null then 'missing' when reading.status = 'approved' then 'approved' else 'undecided' end as reading_state"),
             'meter_assignments',
         );

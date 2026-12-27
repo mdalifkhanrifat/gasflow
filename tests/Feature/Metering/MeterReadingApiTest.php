@@ -10,7 +10,9 @@
 use App\Models\User;
 use App\Services\Tenancy\TenantChoice;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\TestRecords;
@@ -733,5 +735,295 @@ describe('who reaches the readings', function () {
         // Assert
         $read->assertNotFound();
         $decide->assertNotFound();
+    });
+});
+
+/**
+ * A JPEG, left half red and right half blue, whose EXIF says which way up it
+ * was taken and holds the text "SECRET-PLACE".
+ */
+function takenPhoto(int $orientation = 1, int $width = 40, int $height = 20): UploadedFile
+{
+    $image = imagecreatetruecolor($width, $height);
+    imagefilledrectangle($image, 0, 0, intdiv($width, 2) - 1, $height, 0xFF0000);
+    imagefilledrectangle($image, intdiv($width, 2), 0, $width, $height, 0x0000FF);
+    ob_start();
+    imagejpeg($image, null, 100);
+    $jpeg = (string) ob_get_clean();
+
+    // Two entries: ImageDescription (its text after the directory) and Orientation.
+    $tiff = "II*\0".pack('V', 8).pack('v', 2)
+        .pack('vvVV', 0x010E, 2, 13, 38).pack('vvVvv', 0x0112, 3, 1, $orientation, 0).pack('V', 0)."SECRET-PLACE\0";
+    $exif = "Exif\0\0".$tiff;
+
+    return UploadedFile::fake()->createWithContent('photo.jpg', substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($exif) + 2).$exif.substr($jpeg, 2));
+}
+
+function sendPhoto(int $readingId, ?UploadedFile $photo = null): TestResponse
+{
+    return test()->post(test()->url."/{$readingId}/photo", ['photo' => $photo ?? takenPhoto()], ['Accept' => 'application/json']);
+}
+
+/**
+ * The colour at a point of the kept photo: red or blue.
+ */
+function photoColour(GdImage $photo, int $x, int $y): string
+{
+    $colour = imagecolorsforindex($photo, (int) imagecolorat($photo, $x, $y));
+
+    return $colour['red'] > $colour['blue'] ? 'red' : 'blue';
+}
+
+describe('the photo of a reading', function () {
+    beforeEach(function () {
+        Storage::fake('private');
+    });
+
+    it('is kept and shown with the reading', function (bool $rowLevelSecurity) {
+        // Arrange
+        $readingId = storedReading();
+        $caretaker = readAs('building.caretaker', $this->organizationId, $this->buildingId, $rowLevelSecurity);
+
+        // Act
+        $response = sendPhoto($readingId);
+        $file = test()->get("{$this->url}/{$readingId}/photo");
+
+        // Assert
+        $response->assertOk()->assertJson(['data' => ['id' => $readingId, 'status' => 'submitted', 'photo' => ['mime_type' => 'image/jpeg']]]);
+        $file->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        expect($file->headers->get('Cache-Control'))->toContain('private')->toContain('no-cache')
+            ->and(strlen($file->streamedContent()))->toBe($response->json('data.photo.size_bytes'));
+        DB::statement('RESET ROLE');
+        expect((array) DB::table('attachments')->first(['building_id', 'uploaded_by', 'storage_disk', 'visibility']))
+            ->toBe(['building_id' => $this->buildingId, 'uploaded_by' => $caretaker->id, 'storage_disk' => 'private', 'visibility' => 'private']);
+    })->with('reading layers');
+
+    it('is sent again only when it changed', function () {
+        // Arrange
+        $readingId = storedReading();
+        readAs('organization.admin', $this->organizationId);
+        sendPhoto($readingId);
+        $etag = test()->get("{$this->url}/{$readingId}/photo")->headers->get('ETag');
+
+        // Act
+        $same = test()->get("{$this->url}/{$readingId}/photo", ['If-None-Match' => $etag]);
+        sendPhoto($readingId, takenPhoto(3));
+        $replaced = test()->get("{$this->url}/{$readingId}/photo", ['If-None-Match' => $etag]);
+
+        // Assert
+        $same->assertStatus(304);
+        $replaced->assertOk();
+    });
+
+    it('is optional, and the meters to read say who has one', function () {
+        // Arrange
+        $readingId = storedReading();
+        readAs('organization.admin', $this->organizationId);
+        $listUrl = str_replace('/readings', '/meters', $this->url);
+
+        // Act
+        $without = test()->getJson("{$this->url}/{$readingId}");
+        $listedWithout = test()->getJson($listUrl);
+        $file = test()->getJson("{$this->url}/{$readingId}/photo");
+        sendPhoto($readingId)->assertOk();
+        $listedWith = test()->getJson($listUrl);
+
+        // Assert
+        $without->assertOk()->assertJsonPath('data.photo', null);
+        $file->assertNotFound();
+        $listedWithout->assertOk()->assertJsonPath('data.0.reading.has_photo', false);
+        $listedWith->assertOk()->assertJsonPath('data.0.reading.has_photo', true);
+    });
+
+    it('is not found when its file is gone', function () {
+        // Arrange
+        $readingId = storedReading();
+        readAs('organization.admin', $this->organizationId);
+        sendPhoto($readingId)->assertOk();
+        Storage::disk('private')->deleteDirectory('buildings');
+
+        // Act
+        $response = test()->getJson("{$this->url}/{$readingId}/photo");
+
+        // Assert
+        $response->assertNotFound();
+    });
+
+    it('is a smaller JPEG without where it was taken', function () {
+        // Arrange
+        $readingId = storedReading();
+        readAs('organization.admin', $this->organizationId);
+
+        // Act
+        sendPhoto($readingId, takenPhoto(width: 2000, height: 1000))->assertOk();
+        $kept = test()->get("{$this->url}/{$readingId}/photo")->streamedContent();
+
+        // Assert
+        expect(array_slice((array) getimagesizefromstring($kept), 0, 3))->toBe([1600, 800, IMAGETYPE_JPEG])
+            ->and($kept)->not->toContain('SECRET-PLACE')->not->toContain('Exif');
+    });
+
+    it('stands the right way up', function (int $orientation, array $size, string $topLeft, string $bottomRight) {
+        // Arrange
+        $readingId = storedReading();
+        readAs('organization.admin', $this->organizationId);
+
+        // Act
+        sendPhoto($readingId, takenPhoto($orientation))->assertOk();
+        $kept = imagecreatefromstring(test()->get("{$this->url}/{$readingId}/photo")->streamedContent());
+
+        // Assert
+        [$width, $height] = $size;
+        expect([imagesx($kept), imagesy($kept)])->toBe($size)
+            ->and(photoColour($kept, 2, 2))->toBe($topLeft)
+            ->and(photoColour($kept, $width - 3, $height - 3))->toBe($bottomRight);
+    })->with([
+        'upright' => [1, [40, 20], 'red', 'blue'],
+        'mirrored' => [2, [40, 20], 'blue', 'red'],
+        'upside down' => [3, [40, 20], 'blue', 'red'],
+        'turned right' => [6, [20, 40], 'red', 'blue'],
+        'turned left' => [8, [20, 40], 'blue', 'red'],
+    ]);
+
+    it('is a JPEG, PNG or WebP', function (string $extension) {
+        // Arrange
+        $readingId = storedReading();
+        readAs('organization.admin', $this->organizationId);
+
+        // Act
+        $response = sendPhoto($readingId, UploadedFile::fake()->image("photo.{$extension}", 30, 30));
+
+        // Assert
+        $response->assertOk()->assertJsonPath('data.photo.mime_type', 'image/jpeg');
+    })->with(['jpg', 'png', 'webp']);
+
+    it('is refused when it is no usable photo', function (Closure $photo) {
+        // Arrange
+        $readingId = storedReading();
+        readAs('organization.admin', $this->organizationId);
+
+        // Act
+        $response = sendPhoto($readingId, $photo());
+
+        // Assert
+        $response->assertUnprocessable()->assertJsonValidationErrors('photo');
+        expect(Storage::disk('private')->allFiles())->toBe([]);
+    })->with([
+        'another image type' => [fn () => UploadedFile::fake()->image('photo.gif')],
+        'a page named as a photo' => [fn () => UploadedFile::fake()->createWithContent('photo.jpg', '<html><script>alert(1)</script></html>')],
+        'only the start of a WebP' => [fn () => UploadedFile::fake()->createWithContent('photo.webp', substr((string) UploadedFile::fake()->image('p.webp', 200, 200)->getContent(), 0, 40))],
+        'above 10 MB' => [fn () => UploadedFile::fake()->image('photo.jpg')->size(10241)],
+        // Only its header is read: 50 000 by 50 000 pixels.
+        'more pixels than can be opened' => [fn () => UploadedFile::fake()->createWithContent('photo.png', "\x89PNG\r\n\x1a\n".pack('N', 13).'IHDR'.pack('NN', 50000, 50000)."\x08\x02\0\0\0".pack('N', crc32('IHDR'.pack('NN', 50000, 50000)."\x08\x02\0\0\0")))],
+    ]);
+
+    it('is replaced, and the one before is kept', function () {
+        // Arrange
+        $readingId = storedReading('correction_requested');
+        readAs('building.caretaker', $this->organizationId, $this->buildingId);
+        sendPhoto($readingId)->assertOk();
+
+        // Act
+        $response = sendPhoto($readingId, takenPhoto(3));
+
+        // Assert
+        $response->assertOk();
+        expect(Storage::disk('private')->allFiles())->toHaveCount(2);
+    });
+
+    it('is stored once when it is sent again', function () {
+        // Arrange
+        $readingId = storedReading();
+        readAs('building.caretaker', $this->organizationId, $this->buildingId);
+        sendPhoto($readingId)->assertOk();
+
+        // Act
+        $response = sendPhoto($readingId);
+
+        // Assert
+        $response->assertOk();
+        expect(Storage::disk('private')->allFiles())->toHaveCount(1);
+    });
+
+    it('stays once decided or out of collecting, and leaves no file behind', function (string $status, string $periodStatus, string $field) {
+        // Arrange
+        $readingId = storedReading($status);
+        movePeriodTo($this->periodId, $periodStatus);
+        readAs('organization.admin', $this->organizationId);
+
+        // Act
+        $response = sendPhoto($readingId);
+
+        // Assert
+        $response->assertUnprocessable()->assertJsonValidationErrors($field);
+        expect(Storage::disk('private')->allFiles())->toBe([])
+            ->and(DB::table('attachments')->exists())->toBeFalse();
+    })->with([
+        'approved' => ['approved', 'collecting', 'photo'],
+        'rejected' => ['rejected', 'collecting', 'photo'],
+        'in review' => ['submitted', 'review', 'period'],
+    ]);
+
+    it('goes on to the reading that corrects it', function () {
+        // Arrange
+        $readingId = storedReading();
+        readAs('organization.admin', $this->organizationId);
+        $photo = sendPhoto($readingId)->assertOk()->json('data.photo');
+        test()->putJson("{$this->url}/{$readingId}/decision", ['decision' => 'approved'])->assertOk();
+
+        // Act
+        $response = test()->postJson("{$this->url}/{$readingId}/correction", ['reading' => 113, 'reason' => 'Photo shows 113', 'idempotency_key' => (string) Str::uuid()]);
+
+        // Assert
+        $response->assertCreated()->assertJsonPath('data.photo', $photo);
+    });
+
+    it('is put there only by who may submit readings', function () {
+        // Arrange
+        $readingId = storedReading();
+        readAs('organization.vendor_staff', $this->organizationId);
+
+        // Act
+        $send = sendPhoto($readingId);
+        $see = test()->getJson("{$this->url}/{$readingId}");
+
+        // Assert
+        $send->assertNotFound();
+        $see->assertOk();
+    });
+
+    it('is out of reach of another organization', function (bool $rowLevelSecurity) {
+        // Arrange
+        $readingId = storedReading();
+        $otherOrganizationId = TestRecords::organization();
+        readAs('organization.admin', $this->organizationId);
+        sendPhoto($readingId)->assertOk();
+        readAs('organization.admin', $otherOrganizationId, rowLevelSecurity: $rowLevelSecurity);
+
+        // Act
+        $see = test()->getJson("{$this->url}/{$readingId}/photo");
+        $send = sendPhoto($readingId, takenPhoto(3));
+
+        // Assert
+        $see->assertNotFound();
+        $send->assertNotFound();
+        expect(Storage::disk('private')->allFiles())->toHaveCount(1);
+    })->with('reading layers');
+
+    it('is not found through another period', function () {
+        // Arrange
+        $readingId = storedReading();
+        $otherPeriodId = readingPeriodEnding($this->buildingId, -20);
+        readAs('organization.admin', $this->organizationId);
+        sendPhoto($readingId)->assertOk();
+        $this->url = str_replace("/{$this->periodId}/", "/{$otherPeriodId}/", $this->url);
+
+        // Act
+        $see = test()->getJson("{$this->url}/{$readingId}/photo");
+        $send = sendPhoto($readingId);
+
+        // Assert
+        $see->assertNotFound();
+        $send->assertNotFound();
     });
 });

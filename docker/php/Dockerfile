@@ -29,7 +29,7 @@ RUN apk add --no-cache \
         libzip \
         tini
 
-# pdo_pgsql, pgsql, redis, intl, bcmath, pcntl, zip, gd.
+# pdo_pgsql, pgsql, redis, intl, bcmath, pcntl, zip, gd, exif (which way up a photo was taken).
 # OPcache and sodium are already part of the official PHP 8.5 image.
 RUN apk add --no-cache --virtual .build-deps \
         $PHPIZE_DEPS \
@@ -44,6 +44,7 @@ RUN apk add --no-cache --virtual .build-deps \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" \
         bcmath \
+        exif \
         gd \
         intl \
         pcntl \

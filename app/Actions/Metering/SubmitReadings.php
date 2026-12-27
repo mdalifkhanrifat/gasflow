@@ -89,7 +89,7 @@ final class SubmitReadings
     /**
      * Supersedes a wrong approved reading, with the reason, and submits the
      * right one, which is approved again. Without a time it is that of the
-     * wrong one. The same key with the same details gives the reading it made
+     * wrong one, and it keeps the photo until another is sent. The same key with the same details gives the reading it made
      * before.
      *
      * @param  array{reading: int|float|string, taken_at?: string|null, reason: string, idempotency_key: string}  $details  validated by CorrectReadingRequest
@@ -119,7 +119,7 @@ final class SubmitReadings
             $measured = $this->measureWithout($wrong, fn (): array => $this->measure($building, $period, $meter, $details['reading'], $takenAt));
             $this->supersede($wrong, $measured, $details['reason']);
 
-            return $this->create($period, $meter, $measured, $wrong->notes, $details['idempotency_key']);
+            return $this->create($period, $meter, $measured, $wrong->notes, $details['idempotency_key'], $wrong->evidence_attachment_id);
         });
     }
 
@@ -213,11 +213,11 @@ final class SubmitReadings
      *
      * @throws ValidationException when another reading, out of sight here, has the key
      */
-    private function create(ReadingPeriod $period, Meter $meter, array $measured, ?string $note, string $key): MeterReading
+    private function create(ReadingPeriod $period, Meter $meter, array $measured, ?string $note, string $key, ?int $photoId = null): MeterReading
     {
         $reading = (new MeterReading)->forceFill([
             'building_id' => $period->building_id, 'reading_period_id' => $period->id, 'meter_id' => $meter->id,
-            ...$measured, 'notes' => $note, 'idempotency_key' => $key,
+            ...$measured, 'notes' => $note, 'idempotency_key' => $key, 'evidence_attachment_id' => $photoId,
         ]);
         try {
             DB::transaction(fn () => $reading->save());
