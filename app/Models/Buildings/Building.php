@@ -5,6 +5,7 @@ namespace App\Models\Buildings;
 use App\Models\Concerns\HasLifecycle;
 use App\Models\Concerns\HasPublicId;
 use App\Models\Metering\Meter;
+use App\Models\Metering\ReadingPeriod;
 use App\Models\Organizations\Organization;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -60,6 +61,12 @@ class Building extends Model
     public function meters(): HasMany
     {
         return $this->hasMany(Meter::class);
+    }
+
+    /** @return HasMany<ReadingPeriod, $this> */
+    public function readingPeriods(): HasMany
+    {
+        return $this->hasMany(ReadingPeriod::class);
     }
 
     /** @return HasMany<PipelineZone, $this> */

@@ -135,6 +135,32 @@ final class BuildingPolicy
     }
 
     /**
+     * Its reading periods, and the meters and readings of each: reading.view there.
+     */
+    public function viewReadings(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && Building::query()->accessibleBy($organization->id)->whereKey($building->id)->exists()
+            && $user->can('reading.view', $building);
+    }
+
+    /**
+     * Written where the meters are, with reading_period.manage. Approving,
+     * locking and cancelling a period ask their own permission as well
+     * (status_transitions).
+     */
+    public function manageReadingPeriods(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && $user->can('reading_period.manage', $building)
+            && (bool) DB::scalar("select organization_holds_building_access(?, ?, '{building_manager}')", [$organization->id, $building->id]);
+    }
+
+    /**
      * Its owners and gas vendors over time: ownership.view there.
      */
     public function viewOwnership(User $user, Building $building): bool

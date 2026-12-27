@@ -41,6 +41,9 @@ use App\Http\Controllers\Metering\MeterReplacementController;
 use App\Http\Controllers\Metering\MeterStatusController;
 use App\Http\Controllers\Metering\MeterTypeController;
 use App\Http\Controllers\Metering\MeterTypeStatusController;
+use App\Http\Controllers\Metering\ReadingPeriodController;
+use App\Http\Controllers\Metering\ReadingPeriodMeterController;
+use App\Http\Controllers\Metering\ReadingPeriodStatusController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryBuildingController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryController;
@@ -220,6 +223,16 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
                 ->name('api.buildings.meters.handovers.cancellation.update');
             Route::put('buildings/{building}/meters/{meter}/removal', [MeterRemovalController::class, 'update'])->name('api.buildings.meters.removal.update');
             Route::post('buildings/{building}/meters/{meter}/replacement', [MeterReplacementController::class, 'store'])->name('api.buildings.meters.replacement.store');
+        });
+        // The reading periods of a building (D80-7E): reading.view there; written with reading_period.manage, where meters are.
+        Route::get('buildings/{building}/reading-periods', [ReadingPeriodController::class, 'index'])->name('api.buildings.reading-periods.index');
+        Route::post('buildings/{building}/reading-periods', [ReadingPeriodController::class, 'store'])->name('api.buildings.reading-periods.store');
+        Route::whereNumber('period')->group(function (): void {
+            Route::get('buildings/{building}/reading-periods/{period}', [ReadingPeriodController::class, 'show'])->name('api.buildings.reading-periods.show');
+            Route::get('buildings/{building}/reading-periods/{period}/meters', [ReadingPeriodMeterController::class, 'index'])
+                ->name('api.buildings.reading-periods.meters.index');
+            Route::put('buildings/{building}/reading-periods/{period}/status', [ReadingPeriodStatusController::class, 'update'])
+                ->name('api.buildings.reading-periods.status.update');
         });
         // The owners of a building over time (D80-6D): ownership.view there; only the owner organization writes them.
         Route::get('buildings/{building}/ownerships', [OwnershipController::class, 'index'])->name('api.buildings.ownerships.index');

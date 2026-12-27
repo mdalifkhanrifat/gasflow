@@ -100,6 +100,15 @@ final class StatusRegistry
     }
 
     /**
+     * The permission a configured transition asks for beside that of writing
+     * the record, or null.
+     */
+    public function permissionFor(string $entity, string|BackedEnum $from, string|BackedEnum $to): ?string
+    {
+        return $this->catalogue()['transitions'][$this->statusSetFor($entity)][self::code($from)][self::code($to)]['permission_code'] ?? null;
+    }
+
+    /**
      * Every status as { entity: { code: { label, tone } } } for the UI.
      *
      * @return array<string, array<string, array{label: string, tone: string}>>

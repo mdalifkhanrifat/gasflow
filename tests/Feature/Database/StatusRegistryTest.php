@@ -161,6 +161,16 @@ describe('transitions', function () {
         expect($lockNeedsReason)->toBeTrue()
             ->and($collectNeedsReason)->toBeFalse();
     });
+
+    it('tells which permission a transition asks for', function () {
+        // Act
+        $approve = registry()->permissionFor('reading_periods', 'review', 'approved');
+        $collect = registry()->permissionFor('reading_periods', 'open', 'collecting');
+
+        // Assert
+        expect($approve)->toBe('reading_period.approve')
+            ->and($collect)->toBeNull();
+    });
 });
 
 describe('caching', function () {

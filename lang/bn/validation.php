@@ -185,6 +185,8 @@ return [
         'currency' => 'মুদ্রা',
         'current_password' => 'বর্তমান পাসওয়ার্ড',
         'default_locale' => 'ডিফল্ট ভাষা',
+        'ends_on' => 'শেষ দিন',
+        'starts_on' => 'শুরুর দিন',
         'description.bn' => 'বাংলা বিবরণ',
         'description.en' => 'ইংরেজি বিবরণ',
         'device_name' => 'ডিভাইসের নাম',
