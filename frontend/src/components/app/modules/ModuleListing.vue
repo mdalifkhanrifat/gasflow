@@ -43,6 +43,13 @@ const props = defineProps<{
     // instead of the generic record dialog.
     viewRecord?: (row: Row) => void;
     searchDelay?: number;
+    // Filters next to the status filter: the key sent to the server
+    // (TableRequest::$filterable) and its choices; label names "all".
+    filters?: readonly {
+        key: string;
+        label: string;
+        options: readonly { value: string; label: string }[];
+    }[];
     createRecord?: RecordCreateDefinition;
     previewActions?: {
         // Key of the column the preview edit changes.
@@ -60,6 +67,7 @@ const table = useTableQuery(props.source, props.rowKey, {
 });
 const {
     search,
+    filters: chosen,
     sort,
     page,
     perPage,
@@ -162,10 +170,16 @@ function setSort(value: string | string[]): void {
         : undefined;
 }
 
-const filtered = computed(() => !!search.value.trim() || !!status.value);
+const filtered = computed(
+    () =>
+        !!search.value.trim() ||
+        !!status.value ||
+        !!props.filters?.some(({ key }) => chosen.value[key]?.length),
+);
 function clearFilters(): void {
     search.value = '';
     status.value = '';
+    props.filters?.forEach(({ key }) => setFilter(key, []));
 }
 
 const canExport = computed(
@@ -218,8 +232,18 @@ function saveRecord(row: Row, value: string): void {
     notify(t('module.saved'));
 }
 
+// For a source that now reads something else: its first page, nothing selected.
+function restart(): void {
+    clearSelection();
+    if (page.value === 1) {
+        void table.load();
+    } else {
+        page.value = 1;
+    }
+}
+
 // A page reloads the list after its own actions (a server save).
-defineExpose({ reload: () => table.load() });
+defineExpose({ reload: () => table.load(), restart });
 
 function removeRecord(row: Row): void {
     props.previewActions?.onRemove(props.rowKey(row));
@@ -239,6 +263,26 @@ function removeRecord(row: Row): void {
                         v-model:status="status"
                         :statuses="statuses"
                     />
+                    <label v-for="filter in filters" :key="filter.key">
+                        <span class="sr-only">{{ filter.label }}</span>
+                        <NativeSelect
+                            class="ui-control-compact"
+                            :name="filter.key"
+                            :model-value="chosen[filter.key]?.[0] ?? ''"
+                            @update:model-value="
+                                setFilter(filter.key, $event ? [$event] : [])
+                            "
+                        >
+                            <option value="">{{ filter.label }}</option>
+                            <option
+                                v-for="option in filter.options"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
+                            </option>
+                        </NativeSelect>
+                    </label>
                     <label v-if="sortOptions.length" class="sm:hidden">
                         <span class="sr-only">{{ t('module.sort_by') }}</span>
                         <NativeSelect

@@ -214,6 +214,30 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/readings',
+            name: 'building-readings',
+            component: () => import('@/pages/readings/Index.vue'),
+            props: true,
+            meta: { navigationRoute: 'readings', permission: ['reading.view'] },
+        },
+        {
+            // The menu's entry: the building chosen in the topbar, else the
+            // Buildings page to pick one from.
+            path: '/readings',
+            name: 'readings',
+            component: () => import('@/pages/readings/Index.vue'),
+            meta: { permission: ['reading.view'] },
+            beforeEnter: () => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-readings',
+                          params: { building: building.value.id },
+                      }
+                    : { name: 'buildings' };
+            },
+        },
+        {
             path: '/buildings/:building/setup',
             name: 'building-setup',
             component: () => import('@/pages/buildings/Setup.vue'),

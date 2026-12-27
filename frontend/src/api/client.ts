@@ -108,6 +108,7 @@ export async function readJson(path: string): Promise<unknown> {
     return await response.json();
 }
 
+// `data` is sent as JSON, or as it is when it is FormData (a file).
 // Laravel answers 419 when the CSRF token belongs to an ended session; one
 // fresh token and one retry, then the failure stands.
 export async function writeJson(
@@ -138,15 +139,17 @@ async function sendJson(
         throw new Error('Missing CSRF token');
     }
 
+    const isForm = data instanceof FormData;
     const response = await request(path, {
         method,
         headers: {
-            'Content-Type': 'application/json',
+            // The browser writes the type of FormData, with its boundary.
+            ...(isForm ? {} : { 'Content-Type': 'application/json' }),
             'X-XSRF-TOKEN': decodeURIComponent(
                 token.slice('XSRF-TOKEN='.length),
             ),
         },
-        body: JSON.stringify(data),
+        body: isForm ? data : JSON.stringify(data),
     });
     return response.status === 204 ? null : await response.json();
 }

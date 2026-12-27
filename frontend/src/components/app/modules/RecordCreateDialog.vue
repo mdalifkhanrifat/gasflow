@@ -10,7 +10,13 @@ export interface RecordCreateDefinition {
     fields: readonly {
         name: string;
         label: string;
-        type?: 'text' | 'email' | 'month' | 'date' | 'number';
+        type?:
+            | 'text'
+            | 'email'
+            | 'month'
+            | 'date'
+            | 'datetime-local'
+            | 'number';
         defaultValue?: string;
         options?: readonly { value: string; label: string }[];
         // Options found as the user types, for a list too long to send whole.

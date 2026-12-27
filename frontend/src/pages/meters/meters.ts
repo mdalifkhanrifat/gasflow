@@ -80,7 +80,7 @@ export type MeterWork = 'place' | 'end' | 'replace' | 'remove';
 // The statuses …/status takes; removed and replaced have their own endpoints.
 export const movableMeterStatuses = ['active', 'inactive', 'faulty'];
 
-export const hasEnded = (meter: Meter): boolean =>
+export const hasEnded = (meter: Pick<Meter, 'status'>): boolean =>
     !movableMeterStatuses.includes(meter.status);
 
 export const metersUrl = (building: string): string =>
