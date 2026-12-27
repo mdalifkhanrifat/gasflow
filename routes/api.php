@@ -36,6 +36,9 @@ use App\Http\Controllers\Metering\MeterController;
 use App\Http\Controllers\Metering\MeterHandoverCancellationController;
 use App\Http\Controllers\Metering\MeterHandoverController;
 use App\Http\Controllers\Metering\MeterHistoryController;
+use App\Http\Controllers\Metering\MeterReadingController;
+use App\Http\Controllers\Metering\MeterReadingCorrectionController;
+use App\Http\Controllers\Metering\MeterReadingDecisionController;
 use App\Http\Controllers\Metering\MeterRemovalController;
 use App\Http\Controllers\Metering\MeterReplacementController;
 use App\Http\Controllers\Metering\MeterStatusController;
@@ -233,6 +236,19 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
                 ->name('api.buildings.reading-periods.meters.index');
             Route::put('buildings/{building}/reading-periods/{period}/status', [ReadingPeriodStatusController::class, 'update'])
                 ->name('api.buildings.reading-periods.status.update');
+            // Its readings: reading.submit takes them, meter_reading.approve decides, meter_reading.revise replaces an approved one.
+            Route::post('buildings/{building}/reading-periods/{period}/readings', [MeterReadingController::class, 'store'])
+                ->name('api.buildings.reading-periods.readings.store');
+            Route::whereNumber('reading')->group(function (): void {
+                Route::get('buildings/{building}/reading-periods/{period}/readings/{reading}', [MeterReadingController::class, 'show'])
+                    ->name('api.buildings.reading-periods.readings.show');
+                Route::put('buildings/{building}/reading-periods/{period}/readings/{reading}', [MeterReadingController::class, 'update'])
+                    ->name('api.buildings.reading-periods.readings.update');
+                Route::put('buildings/{building}/reading-periods/{period}/readings/{reading}/decision', [MeterReadingDecisionController::class, 'update'])
+                    ->name('api.buildings.reading-periods.readings.decision.update');
+                Route::post('buildings/{building}/reading-periods/{period}/readings/{reading}/correction', [MeterReadingCorrectionController::class, 'store'])
+                    ->name('api.buildings.reading-periods.readings.correction.store');
+            });
         });
         // The owners of a building over time (D80-6D): ownership.view there; only the owner organization writes them.
         Route::get('buildings/{building}/ownerships', [OwnershipController::class, 'index'])->name('api.buildings.ownerships.index');

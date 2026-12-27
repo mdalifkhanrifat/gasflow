@@ -7,6 +7,7 @@ use App\Models\Concerns\HasLifecycle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -43,6 +44,28 @@ class ReadingPeriod extends Model
     public function building(): BelongsTo
     {
         return $this->belongsTo(Building::class);
+    }
+
+    /** @return HasMany<MeterReading, $this> */
+    public function readings(): HasMany
+    {
+        return $this->hasMany(MeterReading::class);
+    }
+
+    /**
+     * The first and last day its meters may be read, around its last day
+     * (config/metering.php) and never before it starts.
+     *
+     * @return array{string, string}
+     */
+    public function readingDays(): array
+    {
+        $first = $this->ends_on->copy()->subDays(config()->integer('metering.reading_days_before'));
+
+        return [
+            max($first->toDateString(), $this->starts_on->toDateString()),
+            $this->ends_on->copy()->addDays(config()->integer('metering.reading_days_after'))->toDateString(),
+        ];
     }
 
     /**

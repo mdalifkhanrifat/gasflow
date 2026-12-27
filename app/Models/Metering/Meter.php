@@ -88,6 +88,54 @@ class Meter extends Model
         return $this->hasManyThrough(MeterHandover::class, MeterAssignment::class);
     }
 
+    /** @return HasMany<MeterReading, $this> */
+    public function readings(): HasMany
+    {
+        return $this->hasMany(MeterReading::class);
+    }
+
+    /**
+     * Where it was on that day, if anywhere.
+     */
+    public function placementOn(string $day): ?MeterAssignment
+    {
+        return $this->assignments()->live()->where('valid_from', '<=', $day)
+            ->where(fn ($days) => $days->whereNull('valid_to')->orWhere('valid_to', '>=', $day))->first();
+    }
+
+    /**
+     * The last reading known at the start of that day, from readings,
+     * handovers, placements and supply changes (meter_reading_points()).
+     */
+    public function lastKnownReading(string $day): string
+    {
+        return (string) DB::scalar(
+            'select round(coalesce((select reading from meter_reading_points(?) where point_on <= ? order by point_on desc limit 1), ?::numeric), 6)',
+            [$this->id, $day, $this->initial_reading],
+        );
+    }
+
+    /**
+     * The first reading known after that day, or null.
+     */
+    public function nextKnownReading(string $day): ?string
+    {
+        $reading = DB::scalar('select reading from meter_reading_points(?) where point_on > ? order by point_on limit 1', [$this->id, $day]);
+
+        return $reading === null ? null : (string) $reading;
+    }
+
+    /**
+     * What it measured from one reading to the next, or null when it went
+     * down without starting again at 0 (meter_consumption()).
+     */
+    public function consumption(string $from, string $to): ?string
+    {
+        $consumption = DB::scalar('select meter_consumption(?::numeric, ?::numeric, ?::numeric, ?::numeric)', [$from, $to, $this->meter_factor, $this->rollover_max]);
+
+        return $consumption === null ? null : (string) $consumption;
+    }
+
     public function hasEnded(): bool
     {
         return in_array($this->status, self::ENDED, true);

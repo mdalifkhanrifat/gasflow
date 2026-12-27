@@ -161,6 +161,36 @@ final class BuildingPolicy
     }
 
     /**
+     * Its people submit readings, and those of an organization working there
+     * under a building_manager or meter_reader grant (V7.52).
+     */
+    public function submitReadings(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && $user->can('reading.submit', $building)
+            && (bool) DB::scalar("select organization_holds_building_access(?, ?, '{building_manager,meter_reader}')", [$organization->id, $building->id]);
+    }
+
+    /**
+     * Decided where periods are written. A decision also changes the reading,
+     * which the database asks reading.submit for.
+     */
+    public function approveReadings(User $user, Building $building): bool
+    {
+        return $this->decidesReadings($user, $building, 'meter_reading.approve');
+    }
+
+    /**
+     * Replacing an approved reading, and approving one's own.
+     */
+    public function reviseReadings(User $user, Building $building): bool
+    {
+        return $this->decidesReadings($user, $building, 'meter_reading.revise');
+    }
+
+    /**
      * Its owners and gas vendors over time: ownership.view there.
      */
     public function viewOwnership(User $user, Building $building): bool
@@ -204,6 +234,16 @@ final class BuildingPolicy
         return $organization !== null
             && $user->can('setup.manage', $building)
             && $this->entitlements->allows('module.system_setup', $building)
+            && (bool) DB::scalar("select organization_holds_building_access(?, ?, '{building_manager}')", [$organization->id, $building->id]);
+    }
+
+    private function decidesReadings(User $user, Building $building, string $permission): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && $user->can($permission, $building)
+            && $user->can('reading.submit', $building)
             && (bool) DB::scalar("select organization_holds_building_access(?, ?, '{building_manager}')", [$organization->id, $building->id]);
     }
 }

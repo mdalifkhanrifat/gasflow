@@ -66,6 +66,15 @@ class MeterAssignment extends Model
     }
 
     /**
+     * The handover it is billed by on that day, if any.
+     */
+    public function handoverOn(string $day): ?MeterHandover
+    {
+        return $this->handovers()->standing()->where('valid_from', '<=', $day)
+            ->where(fn ($days) => $days->whereNull('valid_to')->orWhere('valid_to', '>=', $day))->first();
+    }
+
+    /**
      * Its flat, a deleted one too: history keeps the code.
      *
      * @return BelongsTo<Flat, $this>
