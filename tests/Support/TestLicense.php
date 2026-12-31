@@ -22,7 +22,8 @@ final class TestLicense
     private static ?SigningKey $key = null;
 
     /**
-     * An active development license (from 30 days ago, for a year), unless the
+     * An active development license (from the fixtures' fixed first day, so a
+     * test may set the clock back to it, until a year from now), unless the
      * overrides say otherwise. With $trusted false the app does not trust the
      * signing key, as with a license signed by someone else.
      *
@@ -37,7 +38,6 @@ final class TestLicense
             'licensee' => 'GasFlow tests',
             'edition' => 'development',
             'domains' => ['localhost'],
-            'valid_from' => $today->subDays(30)->toDateString(),
             'valid_until' => $today->addYear()->toDateString(),
             ...$overrides,
         ]);
