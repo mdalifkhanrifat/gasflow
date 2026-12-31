@@ -93,6 +93,9 @@ services:
 
     postgres:
         image: postgres:18.7-alpine
+        # Row-level security makes the planner expect long queries, so it would
+        # compile them (JIT): 3 s for a list of meters that takes 40 ms.
+        command: ['postgres', '-c', 'jit=off']
         environment:
             POSTGRES_USER: postgres
             POSTGRES_PASSWORD: ${DB_SUPERUSER_PASSWORD:?set DB_SUPERUSER_PASSWORD in .env}
