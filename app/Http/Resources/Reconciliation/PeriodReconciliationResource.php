@@ -6,6 +6,7 @@ use App\Models\Metering\MeterAssignment;
 use App\Models\Metering\ReadingPeriod;
 use App\Models\Reconciliation\MeterReconciliation;
 use App\Services\Reconciliation\PeriodBalance;
+use App\Services\Supply\SuppliedGas;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -13,7 +14,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * The balance of a reading period, or what stands in its way (blocker), its
  * reconciliation, the rejected ones before it, and the meters whose use the
  * balance lacks: those not read (missing) and those taken out before the
- * last day (ended). Of each at most LISTED are named.
+ * last day (ended). Of each at most LISTED are named. The gas supplied in
+ * the period is null for whoever may not see it (SuppliedGas).
  *
  * @mixin ReadingPeriod
  */
@@ -41,6 +43,7 @@ class PeriodReconciliationResource extends JsonResource
             'variance_percent' => $balance->percent,
             'tolerance_percent' => PeriodBalance::tolerance(),
             'within_tolerance' => $balance->withinTolerance,
+            'supplied' => app(SuppliedGas::class)->in($this->resource),
             'reconciliation' => $current === null ? null : $this->decided($current),
             'rejected' => $this->reconciliations()->where('status', 'rejected')->with('reviewer')->orderBy('id')->get()
                 ->map(fn (MeterReconciliation $rejected): array => $this->decided($rejected))->all(),

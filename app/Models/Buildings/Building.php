@@ -7,6 +7,7 @@ use App\Models\Concerns\HasPublicId;
 use App\Models\Metering\Meter;
 use App\Models\Metering\ReadingPeriod;
 use App\Models\Organizations\Organization;
+use App\Models\Supply\GasSupplyReceipt;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -91,6 +92,12 @@ class Building extends Model
     public function vendorAssignments(): HasMany
     {
         return $this->hasMany(BuildingVendorAssignment::class);
+    }
+
+    /** @return HasMany<GasSupplyReceipt, $this> */
+    public function gasSupplyReceipts(): HasMany
+    {
+        return $this->hasMany(GasSupplyReceipt::class);
     }
 
     /**

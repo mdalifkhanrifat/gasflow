@@ -6,6 +6,7 @@ use App\Models\Buildings\Building;
 use App\Models\Buildings\BuildingVendorAssignment;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -80,7 +81,14 @@ final class ManageVendorAssignments
         if ($status === 'cancelled' && $this->inUse($assignment)) {
             throw ValidationException::withMessages(['status' => __('buildings.vendor_in_use')]);
         }
-        $assignment->forceFill(['status' => $status, ...($status === 'ended' ? ['valid_to' => $lastDay] : [])])->save();
+        try {
+            DB::transaction(fn () => $assignment->forceFill(['status' => $status, ...($status === 'ended' ? ['valid_to' => $lastDay] : [])])->save());
+        } catch (QueryException $exception) {
+            // The vendor's receipts are out of the owner's sight; the database still counts them (V7.58).
+            throw $status === 'cancelled' && str_contains($exception->getMessage(), 'gas_supply_receipts')
+                ? ValidationException::withMessages(['status' => __('buildings.vendor_in_use')])
+                : $exception;
+        }
 
         return $this->reload($assignment);
     }

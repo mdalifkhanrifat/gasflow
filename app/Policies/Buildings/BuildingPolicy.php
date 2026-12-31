@@ -236,6 +236,42 @@ final class BuildingPolicy
     }
 
     /**
+     * The gas the user's organization bought for it: gas_supply.view there.
+     */
+    public function viewSupply(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && Building::query()->accessibleBy($organization->id)->whereKey($building->id)->exists()
+            && $user->can('gas_supply.view', $building);
+    }
+
+    /**
+     * What it paid: only those who write receipts, not vendor staff (owner, 2026-12-31).
+     */
+    public function viewSupplyCosts(User $user, Building $building): bool
+    {
+        return $user->can('gas_supply.record', $building);
+    }
+
+    /**
+     * Written by a vendor of the building, while its plan has
+     * module.gas_supply (V7.58).
+     */
+    public function manageSupply(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && $user->can('gas_supply.record', $building)
+            && $this->entitlements->allows('module.gas_supply', $building)
+            && Building::query()->accessibleBy($organization->id)->whereKey($building->id)->exists()
+            && $building->vendorAssignments()->live()->where('vendor_organization_id', $organization->id)
+                ->whereIn('status', ['active', 'ended'])->exists();
+    }
+
+    /**
      * Its pipeline zones and setup tasks: setup.view there.
      */
     public function viewSetup(User $user, Building $building): bool

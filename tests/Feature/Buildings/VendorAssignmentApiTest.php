@@ -179,7 +179,7 @@ describe('a gas vendor assignment', function () {
         $response = test()->putJson("{$this->url}/{$this->assignmentId}/status", ['status' => 'cancelled']);
 
         // Assert
-        $response->assertUnprocessable();
+        $response->assertUnprocessable()->assertJsonValidationErrors(['status' => __('buildings.vendor_in_use')]);
         test()->getJson($this->url)->assertJsonPath('data.*.status', ['active']);
     })->with('vendor layers');
 

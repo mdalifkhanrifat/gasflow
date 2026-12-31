@@ -71,6 +71,8 @@ use App\Http\Controllers\Subscriptions\PlatformSubscriptionRenewalController;
 use App\Http\Controllers\Subscriptions\PlatformSubscriptionStatusController;
 use App\Http\Controllers\Subscriptions\SaasInvoiceController;
 use App\Http\Controllers\Subscriptions\SubscriptionController;
+use App\Http\Controllers\Supply\SupplyReceiptController;
+use App\Http\Controllers\Supply\SupplyReceiptStatusController;
 use App\Http\Controllers\Tenancy\AccessGrantController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
 use App\Http\Controllers\Tenancy\BuildingMembershipController;
@@ -229,6 +231,15 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
                 ->name('api.buildings.meters.handovers.cancellation.update');
             Route::put('buildings/{building}/meters/{meter}/removal', [MeterRemovalController::class, 'update'])->name('api.buildings.meters.removal.update');
             Route::post('buildings/{building}/meters/{meter}/replacement', [MeterReplacementController::class, 'store'])->name('api.buildings.meters.replacement.store');
+        });
+        // The gas a vendor bought for a building (D80-7G): gas_supply.view there; written with gas_supply.record.
+        Route::get('buildings/{building}/gas-supply-receipts', [SupplyReceiptController::class, 'index'])->name('api.buildings.gas-supply-receipts.index');
+        Route::post('buildings/{building}/gas-supply-receipts', [SupplyReceiptController::class, 'store'])->name('api.buildings.gas-supply-receipts.store');
+        Route::whereNumber('receipt')->group(function (): void {
+            Route::put('buildings/{building}/gas-supply-receipts/{receipt}', [SupplyReceiptController::class, 'update'])
+                ->name('api.buildings.gas-supply-receipts.update');
+            Route::put('buildings/{building}/gas-supply-receipts/{receipt}/status', [SupplyReceiptStatusController::class, 'update'])
+                ->name('api.buildings.gas-supply-receipts.status.update');
         });
         // The reading periods of a building (D80-7E): reading.view there; written with reading_period.manage, where meters are.
         Route::get('buildings/{building}/reading-periods', [ReadingPeriodController::class, 'index'])->name('api.buildings.reading-periods.index');
