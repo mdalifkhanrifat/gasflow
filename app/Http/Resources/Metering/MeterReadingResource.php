@@ -23,6 +23,7 @@ class MeterReadingResource extends JsonResource
     public function toArray(Request $request): array
     {
         $flat = $this->placement?->flat;
+        $why = $this->replaces?->revisions->last();
 
         return [
             'id' => $this->id,
@@ -50,6 +51,14 @@ class MeterReadingResource extends JsonResource
                 'decided_by' => $this->person($approval->reviewer),
                 'decided_at' => $approval->reviewed_at->toIso8601String(),
             ])->all(),
+            'replaces' => $this->replaces === null ? null : [
+                'id' => $this->replaces->id,
+                'current_reading' => $this->replaces->current_reading,
+                'consumption' => $this->replaces->consumption,
+                'reason' => $why?->reason,
+                'corrected_by' => $this->person($why?->submitter),
+                'corrected_at' => $why?->created_at->toIso8601String(),
+            ],
             'corrections' => $this->revisions->map(fn (MeterReadingRevision $revision): array => [
                 'reason' => $revision->reason,
                 'current_reading' => $revision->current_reading,

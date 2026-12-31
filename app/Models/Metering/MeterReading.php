@@ -34,6 +34,7 @@ use Illuminate\Support\Carbon;
  * @property string $idempotency_key
  * @property string|null $notes
  * @property int|null $evidence_attachment_id its photo, which stays once it is decided (V7.57)
+ * @property-read MeterReading|null $replaces the superseded reading it corrects, after loadDetail()
  * @property string $status submitted / correction_requested / approved / rejected / superseded (status_definitions)
  */
 class MeterReading extends Model
@@ -103,10 +104,24 @@ class MeterReading extends Model
     }
 
     /**
+     * The reading this one was made to correct: SubmitReadings supersedes it
+     * and makes this one right after, so it is the one before of its meter.
+     */
+    private function corrected(): ?self
+    {
+        $before = self::query()->live()->where('reading_period_id', $this->reading_period_id)->where('meter_id', $this->meter_id)
+            ->where('id', '<', $this->id)->orderByDesc('id')->first();
+
+        return $before?->status === 'superseded' ? $before : null;
+    }
+
+    /**
      * With all that MeterReadingResource shows.
      */
     public function loadDetail(): static
     {
+        $this->setRelation('replaces', $this->corrected()?->load(['revisions' => fn ($revisions) => $revisions->with('submitter')->orderBy('revision_no')]));
+
         return $this->load(['meter', 'placement.flat', 'submitter', 'photo',
             'approvals' => fn ($approvals) => $approvals->with('reviewer')->orderBy('id'),
             'revisions' => fn ($revisions) => $revisions->with('submitter')->orderBy('revision_no')]);

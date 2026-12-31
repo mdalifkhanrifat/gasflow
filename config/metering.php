@@ -18,4 +18,17 @@ return [
     'reading_days_before' => (int) env('READING_DAYS_BEFORE', 5),
     'reading_days_after' => (int) env('READING_DAYS_AFTER', 7),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Variance a reconciliation may be accepted with (owner, 2026-12-27)
+    |--------------------------------------------------------------------------
+    |
+    | Percent of the main meter by which all other meters together may differ
+    | from it, either way. Above it the reconciliation is adjusted with a note.
+    | Read only through App\Services\Reconciliation\PeriodBalance.
+    |
+    */
+
+    'reconciliation_tolerance_percent' => (float) env('RECONCILIATION_TOLERANCE_PERCENT', 5),
+
 ];

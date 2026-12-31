@@ -4,10 +4,12 @@ namespace App\Models\Metering;
 
 use App\Models\Buildings\Building;
 use App\Models\Concerns\HasLifecycle;
+use App\Models\Reconciliation\MeterReconciliation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -52,6 +54,22 @@ class ReadingPeriod extends Model
         return $this->hasMany(MeterReading::class);
     }
 
+    /** @return HasMany<MeterReconciliation, $this> */
+    public function reconciliations(): HasMany
+    {
+        return $this->hasMany(MeterReconciliation::class);
+    }
+
+    /**
+     * The one that waits or stands; a rejected one no longer counts.
+     *
+     * @return HasOne<MeterReconciliation, $this>
+     */
+    public function reconciliation(): HasOne
+    {
+        return $this->hasOne(MeterReconciliation::class)->where('status', '<>', 'rejected');
+    }
+
     /**
      * The first and last day its meters may be read, around its last day
      * (config/metering.php) and never before it starts.
@@ -76,6 +94,18 @@ class ReadingPeriod extends Model
     public function placements(): Builder
     {
         return MeterAssignment::query()->withReadingOf($this);
+    }
+
+    /**
+     * Placements that ended in it before its last day: what the meter used
+     * there until then is in no reading of the period.
+     *
+     * @return Builder<MeterAssignment>
+     */
+    public function endedPlacements(): Builder
+    {
+        return MeterAssignment::query()->live()->where('building_id', $this->building_id)
+            ->where('valid_to', '>=', $this->starts_on->toDateString())->where('valid_to', '<', $this->ends_on->toDateString());
     }
 
     /**

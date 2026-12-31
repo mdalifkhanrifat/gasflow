@@ -191,6 +191,30 @@ final class BuildingPolicy
     }
 
     /**
+     * How its main meter compares with the others: reconciliation.view there.
+     */
+    public function viewReconciliation(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && Building::query()->accessibleBy($organization->id)->whereKey($building->id)->exists()
+            && $user->can('reconciliation.view', $building);
+    }
+
+    /**
+     * Made and decided where periods are written, with reconciliation.review.
+     */
+    public function reviewReconciliation(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && $user->can('reconciliation.review', $building)
+            && (bool) DB::scalar("select organization_holds_building_access(?, ?, '{building_manager}')", [$organization->id, $building->id]);
+    }
+
+    /**
      * Its owners and gas vendors over time: ownership.view there.
      */
     public function viewOwnership(User $user, Building $building): bool

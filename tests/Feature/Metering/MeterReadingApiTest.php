@@ -578,6 +578,35 @@ describe('correcting an approved reading', function () {
         ]]]);
     })->with('reading layers');
 
+    it('is shown on the new reading, with the reason', function () {
+        // Arrange
+        $wrongId = storedReading('approved');
+        $admin = readAs('organization.admin', $this->organizationId);
+
+        // Act
+        $response = ($this->correct)($wrongId);
+
+        // Assert
+        $response->assertCreated()->assertJson(['data' => ['replaces' => [
+            'id' => $wrongId, 'current_reading' => '130.000000', 'reason' => 'Photo shows 113', 'corrected_by' => ['id' => $admin->public_id],
+        ]]]);
+        test()->getJson("{$this->url}/{$wrongId}")->assertJsonPath('data.replaces', null);
+    });
+
+    it('is not shown on a reading made after the corrected one was rejected', function () {
+        // Arrange
+        $wrongId = storedReading('approved');
+        readAs('organization.admin', $this->organizationId);
+        $correctedId = ($this->correct)($wrongId)->json('data.id');
+        test()->putJson("{$this->url}/{$correctedId}/decision", ['decision' => 'rejected', 'reason' => 'Wrong meter'])->assertOk();
+
+        // Act
+        $response = sendReading(['reading' => 120]);
+
+        // Assert
+        $response->assertCreated()->assertJsonPath('data.replaces', null);
+    });
+
     it('does not go on from the wrong one when the meter was read again later', function () {
         // Arrange
         $wrongId = storedReading('approved', ['reading_taken_at' => dhakaDay(-3).' 10:00:00+06']);

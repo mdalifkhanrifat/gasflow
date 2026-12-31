@@ -68,5 +68,13 @@ return [
     'reading_period_not_deciding' => 'Readings are decided only while the period is collecting or in review.',
     'reading_photo_fixed' => 'The photo stays once the reading is decided.',
     'reading_photo_unreadable' => 'This photo cannot be opened, or is larger than :megapixels megapixels. Take it again at a lower resolution.',
+    'reconciliation_above' => 'The other meters differ from the main meter by more than :percent%; adjust it with a note.',
+    'reconciliation_exists' => 'This period is already reconciled.',
+    'reconciliation_main_not_read' => 'The main meter has no approved reading in this period.',
+    'reconciliation_no_main_meter' => 'This building had no main meter in place on the last day of the period.',
+    'reconciliation_not_waiting' => 'No reconciliation of this period waits for a decision.',
+    'reconciliation_period_not_approved' => 'A period is reconciled once it is approved.',
+    'reconciliation_several_main_meters' => 'More than one main meter was in place on the last day of the period; it is reconciled only with one.',
+    'reconciliation_within' => 'The other meters are within :percent% of the main meter; accept it instead.',
 
 ];

@@ -53,6 +53,8 @@ use App\Http\Controllers\Organizations\OrganizationDirectoryBuildingController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryController;
 use App\Http\Controllers\Organizations\OrganizationSettingsController;
 use App\Http\Controllers\Payments\PaymentMethodController;
+use App\Http\Controllers\Reconciliation\ReconciliationController;
+use App\Http\Controllers\Reconciliation\ReconciliationDecisionController;
 use App\Http\Controllers\Subscriptions\FeatureController;
 use App\Http\Controllers\Subscriptions\PlanController;
 use App\Http\Controllers\Subscriptions\PlanStatusController;
@@ -237,6 +239,13 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
                 ->name('api.buildings.reading-periods.meters.index');
             Route::put('buildings/{building}/reading-periods/{period}/status', [ReadingPeriodStatusController::class, 'update'])
                 ->name('api.buildings.reading-periods.status.update');
+            // Its main meter against the others: reconciliation.view there; made and decided with reconciliation.review.
+            Route::get('buildings/{building}/reading-periods/{period}/reconciliation', [ReconciliationController::class, 'show'])
+                ->name('api.buildings.reading-periods.reconciliation.show');
+            Route::post('buildings/{building}/reading-periods/{period}/reconciliation', [ReconciliationController::class, 'store'])
+                ->name('api.buildings.reading-periods.reconciliation.store');
+            Route::put('buildings/{building}/reading-periods/{period}/reconciliation/decision', [ReconciliationDecisionController::class, 'update'])
+                ->name('api.buildings.reading-periods.reconciliation.decision.update');
             // Its readings: reading.submit takes them, meter_reading.approve decides, meter_reading.revise replaces an approved one.
             Route::post('buildings/{building}/reading-periods/{period}/readings', [MeterReadingController::class, 'store'])
                 ->name('api.buildings.reading-periods.readings.store');
