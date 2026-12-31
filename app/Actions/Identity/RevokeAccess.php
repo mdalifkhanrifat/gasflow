@@ -87,6 +87,14 @@ final class RevokeAccess
         AccessSession::query()
             ->whereKey($sessionIds)
             ->update(['status' => 'revoked', 'ended_at' => Date::now(), 'end_reason' => 'revoked']);
+        // Signed out there: no push messages either, unless another session is still open on the device.
+        UserDevice::query()
+            ->where('user_id', $user->id)
+            ->whereNotNull('push_provider')
+            ->whereIn('id', AccessSession::query()->whereKey($sessionIds)->select('user_device_id'))
+            ->whereNotIn('id', AccessSession::query()->where('user_id', $user->id)->whereNull('ended_at')->whereNotNull('user_device_id')->select('user_device_id'))
+            ->get()
+            ->each(fn (UserDevice $device) => $device->subscribeToPush(null));
         $user->forceFill(['remember_token' => Str::random(60)])->save();
     }
 }

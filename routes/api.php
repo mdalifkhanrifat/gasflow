@@ -48,6 +48,8 @@ use App\Http\Controllers\Metering\MeterTypeStatusController;
 use App\Http\Controllers\Metering\ReadingPeriodController;
 use App\Http\Controllers\Metering\ReadingPeriodMeterController;
 use App\Http\Controllers\Metering\ReadingPeriodStatusController;
+use App\Http\Controllers\Notifications\DevicePushController;
+use App\Http\Controllers\Notifications\PushKeyController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryBuildingController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryController;
@@ -111,6 +113,13 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::put('devices/{deviceUuid}', [UserDeviceController::class, 'update'])
             ->whereUuid('deviceUuid')
             ->name('api.devices.update');
+        Route::put('devices/{deviceUuid}/push', [DevicePushController::class, 'update'])
+            ->whereUuid('deviceUuid')
+            ->name('api.devices.push.update');
+        Route::delete('devices/{deviceUuid}/push', [DevicePushController::class, 'destroy'])
+            ->whereUuid('deviceUuid')
+            ->name('api.devices.push.destroy');
+        Route::get('push-key', [PushKeyController::class, 'show'])->name('api.push-key.show');
 
         Route::post('users/{user}/two-factor-reset', [TwoFactorResetController::class, 'store'])
             ->middleware('password.confirm')

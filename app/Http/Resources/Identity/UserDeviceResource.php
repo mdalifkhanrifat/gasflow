@@ -29,6 +29,7 @@ class UserDeviceResource extends JsonResource
             'app_version' => $this->app_version,
             'locale' => $this->locale,
             'status' => $this->status,
+            'push' => $this->push_provider !== null,
             'last_seen_at' => $this->last_seen_at?->toIso8601String(),
         ];
     }

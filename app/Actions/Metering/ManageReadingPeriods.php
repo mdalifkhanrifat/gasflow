@@ -2,6 +2,7 @@
 
 namespace App\Actions\Metering;
 
+use App\Actions\Notifications\AnnounceReadings;
 use App\Models\Buildings\Building;
 use App\Models\Metering\ReadingPeriod;
 use App\Services\Lifecycle\StatusRegistry;
@@ -22,7 +23,7 @@ final class ManageReadingPeriods
 {
     private const string ENTITY = 'reading_periods';
 
-    public function __construct(private readonly StatusRegistry $statuses) {}
+    public function __construct(private readonly StatusRegistry $statuses, private readonly AnnounceReadings $announce) {}
 
     /**
      * @param  array{starts_on?: string|null, ends_on?: string|null}  $details  validated by OpenReadingPeriodRequest
@@ -82,7 +83,12 @@ final class ManageReadingPeriods
                 throw ValidationException::withMessages(['reason' => __('metering.period_reason_needed')]);
             }
 
-            return $locked->transitionTo($status, $reason);
+            $locked->transitionTo($status, $reason);
+            if ($status === 'collecting') {
+                $this->announce->started($building, $locked);
+            }
+
+            return $locked;
         });
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Metering;
 
+use App\Actions\Notifications\AnnounceReadings;
 use App\Models\Buildings\Building;
 use App\Models\Metering\Meter;
 use App\Models\Metering\MeterReading;
@@ -25,7 +26,7 @@ final class ReviewReadings
     /** Statuses of a period in which its readings are decided. */
     private const array DECIDING = ['collecting', 'review'];
 
-    public function __construct(private readonly ManageMeters $meters) {}
+    public function __construct(private readonly ManageMeters $meters, private readonly AnnounceReadings $announce) {}
 
     /**
      * @param  'approved'|'rejected'|'correction_requested'  $decision
@@ -52,9 +53,14 @@ final class ReviewReadings
                 throw ValidationException::withMessages(['decision' => __($refusal)]);
             }
 
-            (new ReadingApproval)->forceFill(['meter_reading_id' => $reading->id, 'decision' => $decision, 'reason' => $reason])->save();
+            $approval = (new ReadingApproval)->forceFill(['meter_reading_id' => $reading->id, 'decision' => $decision, 'reason' => $reason]);
+            $approval->save();
+            $reading->transitionTo($decision, $reason);
+            if ($decision === 'correction_requested') {
+                $this->announce->returned($building, $reading, $approval);
+            }
 
-            return $reading->transitionTo($decision, $reason);
+            return $reading;
         });
     }
 
