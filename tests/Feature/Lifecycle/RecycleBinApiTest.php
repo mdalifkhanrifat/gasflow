@@ -168,6 +168,18 @@ describe('the rows of a table', function () {
         expect($titles)->toBe(['Nasrin Akter']);
     });
 
+    it('shows and finds a meter by its number', function () {
+        // Arrange
+        DB::table('meters')->where('id', TestRecords::meter($this->buildingId, ['meter_number' => 'KG-4711']))->delete();
+        openRecycleBinAs($this->admin, $this->organizationId);
+
+        // Act
+        $titles = array_column(test()->getJson('/api/v1/recycle-bin/meters?search=kg-47')->assertOk()->json('data'), 'title');
+
+        // Assert
+        expect($titles)->toBe(['KG-4711']);
+    });
+
     it('does not show another organization\'s hidden rows', function () {
         // Arrange
         $otherBuilding = TestRecords::building(TestRecords::organization());
