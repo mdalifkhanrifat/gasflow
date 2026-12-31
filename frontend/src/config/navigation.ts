@@ -7,6 +7,7 @@ import {
     Building,
     Building2,
     CalendarRange,
+    Camera,
     ChartColumn,
     Contact,
     CreditCard,
@@ -150,6 +151,13 @@ export const navigation = [
                 needsOrganization: true,
             },
             {
+                label: 'navigation.reading_round',
+                icon: Camera,
+                route: 'reading-round',
+                takesReadings: true,
+                needsOrganization: true,
+            },
+            {
                 label: 'navigation.readings',
                 icon: Activity,
                 route: 'readings',
@@ -241,6 +249,7 @@ export interface SearchEntry {
     permission?: readonly string[];
     feature?: string;
     needsOrganization?: boolean;
+    takesReadings?: boolean;
 }
 
 export const searchableNavigation: readonly SearchEntry[] = [

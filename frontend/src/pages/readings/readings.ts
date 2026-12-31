@@ -12,6 +12,8 @@ export interface ReadingPeriod {
     starts_on: string;
     ends_on: string;
     status: string;
+    // The first and last day on which its meters are read.
+    reading_days: { first: string; last: string };
 }
 
 // "Dec 2026 (1 Dec 2026 – 31 Dec 2026)": its month and its days.
@@ -42,6 +44,10 @@ export interface PeriodMeter {
     meter: ReadMeter;
     flat: { id: number; code: string } | null;
     state: (typeof readingStates)[number];
+    // The reading the one of the period follows, and the highest the meter
+    // shows before it starts again at 0.
+    last_reading: string;
+    rollover_max: string | null;
     reading: {
         id: number;
         status: string;

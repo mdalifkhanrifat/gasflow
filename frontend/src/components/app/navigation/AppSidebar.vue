@@ -49,6 +49,7 @@ const groups = computed(() =>
                         'permission' in item ? item.permission : undefined,
                     feature: 'feature' in item ? item.feature : undefined,
                     needsOrganization: 'needsOrganization' in item,
+                    takesReadings: 'takesReadings' in item,
                 }),
             ),
         })),

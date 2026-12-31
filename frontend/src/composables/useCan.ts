@@ -34,10 +34,13 @@ export function useCan() {
         permission?: PermissionCheck;
         feature?: string;
         needsOrganization?: boolean;
+        // For whoever submits readings in some building, chosen or not.
+        takesReadings?: boolean;
     }): boolean {
         return (
             can(entry.permission) &&
             hasFeature(entry.feature) &&
+            (!entry.takesReadings || !!currentUser.value?.takes_readings) &&
             (!entry.needsOrganization ||
                 !!currentUser.value?.tenancy.organization)
         );

@@ -1257,6 +1257,14 @@ more `filters` beside the status filter, and calls its `restart()` when the
 source now reads something else. `writeJson()` sends `FormData` (a file) as it
 is.
 
+`/read` (`pages/reading-round/`, Phase 7H) takes the readings on a phone:
+`Index.vue` asks for the building, lists its meters in the collecting period
+(what was sent back first) and goes from one to the next; `MeterForm.vue` sends
+one reading with its photo; `round.ts` holds the calls. Its menu entry shows
+for whoever submits readings in any building (`takes_readings` of `/me`).
+`lib/shrinkPhoto.ts` makes a photo as small as the server keeps it, and the
+class `touch-page` gives controls the size of a thumb.
+
 `/reconciliation` and `/buildings/:building/reconciliation`
 (`pages/reconciliation/`, Phase 7G) show one approved period of a building: the
 main meter against all others, the meters whose use that lacks, and the

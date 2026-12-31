@@ -238,6 +238,13 @@ const router = createRouter({
             },
         },
         {
+            // For the phone of whoever takes the readings. It asks for the
+            // building itself: a caretaker has no permission before that.
+            path: '/read',
+            name: 'reading-round',
+            component: () => import('@/pages/reading-round/Index.vue'),
+        },
+        {
             path: '/buildings/:building/reconciliation',
             name: 'building-reconciliation',
             component: () => import('@/pages/reconciliation/Index.vue'),

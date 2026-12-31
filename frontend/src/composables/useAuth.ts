@@ -34,6 +34,8 @@ export interface CurrentUser {
     platform_roles: string[];
     permissions: string[];
     features: string[];
+    // Whether they submit readings in any building of the organization.
+    takes_readings: boolean;
     tenancy: {
         organization: OrganizationRef | null;
         building: BuildingRef | null;
