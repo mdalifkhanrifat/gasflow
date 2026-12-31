@@ -170,6 +170,19 @@ describe('a gas vendor assignment', function () {
         $response->assertUnprocessable()->assertJsonValidationErrors(['status' => __('buildings.vendor_in_use')]);
     });
 
+    it('is not cancelled over receipts, seen or not (V7.58)', function (bool $rowLevelSecurity) {
+        // Arrange
+        TestRecords::gasSupplyReceipt($this->assignmentId);
+        workOnVendorsAs('organization.admin', $this->organizationId, rowLevelSecurity: $rowLevelSecurity);
+
+        // Act
+        $response = test()->putJson("{$this->url}/{$this->assignmentId}/status", ['status' => 'cancelled']);
+
+        // Assert
+        $response->assertUnprocessable();
+        test()->getJson($this->url)->assertJsonPath('data.*.status', ['active']);
+    })->with('vendor layers');
+
     it('of another building is not found', function (bool $rowLevelSecurity) {
         // Arrange
         $organizationId = TestRecords::organization(['organization_type' => 'building_owner']);

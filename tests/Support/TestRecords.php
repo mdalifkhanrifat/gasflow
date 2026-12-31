@@ -663,6 +663,26 @@ final class TestRecords
     }
 
     /**
+     * An approved period of the building in which its main meter (a new one
+     * when none is given) and a new sub-meter were read.
+     *
+     * @return array{int, int} the period and the main meter
+     */
+    public static function reconcilablePeriod(int $buildingId, int $month = 10, ?int $mainMeterId = null, float $main = 100, float $submeters = 96): array
+    {
+        $mainMeterId ??= self::meter($buildingId, ['meter_type' => 'main']);
+        $periodId = self::readingPeriod($buildingId, $month);
+        $submittedBy = DB::scalar('select app_current_user_id()') ?? self::user();
+        self::approvedMeterReading($periodId, $mainMeterId, ['current_reading' => $main, 'consumption' => $main, 'submitted_by' => $submittedBy]);
+        self::approvedMeterReading($periodId, null, ['current_reading' => $submeters, 'consumption' => $submeters, 'submitted_by' => $submittedBy]);
+        foreach (['collecting', 'review', 'approved'] as $status) {
+            DB::table('reading_periods')->where('id', $periodId)->update(['status' => $status]);
+        }
+
+        return [$periodId, $mainMeterId];
+    }
+
+    /**
      * A billing setting of the building (a new building when none is given)
      * for authorized meter billing: monthly from the 1st, from the given day.
      *

@@ -333,7 +333,7 @@ describe('the permission rule of a metering table', function () {
         ['meters', 'meter_manage'], ['meter_assignments', 'meter_manage'], ['meter_events', 'meter_manage'],
         ['meter_occupancy_assignments', 'meter_manage'], ['reading_periods', 'reading_period_manage'], ['meter_readings', 'reading_submit'],
         ['meter_reading_revisions', 'meter_reading_revise'], ['reading_approvals', 'meter_reading_approve'],
-        ['meter_reconciliations', 'reconciliation_review'],
+        ['meter_reconciliations', 'reconciliation_review'], ['gas_supply_receipts', 'gas_supply_record'],
     ]);
 
     it('is what a caller without it hears first', function () {

@@ -59,7 +59,7 @@ describe('the permissions of the request\'s user', function () {
         $codes = app(Permissions::class)->codes();
 
         // Assert
-        expect($codes)->toBe(['building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'membership.view', 'meter.view', 'occupancy.view', 'organization.view', 'reading.view', 'reconciliation.view', 'role.view']);
+        expect($codes)->toBe(['building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'gas_supply.view', 'membership.view', 'meter.view', 'occupancy.view', 'organization.view', 'reading.view', 'reconciliation.view', 'role.view']);
     });
 
     it('add the building roles of the given building', function () {
@@ -101,7 +101,7 @@ describe('the permissions of the request\'s user', function () {
         // Assert
         expect($codes)->toBe([
             'audit.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view',
-            'membership.assign_role', 'membership.view', 'meter.view', 'occupancy.view', 'organization.view', 'ownership.view', 'reading.view',
+            'gas_supply.view', 'membership.assign_role', 'membership.view', 'meter.view', 'occupancy.view', 'organization.view', 'ownership.view', 'reading.view',
             'reconciliation.view', 'recycle_bin.view', 'role.view', 'setup.view', 'subscription.view',
         ]);
     });

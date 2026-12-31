@@ -797,6 +797,12 @@ and it never changes once saved.
 - What a meter measured comes from the SQL function `meter_consumption(previous,
   current, factor, rollover max)`; `trg_meter_readings_values` refuses a reading
   with another consumption, factor, day or placement (V7.56).
+- `trg_meter_reconciliations_values` (`meter_reconciliation_guard_values()`)
+  refuses totals that are not those of the period's approved readings: the main
+  meter's, and every other meter's but main meters' (V7.58).
+- `gas_supply_receipts` are seen and written only while the context
+  organization is their vendor (row-level security, V7.58): code run for the
+  building's owner finds none, so a rule about them belongs in the database.
 - "Done by" columns (an audit actor, later an approver or the person who
   invited or granted) come from the request:
   `LifecycleSchema::actorFromContext('audit_logs', 'actor_user_id')`. Left

@@ -30,7 +30,7 @@ const METERING_MANAGER_TABLES = [
  * in the first, and what a new row needs (a free meter, a second period, a
  * person to name, made before the test switches to the runtime role).
  *
- * @return array{organization: int, building: int, other: int, otherMeter: int, otherPeriod: int, meter: int, freeMeter: int, mainMeter: int, flat: int, occupancy: int, assignment: int, period: int, nextPeriod: int, reading: int, person: int, rows: array<string, int>}
+ * @return array{organization: int, building: int, other: int, otherMeter: int, otherPeriod: int, meter: int, freeMeter: int, mainMeter: int, flat: int, occupancy: int, assignment: int, period: int, nextPeriod: int, unreconciledPeriod: int, reading: int, person: int, rows: array<string, int>}
  */
 function meteringWorld(): array
 {
@@ -44,6 +44,8 @@ function meteringWorld(): array
     $periodId = TestRecords::readingPeriod($buildingId, 1);
     $readingId = TestRecords::approvedMeterReading($periodId, $meterId);
     $personId = TestRecords::user();
+    [$reconciledId] = TestRecords::reconcilablePeriod($buildingId, 8, $mainMeterId);
+    [$unreconciledId] = TestRecords::reconcilablePeriod($buildingId, 9, $mainMeterId);
 
     return [
         'organization' => $organizationId,
@@ -59,6 +61,7 @@ function meteringWorld(): array
         'assignment' => $assignmentId,
         'period' => $periodId,
         'nextPeriod' => TestRecords::readingPeriod($buildingId, 2),
+        'unreconciledPeriod' => $unreconciledId,
         'reading' => $readingId,
         'person' => $personId,
         'rows' => [
@@ -73,7 +76,7 @@ function meteringWorld(): array
                 'meter_reading_id' => $readingId, 'reviewer_user_id' => $personId, 'decision' => 'approved',
             ]),
             'meter_reconciliations' => (int) DB::table('meter_reconciliations')->insertGetId([
-                'building_id' => $buildingId, 'reading_period_id' => $periodId, 'main_meter_id' => $mainMeterId,
+                'building_id' => $buildingId, 'reading_period_id' => $reconciledId, 'main_meter_id' => $mainMeterId,
                 'main_consumption' => 100, 'submeter_total' => 96, 'variance' => 4,
             ]),
         ],
@@ -118,8 +121,8 @@ function newMeteringRow(string $table, array $world): array
         'meter_reading_revisions' => meteringRevisionRow($world['reading'], 2),
         'reading_approvals' => ['meter_reading_id' => $world['reading'], 'decision' => 'correction_requested', 'reason' => 'Blurred photo'],
         'meter_reconciliations' => [
-            'building_id' => $world['building'], 'reading_period_id' => $world['nextPeriod'], 'main_meter_id' => $world['mainMeter'],
-            'main_consumption' => 50, 'submeter_total' => 50, 'variance' => 0,
+            'building_id' => $world['building'], 'reading_period_id' => $world['unreconciledPeriod'], 'main_meter_id' => $world['mainMeter'],
+            'main_consumption' => 100, 'submeter_total' => 96, 'variance' => 4,
         ],
     };
 }

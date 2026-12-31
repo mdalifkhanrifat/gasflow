@@ -86,7 +86,7 @@ describe('the current user', function () {
 
         // Assert
         expect([$response->json('data.permissions'), $response->json('data.tenancy.organization.id')])->toBe([
-            ['building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'membership.view', 'meter.view', 'occupancy.view', 'organization.view', 'reading.view', 'reconciliation.view', 'role.view'],
+            ['building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'gas_supply.view', 'membership.view', 'meter.view', 'occupancy.view', 'organization.view', 'reading.view', 'reconciliation.view', 'role.view'],
             organizationPublicId($organizationId),
         ]);
     });
@@ -106,7 +106,7 @@ describe('the current user', function () {
         // Assert
         expect($permissions)->toBe([
             'building.view', 'building_membership.assign', 'building_membership.view', 'customer.manage', 'customer.view', 'flat.manage',
-            'flat.view', 'meter.manage', 'meter.view', 'meter_reading.approve', 'occupancy.manage', 'occupancy.view', 'organization.view',
+            'flat.view', 'gas_supply.record', 'gas_supply.view', 'meter.manage', 'meter.view', 'meter_reading.approve', 'occupancy.manage', 'occupancy.view', 'organization.view',
             'ownership.view', 'reading.submit', 'reading.view', 'reading_period.approve', 'reading_period.manage', 'reconciliation.review',
             'reconciliation.view', 'setup.manage', 'setup.view',
         ]);
@@ -141,7 +141,7 @@ describe('the current user', function () {
 
         // Assert
         expect([$response->json('data.platform_roles'), $response->json('data.permissions'), $response->json('data.tenancy.platform_switch')])
-            ->toBe([['platform.super_admin'], ['audit.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'membership.assign_role', 'membership.view', 'meter.view', 'occupancy.view', 'organization.view', 'ownership.view', 'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'reading.view', 'reconciliation.view', 'recycle_bin.view', 'role.view', 'setup.view', 'subscription.view'], true]);
+            ->toBe([['platform.super_admin'], ['audit.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'gas_supply.view', 'membership.assign_role', 'membership.view', 'meter.view', 'occupancy.view', 'organization.view', 'ownership.view', 'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch', 'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'reading.view', 'reconciliation.view', 'recycle_bin.view', 'role.view', 'setup.view', 'subscription.view'], true]);
     });
 
     it('leaves out a platform role that is switched off', function () {

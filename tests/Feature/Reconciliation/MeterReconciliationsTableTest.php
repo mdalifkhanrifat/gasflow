@@ -10,8 +10,7 @@ use Tests\Support\TestRecords;
 
 beforeEach(function () {
     $this->buildingId = TestRecords::building();
-    $this->periodId = TestRecords::readingPeriod($this->buildingId);
-    $this->mainMeterId = TestRecords::meter($this->buildingId, ['meter_type' => 'main']);
+    [$this->periodId, $this->mainMeterId] = TestRecords::reconcilablePeriod($this->buildingId);
 });
 
 /**
@@ -63,12 +62,12 @@ describe('meter reconciliations', function () {
 
         // Act & Assert
         expect(fn () => DB::table('meter_reconciliations')->insert(reconciliationRow($this)))
-            ->toThrow(QueryException::class, 'meter_reconciliations_building_id_reading_period_id_unique');
+            ->toThrow(QueryException::class, 'uq_meter_reconciliation_period');
     });
 
     it('refuse a reading period of another building', function () {
         // Arrange
-        $row = reconciliationRow($this, ['reading_period_id' => TestRecords::readingPeriod()]);
+        $row = reconciliationRow($this, ['reading_period_id' => TestRecords::approvedReadingPeriod()]);
 
         // Act & Assert
         expect(fn () => DB::table('meter_reconciliations')->insert($row))
@@ -106,7 +105,8 @@ describe('reconciliation checks', function () {
 
     it('accept a negative variance when the sub-meters read more', function () {
         // Arrange
-        $row = reconciliationRow($this, ['submeter_total' => 103, 'variance' => -3]);
+        [$periodId] = TestRecords::reconcilablePeriod($this->buildingId, 9, $this->mainMeterId, submeters: 103);
+        $row = reconciliationRow($this, ['reading_period_id' => $periodId, 'submeter_total' => 103, 'variance' => -3]);
 
         // Act
         $id = DB::table('meter_reconciliations')->insertGetId($row);
@@ -169,7 +169,7 @@ describe('reconciliation review', function () {
 
     it('refuse to start already decided', function () {
         // Arrange
-        $row = reconciliationRow($this, ['reading_period_id' => TestRecords::readingPeriod($this->buildingId, 11), 'status' => 'accepted']);
+        $row = reconciliationRow($this, ['reading_period_id' => TestRecords::reconcilablePeriod($this->buildingId, 11, $this->mainMeterId)[0], 'status' => 'accepted']);
 
         // Act & Assert
         expect(fn () => DB::table('meter_reconciliations')->insert($row))
@@ -187,7 +187,7 @@ describe('reconciliation review', function () {
 
     it('keep its numbers once decided', function () {
         // Arrange
-        DB::table('meter_reconciliations')->where('id', $this->id)->update(['status' => 'rejected']);
+        DB::table('meter_reconciliations')->where('id', $this->id)->update(['status' => 'rejected', 'resolution_note' => 'Read the main meter again']);
 
         // Act & Assert
         expect(fn () => DB::table('meter_reconciliations')->where('id', $this->id)

@@ -74,7 +74,6 @@ final class TenantWorld
         $occupancyId = TestRecords::occupancy($flatId, '2026-01-01');
         $customerId = (int) DB::table('flat_occupancies')->where('id', $occupancyId)->value('customer_id');
         $meterId = TestRecords::meter($buildingId);
-        $mainMeterId = TestRecords::meter($buildingId, ['meter_type' => 'main']);
         $meterAssignmentId = TestRecords::meterAssignment($meterId, $flatId, '2026-01-01');
         TestRecords::meterOccupancyAssignment($meterAssignmentId, $occupancyId, '2026-01-01');
         DB::table('meter_events')->insert(['meter_id' => $meterId, 'event_type' => 'installed', 'event_at' => now(), 'reading_at_event' => 0]);
@@ -87,13 +86,14 @@ final class TenantWorld
             'consumption' => 12, 'reason' => 'Photo shows 12, not 10', 'submitted_by' => $userId,
         ]);
         DB::table('reading_approvals')->insert(['meter_reading_id' => $readingId, 'reviewer_user_id' => $userId, 'decision' => 'approved']);
+        [$reconciledId, $mainMeterId] = TestRecords::reconcilablePeriod($buildingId, 8);
         DB::table('meter_reconciliations')->insert([
-            'building_id' => $buildingId, 'reading_period_id' => $periodId, 'main_meter_id' => $mainMeterId,
+            'building_id' => $buildingId, 'reading_period_id' => $reconciledId, 'main_meter_id' => $mainMeterId,
             'main_consumption' => 100, 'submeter_total' => 96, 'variance' => 4,
         ]);
 
-        // Gas supply and tariffs.
-        $assignmentId = TestRecords::vendorAssignment($buildingId, '2026-01-01');
+        // Gas supply and tariffs. The organization is its own gas vendor: receipts are seen by their vendor only (V7.58).
+        $assignmentId = TestRecords::vendorAssignment($buildingId, '2026-01-01', ['vendor_organization_id' => $organizationId]);
         $tariffId = TestRecords::approvedTariffVersion($assignmentId);
         TestRecords::chargeRule($buildingId);
         $supplyChangeId = TestRecords::supplyChange($tariffId, '2026-06-01');
