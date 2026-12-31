@@ -58,7 +58,7 @@ class FlatOccupancy extends Model
     /**
      * The meter billed to it now: one at most, as a flat has one meter.
      *
-     * @return HasOne<MeterHandover, $this>
+     * @return HasOne<MeterHandover, $this, MeterHandover|null>
      */
     public function openHandover(): HasOne
     {

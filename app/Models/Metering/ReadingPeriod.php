@@ -63,7 +63,7 @@ class ReadingPeriod extends Model
     /**
      * The one that waits or stands; a rejected one no longer counts.
      *
-     * @return HasOne<MeterReconciliation, $this>
+     * @return HasOne<MeterReconciliation, $this, MeterReconciliation|null>
      */
     public function reconciliation(): HasOne
     {
