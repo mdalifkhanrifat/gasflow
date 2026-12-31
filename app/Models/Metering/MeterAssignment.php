@@ -39,6 +39,8 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $consumption
  * @property string|null $reading_taken_at
  * @property bool $reading_has_photo
+ * @property string $last_reading with withLastReading(), as the next one
+ * @property string|null $rollover_max
  */
 class MeterAssignment extends Model
 {
@@ -121,5 +123,29 @@ class MeterAssignment extends Model
                 ->selectRaw("case when reading.id is null then 'missing' when reading.status = 'approved' then 'approved' else 'undecided' end as reading_state"),
             'meter_assignments',
         );
+    }
+
+    /**
+     * After withReadingOf(): the reading that one of the period follows, as
+     * SubmitReadings works it out today (Meter::lastKnownReading()), and the
+     * highest the meter shows before it starts again at 0.
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function withLastReading(Builder $query, ReadingPeriod $period): void
+    {
+        $today = now($period->building()->firstOrFail()->timezone)->toDateString();
+
+        $query->select('meter_assignments.*')
+            ->selectRaw(<<<'SQL'
+                round(coalesce(
+                    meter_assignments.previous_reading,
+                    (select point.reading from meter_reading_points(meter_assignments.meter_id) as point
+                      where point.point_on <= ?::date order by point.point_on desc limit 1),
+                    (select meters.initial_reading from meters where meters.id = meter_assignments.meter_id)
+                ), 6) as last_reading
+                SQL, [min($today, $period->readingDays()[1])])
+            ->selectRaw('(select meters.rollover_max from meters where meters.id = meter_assignments.meter_id) as rollover_max');
     }
 }

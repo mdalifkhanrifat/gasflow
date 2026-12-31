@@ -112,6 +112,23 @@ describe('the current user', function () {
         ]);
     });
 
+    it('says whether they take readings in any building, before one is chosen', function (?string $role, bool $takes) {
+        // Arrange
+        $user = User::factory()->create();
+        $organizationId = TestRecords::organization();
+        $membershipId = TestRecords::membership($organizationId, $user->id);
+        $role === null ?: TestRecords::buildingRole($membershipId, TestRecords::building($organizationId), $role);
+        useAppRole();
+
+        // Act
+        $response = test()->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $organizationId, 'building_id' => null]])
+            ->actingAs($user)->getJson('/api/v1/me');
+
+        // Assert
+        $response->assertOk()->assertJsonPath('data.takes_readings', $takes);
+        expect($response->json('data.permissions'))->not->toContain('reading.submit');
+    })->with(['a caretaker' => ['building.caretaker', true], 'a member without such a role' => [null, false]]);
+
     it('may do nothing without an organization context', function () {
         // Arrange
         $user = User::factory()->create();

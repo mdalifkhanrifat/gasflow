@@ -32,6 +32,7 @@ class CurrentUserController extends Controller
             $entitlements->codes(),
             $tenant,
             $twoFactor->appliesTo($user),
+            $tenant->organization() !== null && $permissions->holdsInAnyBuilding('reading.submit'),
         );
     }
 }

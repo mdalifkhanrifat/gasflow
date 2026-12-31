@@ -356,6 +356,26 @@ describe('the meters to read', function () {
         'by flat' => ['search=f-m-3', ['M-3']],
     ]);
 
+    it('come with the reading the next one follows', function (bool $rowLevelSecurity) {
+        // Arrange
+        $periodId = TestRecords::readingPeriod($this->buildingId, 11);
+        $earlierId = placedMeter($this->buildingId, 'M-1');
+        TestRecords::approvedMeterReading(TestRecords::readingPeriod($this->buildingId, 10), $earlierId, ['current_reading' => 40, 'consumption' => 40, 'reading_taken_at' => '2026-10-31 06:00:00+00']);
+        $newId = TestRecords::meter($this->buildingId, ['meter_number' => 'M-2', 'initial_reading' => 7, 'rollover_max' => 9999]);
+        TestRecords::meterAssignment($newId, TestRecords::flat($this->buildingId, ['code' => 'F-M-2']), '2026-01-01');
+        $readId = placedMeter($this->buildingId, 'M-3');
+        TestRecords::meterReading($periodId, $readId, ['previous_reading' => 5, 'current_reading' => 15, 'consumption' => 10]);
+        workOnPeriodsAs('building.caretaker', $this->organizationId, $this->buildingId, $rowLevelSecurity);
+
+        // Act
+        $response = test()->getJson("{$this->url}/{$periodId}/meters");
+
+        // Assert
+        expect($response->assertOk()->json('data.*.last_reading'))->toBe(['40.000000', '7.000000', '5.000000'])
+            ->and((float) $response->json('data.1.rollover_max'))->toBe(9999.0)
+            ->and($response->json('data.0.rollover_max'))->toBeNull();
+    })->with('reading period layers');
+
     it('are counted on the period', function () {
         // Arrange
         $periodId = TestRecords::readingPeriod($this->buildingId);
@@ -408,6 +428,18 @@ describe('who reaches the periods', function () {
             $response->assertNotFound();
         }
     })->with('reading period layers');
+
+    it('says on which days the meters are read', function () {
+        // Arrange
+        $periodId = TestRecords::readingPeriod($this->buildingId, 10);
+        workOnPeriodsAs('building.caretaker', $this->organizationId, $this->buildingId);
+
+        // Act
+        $response = test()->getJson("{$this->url}/{$periodId}");
+
+        // Assert
+        $response->assertOk()->assertJsonPath('data.reading_days', ['first' => '2026-10-26', 'last' => '2026-11-07']);
+    });
 
     it('does not find a period of another building', function () {
         // Arrange

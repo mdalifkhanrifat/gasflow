@@ -36,6 +36,7 @@ class CurrentUserResource extends JsonResource
         private readonly array $features,
         private readonly TenantContext $tenant,
         private readonly bool $mfaRequired,
+        private readonly bool $takesReadings,
     ) {
         parent::__construct($user);
     }
@@ -61,6 +62,8 @@ class CurrentUserResource extends JsonResource
             'platform_roles' => $this->platformRoles,
             'permissions' => $this->permissions,
             'features' => $this->features,
+            // In any building, so a caretaker finds the way before choosing one.
+            'takes_readings' => $this->takesReadings,
             'tenancy' => new TenantContextResource($this->tenant),
         ];
     }

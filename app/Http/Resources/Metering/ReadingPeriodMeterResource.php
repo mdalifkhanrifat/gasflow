@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Date;
 
 /**
  * A meter to read in a period, with its reading there (loaded
- * withReadingOf()). A meter removed or replaced since takes no reading any
+ * withReadingOf()) and what it is compared with (withLastReading()). A meter removed or replaced since takes no reading any
  * more and stays missing.
  *
  * @mixin MeterAssignment
@@ -26,6 +26,8 @@ class ReadingPeriodMeterResource extends JsonResource
             'meter' => ['id' => $this->meter_id, 'meter_number' => $this->meter_number, 'meter_type' => $this->meter_type, 'status' => $this->meter_status],
             'flat' => $this->flat_id === null ? null : ['id' => $this->flat_id, 'code' => $this->flat_code],
             'state' => $this->reading_state,
+            'last_reading' => $this->last_reading,
+            'rollover_max' => $this->rollover_max,
             'reading' => $this->reading_id === null ? null : [
                 'id' => $this->reading_id,
                 'status' => $this->reading_status,

@@ -18,6 +18,6 @@ class ReadingPeriodMeterController extends Controller
     {
         $found = Building::allowing('viewReadings', $building)->readingPeriods()->live()->findOrFail($period);
 
-        return ReadingPeriodMeterResource::collection($request->paginate($found->placements()));
+        return ReadingPeriodMeterResource::collection($request->paginate($found->placements()->withLastReading($found)));
     }
 }
