@@ -2,6 +2,7 @@
 import { Bell, LogOut, Menu, Moon, Sun } from '@lucide/vue';
 import { computed, useId, useTemplateRef } from 'vue';
 import { useRouter } from 'vue-router';
+import ConfirmDialog from '@/components/app/forms/ConfirmDialog.vue';
 import AdminAppearance from '@/components/app/navigation/AdminAppearance.vue';
 import InstallAppButton from '@/components/app/navigation/InstallAppButton.vue';
 import LanguageSwitcher from '@/components/app/navigation/LanguageSwitcher.vue';
@@ -9,7 +10,9 @@ import WorkspaceSwitcher from '@/components/app/navigation/WorkspaceSwitcher.vue
 import { useAuth } from '@/composables/useAuth';
 import { useLocale } from '@/composables/useLocale';
 import { useTheme } from '@/composables/useTheme';
-import { initialsOf } from '@/lib/format';
+import { useToast } from '@/composables/useToast';
+import { useUnsent } from '@/composables/useUnsent';
+import { formatNumber, initialsOf } from '@/lib/format';
 
 defineProps<{
     pageLabel: string;
@@ -17,7 +20,10 @@ defineProps<{
     mobileOpen: boolean;
 }>();
 const emit = defineEmits<{ toggleDesktop: []; openMobile: [] }>();
-const { t } = useLocale();
+const { t, locale } = useLocale();
+const { notify } = useToast();
+const { unsent } = useUnsent();
+const confirm = useTemplateRef('confirm');
 const { isDark, setPreference } = useTheme();
 const { currentUser, signOut } = useAuth();
 const router = useRouter();
@@ -25,7 +31,27 @@ const initials = computed(() => initialsOf(currentUser.value?.user.name));
 
 async function leave(): Promise<void> {
     profile.value?.hidePopover();
-    await signOut().catch(() => undefined);
+    // Readings not sent yet stay on this phone, for this user only.
+    if (
+        unsent.value.length &&
+        !(await confirm.value?.ask({
+            title: t('auth.sign_out_unsent'),
+            message: t('auth.sign_out_unsent_message').replace(
+                '{count}',
+                formatNumber(unsent.value.length, locale.value),
+            ),
+            confirm: t('auth.sign_out'),
+            danger: true,
+        }))
+    ) {
+        return;
+    }
+    try {
+        await signOut();
+    } catch {
+        notify(t('auth.sign_out_offline'), 'warning');
+        return;
+    }
     await router.push({ name: 'sign-in' });
 }
 const notificationsId = useId();
@@ -170,5 +196,6 @@ defineExpose({ openProfile });
                 {{ t('auth.sign_out') }}
             </button>
         </div>
+        <ConfirmDialog ref="confirm" title-id="sign-out-title" />
     </header>
 </template>

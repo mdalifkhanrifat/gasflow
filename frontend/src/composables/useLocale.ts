@@ -13,6 +13,7 @@ const dictionaries: Record<Locale, Record<MessageKey, string>> = {
 };
 const locale = ref<Locale>('bn');
 let selectionRevision = 0;
+const storageKey = 'gasflow.locale';
 
 watch(locale, (value) => {
     document.documentElement.lang = value;
@@ -33,6 +34,20 @@ function applyResponse(payload: unknown): void {
     }
 
     locale.value = selected;
+    try {
+        localStorage.setItem(storageKey, selected);
+    } catch {
+        // Only a start without a connection needs it.
+    }
+}
+
+function storedLocale(): Locale | undefined {
+    try {
+        const stored = localStorage.getItem(storageKey);
+        return locales.find((option) => option === stored);
+    } catch {
+        return undefined;
+    }
 }
 
 export async function restoreLocale(): Promise<void> {
@@ -43,7 +58,10 @@ export async function restoreLocale(): Promise<void> {
             applyResponse(payload);
         }
     } catch {
-        // Use the default locale if the API is unavailable.
+        // The last one used here, else the default, without the API.
+        if (revision === selectionRevision) {
+            locale.value = storedLocale() ?? locale.value;
+        }
     }
 }
 

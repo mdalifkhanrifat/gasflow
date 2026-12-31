@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Undo2 } from '@lucide/vue';
 import { onMounted, watch } from 'vue';
+import { ConnectionError } from '@/api/client';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { useLocale } from '@/composables/useLocale';
 import { useToast } from '@/composables/useToast';
@@ -31,11 +32,18 @@ async function run(action: () => Promise<void>): Promise<void> {
     }
 }
 
-onMounted(() => run(loadBuildings));
-watch(
-    () => organization.value?.id,
-    () => run(loadBuildings),
-);
+// Without a connection the banner says so already.
+const load = () =>
+    run(() =>
+        loadBuildings().catch((error: unknown) => {
+            if (!(error instanceof ConnectionError)) {
+                throw error;
+            }
+        }),
+    );
+
+onMounted(load);
+watch(() => organization.value?.id, load);
 </script>
 
 <template>

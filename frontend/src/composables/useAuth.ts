@@ -1,5 +1,12 @@
 import { computed, readonly, ref, shallowRef } from 'vue';
-import { ApiError, readJson, useDeviceId, writeJson } from '@/api/client';
+import {
+    ApiError,
+    ConnectionError,
+    readJson,
+    useDeviceId,
+    writeJson,
+} from '@/api/client';
+import { forgetWork, rememberedUser, rememberUser } from '@/lib/phoneWork';
 
 export interface OrganizationRef {
     id: string;
@@ -46,8 +53,12 @@ export interface CurrentUser {
 type AuthStatus = 'unknown' | 'guest' | 'signed-in';
 
 const deviceKey = 'gasflow.device_id';
+const patience = 8000;
 const current = shallowRef<CurrentUser | null>(null);
 const status = ref<AuthStatus>('unknown');
+// The server could not be asked: this is who was signed in on this phone, and
+// only taking readings works (lib/phoneWork.ts).
+const fromPhone = ref(false);
 let loading: Promise<void> | null = null;
 
 function storedDeviceId(): string | null {
@@ -85,14 +96,42 @@ function isCurrentUser(payload: unknown): payload is { data: CurrentUser } {
     );
 }
 
+// A weak connection may leave a request without an answer for minutes. Where
+// the phone knows the user it does not wait for that.
+async function askWhoIsIn(): Promise<unknown> {
+    const known =
+        status.value === 'unknown' || fromPhone.value
+            ? await rememberedUser().catch(() => undefined)
+            : undefined;
+    try {
+        return await readJson(
+            '/api/v1/me',
+            known && AbortSignal.timeout(patience),
+        );
+    } catch (error) {
+        if (
+            known &&
+            status.value === 'unknown' &&
+            !(error instanceof ApiError)
+        ) {
+            current.value = known;
+            status.value = 'signed-in';
+            fromPhone.value = true;
+        }
+        throw error;
+    }
+}
+
 export async function loadCurrentUser(): Promise<void> {
     try {
-        const payload = await readJson('/api/v1/me');
+        const payload = await askWhoIsIn();
         if (!isCurrentUser(payload)) {
             throw new Error('Invalid current user response');
         }
         current.value = payload.data;
         status.value = 'signed-in';
+        fromPhone.value = false;
+        void rememberUser(payload.data).catch(() => undefined);
     } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
             forgetCurrentUser();
@@ -108,13 +147,18 @@ export async function loadCurrentUser(): Promise<void> {
 export async function ensureCurrentUser(): Promise<void> {
     if (status.value === 'unknown') {
         loading ??= loadCurrentUser();
-        await loading;
+        await loading.catch((error: unknown) => {
+            if (!fromPhone.value) {
+                throw error;
+            }
+        });
     }
 }
 
 export function forgetCurrentUser(): void {
     current.value = null;
     status.value = 'guest';
+    fromPhone.value = false;
 }
 
 function platformOfThisDevice(): 'web' | 'android' | 'ios' | 'desktop' {
@@ -185,18 +229,25 @@ export async function passTwoFactorChallenge(
     await afterSignIn();
 }
 
+// Without a connection the server would keep them signed in, so then they
+// stay so here too and it fails.
 export async function signOut(): Promise<void> {
     try {
         await writeJson('/api/v1/auth/logout', {}, 'POST');
-    } finally {
-        forgetCurrentUser();
+    } catch (error) {
+        if (error instanceof ConnectionError) {
+            throw error;
+        }
     }
+    forgetCurrentUser();
+    await forgetWork().catch(() => undefined);
 }
 
 export function useAuth() {
     return {
         currentUser: readonly(current),
         status: readonly(status),
+        fromPhone: readonly(fromPhone),
         isSignedIn: computed(() => status.value === 'signed-in'),
         needsTwoFactor: computed(
             () =>

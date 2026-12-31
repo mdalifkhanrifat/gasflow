@@ -46,10 +46,16 @@ export function useWorkspace() {
             buildings.value = [];
             return;
         }
-        const payload = (await readJson('/api/v1/tenancy/buildings')) as {
-            data?: BuildingRef[];
-        };
-        buildings.value = payload.data ?? [];
+        try {
+            const payload = (await readJson('/api/v1/tenancy/buildings')) as {
+                data?: BuildingRef[];
+            };
+            buildings.value = payload.data ?? [];
+        } catch (error) {
+            // Asked again next time.
+            buildingsFor = undefined;
+            throw error;
+        }
     }
 
     async function refresh(): Promise<void> {

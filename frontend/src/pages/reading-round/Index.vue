@@ -1,42 +1,64 @@
 <script setup lang="ts">
 import { ArrowLeft, ChevronRight } from '@lucide/vue';
-import { computed, nextTick, ref, watchEffect } from 'vue';
-import { readJson } from '@/api/client';
+import {
+    computed,
+    nextTick,
+    onUnmounted,
+    ref,
+    shallowRef,
+    watch,
+    watchEffect,
+} from 'vue';
+import { ApiError, assumeClock } from '@/api/client';
 import PageHeading from '@/components/app/PageHeading.vue';
 import StatePanel from '@/components/app/feedback/StatePanel.vue';
 import StatusBadge from '@/components/app/StatusBadge.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import UiInput from '@/components/ui/UiInput.vue';
+import { useAuth } from '@/composables/useAuth';
 import { useCan } from '@/composables/useCan';
 import { useLocale } from '@/composables/useLocale';
+import { useOnlineStatus } from '@/composables/useOnlineStatus';
+import { useStatusCatalogue } from '@/composables/useStatusCatalogue';
 import { useToast } from '@/composables/useToast';
+import { useUnsent } from '@/composables/useUnsent';
 import { useWorkspace } from '@/composables/useWorkspace';
 import AppShell from '@/layouts/AppShell.vue';
-import { formatDate, formatNumber } from '@/lib/format';
-import { type Building, buildingsUrl } from '../buildings/buildings';
-import { dayIn } from '../meters/meters';
+import { formatDate, formatDateTime, formatNumber } from '@/lib/format';
 import {
-    type PeriodMeter,
-    periodName,
-    periodsUrl,
-    type Reading,
-    type ReadingPeriod,
-} from '../readings/readings';
+    keepRound,
+    keptRound,
+    type Round,
+    type RoundMeter,
+    type Unsent,
+    withTaken,
+} from '@/lib/phoneWork';
+import { periodName, type Reading } from '../readings/readings';
 import MeterForm from './MeterForm.vue';
-import { allMeters, collectingPeriod, isOpen, isReturned } from './round';
+import { fetchRound, isOpen, isReadToday, isReturned } from './round';
+import UnsentList from './UnsentList.vue';
 
 // Taking the readings of a building on a phone, one meter after another
-// (D80-7H). It works in the building of the workspace and asks for one first;
-// choosing one loads the page again (App.vue keys it by the workspace).
+// (D80-7H), with a connection or without: the meters as last seen show at
+// once and again when the server answers. It works in the building of the
+// workspace and asks for one first; choosing one loads the page again
+// (App.vue keys it by the workspace).
 const { t, locale } = useLocale();
 const { can } = useCan();
 const { notify } = useToast();
-const { building, buildings, loadBuildings, chooseBuilding } = useWorkspace();
-const state = ref<'loading' | 'error' | 'ready'>('loading');
-const record = ref<Building>();
-const period = ref<ReadingPeriod>();
-const meters = ref<PeriodMeter[]>([]);
-const current = ref<PeriodMeter>();
+const { currentUser } = useAuth();
+const { online } = useOnlineStatus();
+const { catalogue } = useStatusCatalogue();
+const { organization, building, buildings, loadBuildings, chooseBuilding } =
+    useWorkspace();
+const { unsent, send, hold, onTaken } = useUnsent();
+const state = ref<'loading' | 'error' | 'offline' | 'ready'>('loading');
+const round = shallowRef<Round>();
+// The server did not answer: the meters are those last seen.
+const stale = ref(false);
+const currentId = ref<number>();
+// The meters after the current one, then those skipped before it.
+const following = ref<number[]>([]);
 const search = ref('');
 // Said above the next meter: a toast would lie over the buttons of a small phone.
 const lastSaved = ref('');
@@ -58,69 +80,127 @@ async function choose(id: string): Promise<void> {
 
 const allowed = computed(() => can('reading.submit'));
 
-async function load(): Promise<void> {
-    state.value = 'loading';
+// What the server took while a list was on its way, which may not have it.
+let taken: [Unsent, Reading?][] = [];
+let loading = false;
+
+async function readRound(user: string, id: string): Promise<void> {
+    if (!round.value) {
+        const last = await keptRound(user, id).catch(() => undefined);
+        if (last) {
+            assumeClock(last.clock);
+            round.value = last;
+            state.value = 'ready';
+        }
+    }
+    taken = [];
     try {
-        await loadBuildings();
-        if (!building.value) {
+        const found = await fetchRound(user, id);
+        round.value =
+            found &&
+            taken.reduce(
+                (all, [item, reading]) => withTaken(all, item, reading),
+                found,
+            );
+        if (round.value) {
+            void keepRound(round.value).catch(() => undefined);
+        }
+        stale.value = false;
+        state.value = 'ready';
+    } catch (error) {
+        const answered = error instanceof ApiError && error.status < 500;
+        if (answered || !round.value) {
+            throw error;
+        }
+        stale.value = true;
+    }
+}
+
+async function load(): Promise<void> {
+    if (loading) {
+        return;
+    }
+    loading = true;
+    if (state.value !== 'ready') {
+        state.value = 'loading';
+    }
+    try {
+        const id = building.value?.id;
+        const user = currentUser.value?.user.id;
+        if (!id) {
+            await loadBuildings();
             if (buildings.value.length === 1) {
                 await chooseBuilding(buildings.value[0]?.id ?? '');
             }
-        } else if (allowed.value) {
-            const id = building.value.id;
-            const [answer, found] = await Promise.all([
-                readJson(`${buildingsUrl}/${id}`),
-                collectingPeriod(id),
-            ]);
-            record.value = (answer as { data: Building }).data;
-            meters.value = found
-                ? await allMeters(`${periodsUrl(id)}/${found.id}`)
-                : [];
-            period.value = found;
+            state.value = 'ready';
+        } else {
+            void loadBuildings().catch(() => undefined);
+            if (user && allowed.value) {
+                await readRound(user, id);
+            } else {
+                state.value = 'ready';
+            }
         }
-        state.value = 'ready';
-    } catch {
-        state.value = 'error';
+    } catch (error) {
+        state.value = error instanceof ApiError ? 'error' : 'offline';
+    } finally {
+        loading = false;
     }
 }
 void load();
+watch(online, (now) => now && void load());
 
-const url = computed(
-    () => `${periodsUrl(building.value?.id ?? '')}/${period.value?.id}`,
-);
-const inDays = computed(() => {
-    const days = period.value?.reading_days;
-    const today = dayIn(record.value?.timezone ?? 'Asia/Dhaka');
-    return !!days && today >= days.first && today <= days.last;
+const stop = onTaken((item, reading) => {
+    taken.push([item, reading]);
+    if (round.value) {
+        round.value = withTaken(round.value, item, reading);
+    }
 });
-const days = computed(() =>
-    t('round.days')
-        .replace(
-            '{first}',
-            formatDate(
-                period.value?.reading_days.first ?? '',
-                locale.value,
-                true,
-            ),
-        )
-        .replace(
-            '{last}',
-            formatDate(
-                period.value?.reading_days.last ?? '',
-                locale.value,
-                true,
-            ),
+onUnmounted(() => {
+    stop();
+    hold();
+});
+
+const meters = computed(() => round.value?.meters ?? []);
+const inDays = computed(() => !!round.value && isReadToday(round.value));
+const days = computed(() => {
+    const { first = '', last = '' } = round.value?.period.reading_days ?? {};
+    return t('round.days')
+        .replace('{first}', formatDate(first, locale.value, true))
+        .replace('{last}', formatDate(last, locale.value, true));
+});
+
+// What waits on this phone, by meter.
+const waiting = computed(
+    () =>
+        new Map(
+            unsent.value
+                .filter(
+                    (item) =>
+                        item.building.id === round.value?.building.id &&
+                        item.period === round.value.period.id,
+                )
+                .map((item) => [item.placement, item]),
         ),
 );
+const asks = (item: RoundMeter): boolean =>
+    isOpen(item) && !waiting.value.has(item.placement_id);
 
 // What was sent back comes first, then by flat.
 const open = computed(() => [
-    ...meters.value.filter((item) => isOpen(item) && isReturned(item)),
-    ...meters.value.filter((item) => isOpen(item) && !isReturned(item)),
+    ...meters.value.filter((item) => asks(item) && isReturned(item)),
+    ...meters.value.filter((item) => asks(item) && !isReturned(item)),
 ]);
 const read = computed(
     () =>
-        meters.value.filter((item) => item.reading && !isReturned(item)).length,
+        meters.value.filter(
+            (item) =>
+                waiting.value.has(item.placement_id) ||
+                (item.reading && !isReturned(item)),
+        ).length,
+);
+const refused = computed(
+    () => unsent.value.filter((item) => item.refusal).length,
 );
 const progress = computed(() =>
     t('round.progress')
@@ -130,47 +210,64 @@ const progress = computed(() =>
 
 const groups = computed(() => {
     const wanted = search.value.trim().toLowerCase();
-    const found = meters.value.filter((item) =>
-        [item.meter.meter_number, item.flat?.code ?? ''].some((text) =>
-            text.toLowerCase().includes(wanted),
-        ),
+    const found = meters.value.filter(
+        (item) =>
+            !waiting.value.has(item.placement_id) &&
+            [item.meter.meter_number, item.flat?.code ?? ''].some((text) =>
+                text.toLowerCase().includes(wanted),
+            ),
     );
     return (
         [
             ['returned', (item) => isOpen(item) && isReturned(item)],
             ['todo', (item) => isOpen(item) && !isReturned(item)],
             ['done', (item) => !isOpen(item)],
-        ] as ['returned' | 'todo' | 'done', (item: PeriodMeter) => boolean][]
+        ] as ['returned' | 'todo' | 'done', (item: RoundMeter) => boolean][]
     )
         .map(([key, belongs]) => ({ key, items: found.filter(belongs) }))
         .filter(({ items }) => items.length);
 });
 
-// The one after it in the list, around to those skipped before.
-function after(item: PeriodMeter): PeriodMeter | undefined {
-    const at = open.value.indexOf(item);
-    return [...open.value.slice(at + 1), ...open.value.slice(0, at)][0];
-}
+const current = computed(() =>
+    meters.value.find((item) => item.placement_id === currentId.value),
+);
+const next = computed(() =>
+    following.value.find(
+        (id) =>
+            id !== currentId.value &&
+            open.value.some((item) => item.placement_id === id),
+    ),
+);
 
-async function show(item: PeriodMeter | undefined): Promise<void> {
-    current.value = item;
+async function show(id: number | undefined): Promise<void> {
+    const ids = open.value.map((item) => item.placement_id);
+    const at = id === undefined ? -1 : ids.indexOf(id);
+    following.value = [...ids.slice(at + 1), ...ids.slice(0, Math.max(at, 0))];
+    currentId.value = id;
+    // What is open here is not sent meanwhile.
+    hold(id === undefined ? undefined : waiting.value.get(id)?.id);
+    void send();
     await nextTick();
     window.scrollTo({ top: 0 });
 }
 
-function saved(reading: Reading, withPhoto: boolean): void {
+const canChange = (item: Unsent): boolean =>
+    waiting.value.get(item.placement)?.id === item.id &&
+    meters.value.some(
+        (meter) =>
+            meter.placement_id === item.placement &&
+            (item.sent !== null || (inDays.value && isOpen(meter))),
+    );
+
+function saved(where: 'server' | 'phone'): void {
     const item = current.value;
     if (!item) {
         return;
     }
-    const next = after(item);
-    item.reading = { ...reading, has_photo: withPhoto || !!reading.photo };
-    item.state = 'undecided';
-    lastSaved.value = t('round.saved').replace(
-        '{meter}',
-        item.flat?.code ?? item.meter.meter_number,
-    );
-    void show(next);
+    lastSaved.value = t(
+        where === 'server' ? 'round.saved' : 'round.saved_here',
+    ).replace('{meter}', item.flat?.code ?? item.meter.meter_number);
+    void show(next.value);
 }
 </script>
 
@@ -199,9 +296,36 @@ function saved(reading: Reading, withPhoto: boolean): void {
                 </NativeSelect>
             </label>
 
+            <p
+                v-else-if="!current && building"
+                class="font-medium break-words text-ink"
+            >
+                {{ building.name }}
+            </p>
+
+            <p v-if="!online" role="status" class="text-sm text-warning">
+                {{ t('round.offline') }}
+            </p>
             <p role="status" class="text-sm text-success empty:hidden">
                 {{ lastSaved }}
             </p>
+            <p
+                v-if="current && refused"
+                role="status"
+                class="text-sm text-danger"
+            >
+                {{
+                    t('round.refused').replace(
+                        '{count}',
+                        formatNumber(refused, locale),
+                    )
+                }}
+            </p>
+            <UnsentList
+                v-if="!current"
+                :can-change="canChange"
+                @change="(item) => show(item.placement)"
+            />
 
             <StatePanel
                 v-if="state === 'loading'"
@@ -212,6 +336,15 @@ function saved(reading: Reading, withPhoto: boolean): void {
                 v-else-if="state === 'error'"
                 state="error"
                 :title="t('module.load_failed')"
+            >
+                <button type="button" class="ui-button" @click="load">
+                    {{ t('module.retry') }}
+                </button>
+            </StatePanel>
+            <StatePanel
+                v-else-if="state === 'offline'"
+                state="empty"
+                :title="t('round.needs_connection')"
             >
                 <button type="button" class="ui-button" @click="load">
                     {{ t('module.retry') }}
@@ -230,11 +363,11 @@ function saved(reading: Reading, withPhoto: boolean): void {
                 :title="t('round.not_here')"
             />
             <StatePanel
-                v-else-if="!period"
+                v-else-if="!round"
                 state="empty"
                 :title="t('round.no_period')"
             />
-            <template v-else-if="current">
+            <template v-else-if="current && organization">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <button
                         type="button"
@@ -248,19 +381,29 @@ function saved(reading: Reading, withPhoto: boolean): void {
                 </div>
                 <MeterForm
                     :key="current.placement_id"
-                    :url="url"
+                    :round="round"
+                    :organization="organization.id"
                     :item="current"
-                    :has-next="open.length > 1"
+                    :waiting="waiting.get(current.placement_id)"
+                    :has-next="next !== undefined"
                     @saved="saved"
-                    @skip="show(after(current))"
+                    @skip="show(next)"
                 />
             </template>
             <template v-else>
                 <div class="grid gap-1">
                     <p class="text-sm font-semibold text-ink">
-                        {{ periodName(period, locale) }}
+                        {{ periodName(round.period, locale) }}
                     </p>
                     <p class="text-sm text-ink-muted">{{ days }}</p>
+                    <p v-if="stale" class="text-sm text-ink-muted">
+                        {{
+                            t('round.seen_at').replace(
+                                '{time}',
+                                formatDateTime(round.seen_at, locale),
+                            )
+                        }}
+                    </p>
                     <p class="text-sm text-ink">
                         {{
                             meters.length && !open.length
@@ -309,7 +452,11 @@ function saved(reading: Reading, withPhoto: boolean): void {
                                         : undefined
                                 "
                                 class="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left"
-                                @click="isOpen(item) && inDays && show(item)"
+                                @click="
+                                    isOpen(item) &&
+                                    inDays &&
+                                    show(item.placement_id)
+                                "
                             >
                                 <span class="min-w-0 grow">
                                     <span
@@ -343,6 +490,7 @@ function saved(reading: Reading, withPhoto: boolean): void {
                                         }}
                                     </span>
                                     <StatusBadge
+                                        v-if="catalogue.meter_readings"
                                         entity="meter_readings"
                                         :value="item.reading.status"
                                     />

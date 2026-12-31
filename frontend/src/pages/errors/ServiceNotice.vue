@@ -26,6 +26,12 @@ const statuses = {
         title: 'service.error_title',
         description: 'service.error_description',
     },
+    // Its own page rather than an error: it has no code.
+    offline: {
+        code: '',
+        title: 'service.offline_title',
+        description: 'service.offline_description',
+    },
     maintenance: {
         code: '503',
         title: 'service.maintenance_title',
@@ -50,7 +56,9 @@ const title = computed(() => props.heading ?? t(status.value.title));
 const pageTitle = useTemplateRef('pageTitle');
 
 watchEffect(() => {
-    document.title = status.value.code + ' · ' + title.value + ' - GasFlow';
+    document.title =
+        [status.value.code, title.value].filter(Boolean).join(' · ') +
+        ' - GasFlow';
 });
 
 watch(
@@ -109,9 +117,11 @@ function retry(): void {
                 }"
                 aria-hidden="true"
             >
-                <span v-if="mode !== 'maintenance'" class="service-code">{{
-                    status.code
-                }}</span>
+                <span
+                    v-if="status.code && mode !== 'maintenance'"
+                    class="service-code"
+                    >{{ status.code }}</span
+                >
                 <img
                     :src="mode === 'maintenance' ? maintenance : interrupted"
                     alt=""
@@ -126,7 +136,9 @@ function retry(): void {
                 class="service-heading font-semibold outline-none"
                 :class="{ 'service-heading-accent': mode === 'maintenance' }"
             >
-                <span class="sr-only">{{ status.code }}. </span>{{ title }}
+                <span v-if="status.code" class="sr-only"
+                    >{{ status.code }}. </span
+                >{{ title }}
             </h1>
             <p class="service-description mt-3 max-w-md leading-relaxed">
                 {{ description ?? t(status.description) }}
@@ -142,7 +154,7 @@ function retry(): void {
                     {{ t('service.back') }}
                 </button>
                 <button
-                    v-if="mode === 'error'"
+                    v-if="mode === 'error' || mode === 'offline'"
                     type="button"
                     class="service-retry-button ui-button"
                     @click="retry"

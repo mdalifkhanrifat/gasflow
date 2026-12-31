@@ -18,6 +18,7 @@ onErrorCaptured((error) => {
     navigationFailure.value = {
         retryHref: router.resolve(router.currentRoute.value.fullPath).href,
         resumeCurrentPage: false,
+        offline: false,
     };
     return false;
 });
@@ -26,7 +27,7 @@ onErrorCaptured((error) => {
 <template>
     <ServiceNotice
         v-if="navigationFailure"
-        mode="error"
+        :mode="navigationFailure.offline ? 'offline' : 'error'"
         :retry-href="navigationFailure.retryHref"
         :resume-current-page="navigationFailure.resumeCurrentPage"
         @resume="navigationFailure = undefined"

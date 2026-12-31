@@ -1259,9 +1259,23 @@ is.
 
 `/read` (`pages/reading-round/`, Phase 7H) takes the readings on a phone:
 `Index.vue` asks for the building, lists its meters in the collecting period
-(what was sent back first) and goes from one to the next; `MeterForm.vue` sends
-one reading with its photo; `round.ts` holds the calls. Its menu entry shows
-for whoever submits readings in any building (`takes_readings` of `/me`).
+(what was sent back first) and goes from one to the next; `MeterForm.vue` writes
+one reading down with its photo; `UnsentList.vue` shows what the server does not
+have yet; `round.ts` holds the calls. Its menu entry shows for whoever submits
+readings in any building (`takes_readings` of `/me`).
+
+It works without a connection. `lib/phoneStore.ts` is the IndexedDB and
+`lib/phoneWork.ts` what is in it, only for whoever takes readings: who is signed
+in, the meters of the building as last seen (both until signing out or the last
+reading day; no names of residents, no bills), and the readings not sent yet.
+`composables/useUnsent.ts` sends those one after another (the reading, then its
+photo) with the key they were written down with: after saving, when the
+connection returns, when the app opens and every minute. One the server refuses
+stays with the reason until the user changes or deletes it; signing out warns
+and keeps them for their own user. A start without the server takes the user
+from the phone (`fromPhone` of `useAuth()`): the router then opens `/read` and
+says of any other page that it needs a connection (`ConnectionError` of
+`api/client.ts`). `serverTime()` corrects a wrong phone clock.
 `lib/shrinkPhoto.ts` makes a photo as small as the server keeps it, and the
 class `touch-page` gives controls the size of a thumb.
 
@@ -1429,9 +1443,9 @@ The app installs as a PWA. `frontend/public/manifest.webmanifest` and
 static; their colors match `--surface` and `--background`. `vite-plugin-pwa`
 builds `sw.js` in production builds only: it precaches the built files and
 answers page loads with `index.html`, while `/api`, `/sanctum` and `/up` always
-go to the network, so no record, invoice or balance is stored on the device.
-Add a runtime cache only for data the design allows offline (Phase 7 reading
-drafts use IndexedDB, not the service worker). nginx serves `sw.js` and the
+go to the network, so no invoice or balance is stored on the device. Add a
+runtime cache only for data the design allows offline (`/read` keeps its work in
+IndexedDB, not in the service worker). nginx serves `sw.js` and the
 manifest with `no-cache`. `composables/useServiceWorker.ts` registers it; a new
 version waits for the user's "Reload" toast. `useOnlineStatus` drives the
 offline banner, and `useInstallPrompt` with `InstallAppButton` offers the

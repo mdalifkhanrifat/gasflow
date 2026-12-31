@@ -4,10 +4,11 @@ import {
     createWebHistory,
     type RouteLocationRaw,
 } from 'vue-router';
-import { onApiFailure } from '@/api/client';
+import { ConnectionError, onApiFailure } from '@/api/client';
 import {
     ensureCurrentUser,
     forgetCurrentUser,
+    loadCurrentUser,
     useAuth,
 } from '@/composables/useAuth';
 import { useCan } from '@/composables/useCan';
@@ -34,6 +35,8 @@ declare module 'vue-router' {
 export const navigationFailure = shallowRef<{
     retryHref: string;
     resumeCurrentPage: boolean;
+    // It needs the connection there is not: nothing went wrong.
+    offline: boolean;
 }>();
 
 const router = createRouter({
@@ -463,7 +466,20 @@ router.beforeEach(async (to) => {
     }
 
     await ensureCurrentUser();
-    const { isSignedIn, needsTwoFactor } = useAuth();
+    const { fromPhone, isSignedIn, needsTwoFactor } = useAuth();
+
+    // Known from the phone only: taking readings works, the rest needs the
+    // server, which may answer by now.
+    if (fromPhone.value && to.name !== 'reading-round') {
+        try {
+            await loadCurrentUser();
+        } catch (error) {
+            if (to.meta.guestOnly || to.name === 'platform-dashboard') {
+                return { name: 'reading-round' };
+            }
+            throw error;
+        }
+    }
 
     if (to.meta.guestOnly) {
         return isSignedIn.value ? afterSignInTarget(to.query.redirect) : true;
@@ -534,10 +550,14 @@ onApiFailure((error) => {
 });
 
 router.onError((error, to, from) => {
-    console.error(error);
+    const offline = error instanceof ConnectionError || !navigator.onLine;
+    if (!offline) {
+        console.error(error);
+    }
     navigationFailure.value = {
         retryHref: router.resolve(to.fullPath).href,
         resumeCurrentPage: !!from.name && !from.meta.statusScreen,
+        offline,
     };
 });
 

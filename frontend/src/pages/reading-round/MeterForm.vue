@@ -1,45 +1,48 @@
 <script setup lang="ts">
 import { Camera } from '@lucide/vue';
 import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
-import { ApiError, ApiValidationError, readJson } from '@/api/client';
 import FormField from '@/components/app/forms/FormField.vue';
 import UiInput from '@/components/ui/UiInput.vue';
 import { useLocale } from '@/composables/useLocale';
+import { useUnsent } from '@/composables/useUnsent';
 import { formatNumber } from '@/lib/format';
+import type { Round, RoundMeter, Unsent } from '@/lib/phoneWork';
 import { shrinkPhoto } from '@/lib/shrinkPhoto';
-import type { PeriodMeter, Reading } from '../readings/readings';
-import { isReturned, readingValue, sendPhoto, sendReading } from './round';
+import { isReturned, readingValue, writeDown } from './round';
 
-// One meter: its number, a photo and a note, saved together. The server
-// checks the reading; the page only warns of one that looks wrong.
+// One meter: its number, a photo and a note, saved together on this phone and
+// sent from there (useUnsent). The server checks the reading; the page only
+// warns of one that looks wrong.
 const props = defineProps<{
-    // The period (…/reading-periods/{period}).
-    url: string;
-    item: PeriodMeter;
+    round: Round;
+    organization: string;
+    item: RoundMeter;
+    // What waits on this phone for this meter.
+    waiting?: Unsent;
     // Whether another meter follows it.
     hasNext: boolean;
 }>();
 const emit = defineEmits<{
-    // The reading stands on the server, with its photo or not.
-    saved: [reading: Reading, withPhoto: boolean];
+    // It stands on the server, or on this phone until there is a connection.
+    saved: [where: 'server' | 'phone'];
     skip: [];
 }>();
 const { t, locale } = useLocale();
+const { unsent, inFlight, put, discard, send, hold } = useUnsent();
 const field = useTemplateRef('field');
 const file = useTemplateRef<HTMLInputElement>('file');
-const written = ref('');
-const note = ref('');
-const photo = ref<Blob>();
-const preview = ref('');
+const written = ref(props.waiting?.reading ?? '');
+const note = ref(props.waiting?.note ?? props.item.returned?.note ?? '');
+const photo = ref<Blob | null>(props.waiting?.photo ?? null);
+const preview = ref(photo.value ? URL.createObjectURL(photo.value) : '');
 const busy = ref(false);
 const error = ref('');
 const photoError = ref('');
-const refusal = ref('');
-const returnReason = ref('');
-// Saved already, while its photo is not.
-const kept = ref<Reading>();
-let key = { of: '', id: '' };
+const refusal = ref(props.waiting?.refusal ?? '');
 
+// Its reading is on the server already, while its photo is not.
+const isPhotoOnly = () => (props.waiting?.sent ?? null) !== null;
+const photoOnly = ref(isPhotoOnly());
 const value = computed(() => readingValue(String(written.value ?? '')));
 const warning = computed(() => {
     if (
@@ -51,24 +54,7 @@ const warning = computed(() => {
     return t(props.item.rollover_max ? 'round.below_rollover' : 'round.below');
 });
 
-onMounted(async () => {
-    field.value?.focus();
-    if (!props.item.reading || !isReturned(props.item)) {
-        return;
-    }
-    try {
-        const answer = (await readJson(
-            `${props.url}/readings/${props.item.reading.id}`,
-        )) as { data: Reading };
-        note.value ||= answer.data.note ?? '';
-        returnReason.value =
-            answer.data.decisions.findLast(
-                ({ decision }) => decision === 'correction_requested',
-            )?.reason ?? '';
-    } catch {
-        // It can be read again without the reason.
-    }
-});
+onMounted(() => field.value?.focus());
 onUnmounted(() => URL.revokeObjectURL(preview.value));
 
 async function choosePhoto(event: Event): Promise<void> {
@@ -92,28 +78,25 @@ async function choosePhoto(event: Event): Promise<void> {
     preview.value = URL.createObjectURL(smaller);
 }
 
-// The server's own words where it has any; else what the user can do.
-const reasonOf = (failure: unknown): string =>
-    failure instanceof ApiValidationError
-        ? (failure.firstMessage ?? t('module.save_failed'))
-        : failure instanceof ApiError
-          ? t('module.save_failed')
-          : t('round.no_connection');
+const pause = (time: number) =>
+    new Promise((resolve) => setTimeout(resolve, time));
 
-async function addPhoto(reading: Reading): Promise<void> {
-    if (photo.value) {
-        try {
-            await sendPhoto(props.url, reading.id, photo.value);
-        } catch (failure) {
-            kept.value = reading;
-            photoError.value =
-                failure instanceof ApiValidationError
-                    ? (failure.firstMessage ?? '')
-                    : '';
-            return;
+// The user still stands at the meter, so the server's answer is worth a short
+// wait; without one the reading goes from this phone later.
+async function outcome(id: string): Promise<'server' | 'phone' | 'refused'> {
+    for (let tries = 0; ; tries++) {
+        const item = unsent.value.find((one) => one.id === id);
+        if (!item || (item.sent !== null && !item.refusal)) {
+            return 'server';
         }
+        if (item.refusal) {
+            return 'refused';
+        }
+        if (!navigator.onLine || tries === 30) {
+            return 'phone';
+        }
+        await pause(100);
     }
-    emit('saved', reading, !!photo.value);
 }
 
 async function save(): Promise<void> {
@@ -122,46 +105,53 @@ async function save(): Promise<void> {
     }
     error.value = '';
     refusal.value = '';
-    if (value.value === null) {
+    if (!photoOnly.value && value.value === null) {
         error.value = t('round.not_a_number');
         field.value?.focus();
         return;
     }
-    const details = {
-        reading: value.value,
-        note: String(note.value ?? '').trim() || null,
-    };
-    // A key belongs to one reading: other details are another one.
-    const of = JSON.stringify(details);
-    if (key.of !== of) {
-        key = { of, id: crypto.randomUUID() };
-    }
     busy.value = true;
     try {
-        await addPhoto(
-            await sendReading(props.url, props.item, details, key.id),
-        );
-    } catch (failure) {
-        const own =
-            failure instanceof ApiValidationError
-                ? failure.errors.reading?.[0]
-                : undefined;
-        if (own) {
-            error.value = own;
+        let id: string;
+        if (props.waiting && photoOnly.value) {
+            id = props.waiting.id;
+            await put({ ...props.waiting, photo: photo.value, refusal: '' });
         } else {
-            refusal.value = reasonOf(failure);
+            ({ id } = await writeDown(
+                props.round,
+                props.organization,
+                props.item,
+                {
+                    reading: value.value ?? '',
+                    note: String(note.value ?? '').trim() || null,
+                    photo: photo.value,
+                },
+                props.waiting,
+            ));
         }
+        hold();
+        void send();
+        const where = await outcome(id);
+        if (where === 'refused') {
+            refusal.value = props.waiting?.refusal ?? '';
+            photoOnly.value = isPhotoOnly();
+            // Until it is changed or left; what is refused is not sent again.
+            hold(id);
+        } else {
+            emit('saved', where);
+        }
+    } catch {
+        refusal.value = t('round.not_kept');
     } finally {
         busy.value = false;
     }
 }
 
-async function retryPhoto(): Promise<void> {
-    if (kept.value && !busy.value) {
-        busy.value = true;
-        await addPhoto(kept.value);
-        busy.value = false;
+async function leavePhoto(): Promise<void> {
+    if (props.waiting) {
+        await discard(props.waiting);
     }
+    emit('saved', 'server');
 }
 </script>
 
@@ -175,8 +165,11 @@ async function retryPhoto(): Promise<void> {
                 {{ item.meter.meter_number }}
             </p>
         </div>
-        <p v-if="returnReason" class="text-sm text-ink">
-            {{ t('round.reason').replace('{reason}', returnReason) }}
+        <p
+            v-if="isReturned(item) && item.returned?.reason"
+            class="text-sm text-ink"
+        >
+            {{ t('round.reason').replace('{reason}', item.returned.reason) }}
         </p>
         <p class="text-sm text-ink-muted">
             {{ t('round.last') }}:
@@ -184,7 +177,7 @@ async function retryPhoto(): Promise<void> {
                 {{ formatNumber(Number(item.last_reading), locale, 6) }}
             </strong>
         </p>
-        <template v-if="!kept">
+        <template v-if="!photoOnly">
             <FormField
                 v-slot="{ control }"
                 :label="t('round.now')"
@@ -205,7 +198,7 @@ async function retryPhoto(): Promise<void> {
                 />
             </FormField>
             <p
-                v-if="warning && !error"
+                v-if="warning && !error && !refusal"
                 role="status"
                 class="text-sm text-danger"
             >
@@ -218,7 +211,7 @@ async function retryPhoto(): Promise<void> {
             :alt="t('round.photo_preview')"
             class="max-h-56 w-fit max-w-full rounded-panel border border-line"
         />
-        <p v-if="kept" role="alert" class="text-sm text-danger">
+        <p v-if="photoOnly" role="alert" class="text-sm text-danger">
             {{ t('round.photo_failed') }}
         </p>
         <p v-if="photoError" role="alert" class="text-sm text-danger">
@@ -242,20 +235,22 @@ async function retryPhoto(): Promise<void> {
             <Camera />
             {{ t(photo ? 'round.photo_again' : 'round.photo') }}
         </button>
-        <template v-if="kept">
+        <p v-if="refusal" role="alert" class="text-sm text-danger">
+            {{ refusal }}
+        </p>
+        <template v-if="photoOnly">
             <button
-                type="button"
+                type="submit"
                 class="ui-button ui-button-primary w-full"
                 :disabled="busy"
-                @click="retryPhoto"
             >
                 {{ t('round.photo_retry') }}
             </button>
             <button
                 type="button"
                 class="ui-button w-full"
-                :disabled="busy"
-                @click="emit('saved', kept, false)"
+                :disabled="busy || inFlight === waiting?.id"
+                @click="leavePhoto"
             >
                 {{ t('round.photo_leave') }}
             </button>
@@ -270,9 +265,6 @@ async function retryPhoto(): Promise<void> {
                     class="w-full"
                 />
             </FormField>
-            <p v-if="refusal" role="alert" class="text-sm text-danger">
-                {{ refusal }}
-            </p>
             <button
                 type="submit"
                 class="ui-button ui-button-primary w-full"

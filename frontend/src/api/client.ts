@@ -22,6 +22,14 @@ export class ApiError extends Error {
     }
 }
 
+// No answer at all: no connection, or none in time.
+export class ConnectionError extends Error {
+    constructor(cause: unknown) {
+        super('The server cannot be reached', { cause });
+        this.name = 'ConnectionError';
+    }
+}
+
 // Laravel's 422: { message, errors: { field: [messages] } }.
 export class ApiValidationError extends ApiError {
     constructor(
@@ -63,6 +71,18 @@ type FailureListener = (error: ApiError) => void;
 
 const failureListeners = new Set<FailureListener>();
 let deviceId: string | null = null;
+// How far the server's clock is ahead of this device's, in milliseconds.
+let clock: number | undefined;
+
+export const clockOffset = (): number => clock ?? 0;
+
+// The time as the server has it, whatever the device's clock says.
+export const serverTime = (): Date => new Date(Date.now() + clockOffset());
+
+// As it was last seen, for a start without a connection.
+export function assumeClock(offset: number): void {
+    clock ??= offset;
+}
 
 // The app shell reacts to failures every page shares (sign-in ended,
 // two-factor required, license locked) in one place: useAuth listens here.
@@ -86,11 +106,20 @@ async function request(
     if (deviceId) {
         headers.set('X-Device-Id', deviceId);
     }
-    const response = await fetch(path, {
-        ...options,
-        headers,
-        credentials: 'same-origin',
-    });
+    let response: Response;
+    try {
+        response = await fetch(path, {
+            ...options,
+            headers,
+            credentials: 'same-origin',
+        });
+    } catch (error) {
+        throw new ConnectionError(error);
+    }
+    const answeredAt = Date.parse(response.headers.get('Date') ?? '');
+    if (answeredAt) {
+        clock = answeredAt - Date.now();
+    }
     if (!response.ok) {
         const payload: unknown = await response.json().catch(() => null);
         const error =
@@ -103,8 +132,11 @@ async function request(
     return response;
 }
 
-export async function readJson(path: string): Promise<unknown> {
-    const response = await request(path);
+export async function readJson(
+    path: string,
+    signal?: AbortSignal,
+): Promise<unknown> {
+    const response = await request(path, { signal });
     return await response.json();
 }
 
@@ -115,12 +147,13 @@ export async function writeJson(
     path: string,
     data: object,
     method: 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'PUT',
+    signal?: AbortSignal,
 ): Promise<unknown> {
     try {
-        return await sendJson(path, data, method);
+        return await sendJson(path, data, method, signal);
     } catch (error) {
         if (error instanceof ApiError && error.status === 419) {
-            return await sendJson(path, data, method);
+            return await sendJson(path, data, method, signal);
         }
         throw error;
     }
@@ -130,8 +163,9 @@ async function sendJson(
     path: string,
     data: object,
     method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    signal?: AbortSignal,
 ): Promise<unknown> {
-    await request('/sanctum/csrf-cookie');
+    await request('/sanctum/csrf-cookie', { signal });
     const token = document.cookie
         .split('; ')
         .find((cookie) => cookie.startsWith('XSRF-TOKEN='));
@@ -142,6 +176,7 @@ async function sendJson(
     const isForm = data instanceof FormData;
     const response = await request(path, {
         method,
+        signal,
         headers: {
             // The browser writes the type of FormData, with its boundary.
             ...(isForm ? {} : { 'Content-Type': 'application/json' }),
