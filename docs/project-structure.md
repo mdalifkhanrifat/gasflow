@@ -795,6 +795,14 @@ and it never changes once saved.
   the context user, and nobody else, when the row reaches the status (V7.50).
   Tables with the shared statuses take it too: `reading_approvals`'
   `reviewer_user_id` on `['active']` (V7.56).
+- A column a row does not keep in a status gets
+  `LifecycleSchema::clearWhenStatus('user_devices', ['push_provider', 'push_token_encrypted'], ['revoked'], name: 'push')`:
+  every write that leaves the row in the status empties it (V7.59).
+- A notification to a user is seen and written only as that user (row-level
+  security, V7.59): a job that sends one runs in the context of its recipient
+  (`DatabaseContext::temporarily()`). `dedupe_key` names what it is about, so
+  a job that runs twice sends one. Templates are read only until Phase 10;
+  the platform's come from migrations.
 - What a meter measured comes from the SQL function `meter_consumption(previous,
   current, factor, rollover max)`; `trg_meter_readings_values` refuses a reading
   with another consumption, factor, day or placement (V7.56).

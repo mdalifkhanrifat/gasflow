@@ -598,6 +598,29 @@ final class LifecycleSchema
     }
 
     /**
+     * Empties columns a row does not keep in a status: on every write that
+     * leaves the row in one of the statuses they become NULL, also what the
+     * write itself sets, and also under the maintenance override (V7.59):
+     *
+     *     LifecycleSchema::clearWhenStatus('user_devices', ['push_provider', 'push_token_encrypted'], ['revoked'], name: 'push');
+     *
+     * Calls the PostgreSQL function lifecycle_clear_when_status(), which
+     * checks the table, the (nullable) columns and the statuses and creates
+     * the trigger trg_<table>_clear_<name>. Calling it again with the same
+     * name replaces the rule.
+     *
+     * @param  list<string>  $columns  at least one, nullable
+     * @param  list<string>  $statuses  at least one, defined for the table
+     */
+    public static function clearWhenStatus(string $table, array $columns, array $statuses, string $name, ?string $connection = null): void
+    {
+        DB::connection($connection)->statement(
+            'select lifecycle_clear_when_status(?::text, ?::text, array(select jsonb_array_elements_text(?::jsonb)), array(select jsonb_array_elements_text(?::jsonb)))',
+            [$table, $name, json_encode($columns, JSON_THROW_ON_ERROR), json_encode($statuses, JSON_THROW_ON_ERROR)],
+        );
+    }
+
+    /**
      * Makes a "done by" column come from the request context: left empty on
      * insert it is filled with app.user_id, and a value naming anyone else
      * (or any value without a user context) is refused; clearing it on an

@@ -634,7 +634,7 @@ describe('notification recipients (D51)', function () {
         // Act
         $ids = [
             notification(['organization_id' => $organizationId, 'user_id' => $userId, 'channel' => 'in_app']),
-            notification(['building_id' => TestRecords::building($organizationId), 'user_id' => $userId, 'channel' => 'push']),
+            notification(['building_id' => TestRecords::building($organizationId), 'user_id' => $userId, 'channel' => 'push', 'dedupe_key' => 'invoice:1']),
         ];
 
         // Assert
