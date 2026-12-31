@@ -167,6 +167,21 @@ const corrections = computed(() =>
     })),
 );
 
+const replaced = computed(() => {
+    const item = reading.value?.replaces;
+    return item
+        ? [
+              {
+                  key: String(item.id),
+                  at: item.corrected_at,
+                  title: `${t('readings.current')}: ${number(item.current_reading)}`,
+                  detail: nameOf(item.corrected_by),
+                  lines: item.reason ? [item.reason] : [],
+              },
+          ]
+        : [];
+});
+
 async function load(item: PeriodMeter): Promise<void> {
     const current = ++request;
     if (!item.reading) {
@@ -402,6 +417,15 @@ defineExpose({ open });
                         {{ t('readings.decisions') }}
                     </h3>
                     <RecordTimeline :entries="decisions" />
+                </section>
+                <section
+                    v-if="replaced.length"
+                    aria-labelledby="reading-replaces"
+                >
+                    <h3 id="reading-replaces" class="mb-2 font-semibold">
+                        {{ t('readings.replaces') }}
+                    </h3>
+                    <RecordTimeline :entries="replaced" />
                 </section>
                 <section
                     v-if="corrections.length"

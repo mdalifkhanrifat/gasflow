@@ -1,3 +1,5 @@
+import type { Locale } from '@/composables/useLocale';
+import { formatDate, formatMonth } from '@/lib/format';
 import { buildingsUrl } from '../buildings/buildings';
 import type { Meter } from '../meters/meters';
 
@@ -10,6 +12,15 @@ export interface ReadingPeriod {
     starts_on: string;
     ends_on: string;
     status: string;
+}
+
+// "Dec 2026 (1 Dec 2026 – 31 Dec 2026)": its month and its days.
+export function periodName(period: ReadingPeriod, locale: Locale): string {
+    const month = `${period.year}-${String(period.month).padStart(2, '0')}`;
+    const [first, last] = [period.starts_on, period.ends_on].map((day) =>
+        formatDate(day, locale, true),
+    );
+    return `${formatMonth(month, locale)} (${first} – ${last})`;
 }
 
 // How far the reading of a period is (meta.meters of one period).
@@ -72,6 +83,15 @@ export interface Reading {
         decided_by: Person;
         decided_at: string;
     }[];
+    // The reading it was made to correct, and why.
+    replaces: {
+        id: number;
+        current_reading: string;
+        consumption: string;
+        reason: string | null;
+        corrected_by: Person;
+        corrected_at: string;
+    } | null;
     corrections: {
         reason: string;
         current_reading: string;

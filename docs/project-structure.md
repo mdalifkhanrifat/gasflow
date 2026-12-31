@@ -1256,6 +1256,12 @@ more `filters` beside the status filter, and calls its `restart()` when the
 source now reads something else. `writeJson()` sends `FormData` (a file) as it
 is.
 
+`/reconciliation` and `/buildings/:building/reconciliation`
+(`pages/reconciliation/`, Phase 7G) show one approved period of a building: the
+main meter against all others, the meters whose use that lacks, and the
+decision (`meta.manages`). `reconciliation.ts` holds the types; `periodName()`
+of `readings/readings.ts` names a period on both pages.
+
 A flat's row opens its occupancy (`Occupancy.vue`,
 `/buildings/:building/flats/:flat/occupancy`, Phase 6E): who lived there,
 newest first, with the days it stood empty (`meta.vacancies`) above the list;

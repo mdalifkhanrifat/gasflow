@@ -20,7 +20,7 @@ import { useCan } from '@/composables/useCan';
 import { useLocale } from '@/composables/useLocale';
 import { useStatusCatalogue } from '@/composables/useStatusCatalogue';
 import { useToast } from '@/composables/useToast';
-import { formatDate, formatMonth, formatNumber } from '@/lib/format';
+import { formatNumber } from '@/lib/format';
 import { serverTableSource, type TableSource } from '@/lib/tableQuery';
 import { type Building, buildingsUrl } from '../buildings/buildings';
 import { type MeterType, meterTypesUrl } from '../meter-types/meterTypes';
@@ -29,6 +29,7 @@ import { movePeriodForm, openPeriodForm, readingForm } from './readingForms';
 import {
     type PeriodMeter,
     periodMovePermissions,
+    periodName,
     periodsUrl,
     type Reading,
     type ReadingPeriod,
@@ -100,11 +101,6 @@ function typeName(code: string): string {
     const type = types.value.find((item) => item.code === code);
     return type?.name[locale.value] ?? type?.name.en ?? code;
 }
-
-const day = (value: string): string => formatDate(value, locale.value, true);
-
-const periodName = (item: ReadingPeriod): string =>
-    `${formatMonth(`${item.year}-${String(item.month).padStart(2, '0')}`, locale.value)} (${day(item.starts_on)} – ${day(item.ends_on)})`;
 
 // The newest that was not cancelled: the one the next follows on.
 const latest = computed(() =>
@@ -308,7 +304,7 @@ function movePeriod(): void {
             movePeriodForm(
                 language,
                 `${url}/${period.value.id}`,
-                periodName(period.value),
+                periodName(period.value, locale.value),
                 moves.value,
             ),
         );
@@ -372,7 +368,7 @@ function worked(): void {
                             :key="item.id"
                             :value="String(item.id)"
                         >
-                            {{ periodName(item) }}
+                            {{ periodName(item, locale) }}
                         </option>
                     </NativeSelect>
                 </label>

@@ -238,6 +238,32 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/reconciliation',
+            name: 'building-reconciliation',
+            component: () => import('@/pages/reconciliation/Index.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'reconciliation',
+                permission: ['reconciliation.view'],
+            },
+        },
+        {
+            // The menu's entry, as for readings.
+            path: '/reconciliation',
+            name: 'reconciliation',
+            component: () => import('@/pages/reconciliation/Index.vue'),
+            meta: { permission: ['reconciliation.view'] },
+            beforeEnter: () => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-reconciliation',
+                          params: { building: building.value.id },
+                      }
+                    : { name: 'buildings' };
+            },
+        },
+        {
             path: '/buildings/:building/setup',
             name: 'building-setup',
             component: () => import('@/pages/buildings/Setup.vue'),

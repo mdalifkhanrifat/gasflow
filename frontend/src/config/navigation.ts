@@ -156,7 +156,13 @@ export const navigation = [
                 permission: ['reading.view'],
                 needsOrganization: true,
             },
-            { label: 'navigation.reconciliation', icon: ArrowLeftRight },
+            {
+                label: 'navigation.reconciliation',
+                icon: ArrowLeftRight,
+                route: 'reconciliation',
+                permission: ['reconciliation.view'],
+                needsOrganization: true,
+            },
         ],
     },
     {
