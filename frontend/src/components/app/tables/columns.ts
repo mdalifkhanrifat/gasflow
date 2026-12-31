@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue';
+import { shallowRef, unref } from 'vue';
 import { readJson } from '@/api/client';
 import { type locales, useLocale } from '@/composables/useLocale';
 import { useStatusCatalogue } from '@/composables/useStatusCatalogue';
@@ -147,7 +147,7 @@ export function usePreviewTableSource<Row>(
     return {
         ...source,
         changes: () => {
-            void locale.value;
+            unref(locale);
             return rows();
         },
     };
