@@ -11,6 +11,7 @@ import {
 } from 'vue';
 import { ApiError, assumeClock } from '@/api/client';
 import PageHeading from '@/components/app/PageHeading.vue';
+import NoticeSwitch from '@/components/app/NoticeSwitch.vue';
 import StatePanel from '@/components/app/feedback/StatePanel.vue';
 import StatusBadge from '@/components/app/StatusBadge.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
@@ -171,6 +172,14 @@ function refresh(): void {
 }
 document.addEventListener('visibilitychange', refresh);
 
+// A notice was tapped while the page was open: what it tells of is new.
+function heard({ data }: MessageEvent<{ type?: string } | undefined>): void {
+    if (data?.type === 'notice-opened') {
+        void load();
+    }
+}
+navigator.serviceWorker?.addEventListener('message', heard);
+
 const stop = onTaken((item, reading) => {
     taken.push([item, reading]);
     if (round.value) {
@@ -181,6 +190,7 @@ onUnmounted(() => {
     stop();
     hold();
     document.removeEventListener('visibilitychange', refresh);
+    navigator.serviceWorker?.removeEventListener('message', heard);
 });
 
 const meters = computed(() => round.value?.meters ?? []);
@@ -341,6 +351,7 @@ function saved(where: 'server' | 'phone'): void {
                 {{ building.name }}
             </p>
 
+            <NoticeSwitch v-if="!current && online" />
             <p v-if="!online" role="status" class="text-sm text-warning">
                 {{ t('round.offline') }}
             </p>

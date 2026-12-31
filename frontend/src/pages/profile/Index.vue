@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, watchEffect } from 'vue';
 import DashboardPanel from '@/components/app/dashboard/DashboardPanel.vue';
+import NoticeSwitch from '@/components/app/NoticeSwitch.vue';
 import PageHeading from '@/components/app/PageHeading.vue';
 import ThemeSwitcher from '@/components/app/navigation/ThemeSwitcher.vue';
 import { useAuth } from '@/composables/useAuth';
@@ -88,6 +89,13 @@ watchEffect(() => {
                         </div>
                     </DashboardPanel>
                     <PasswordPanel />
+                    <DashboardPanel
+                        v-if="currentUser?.takes_readings"
+                        :title="t('notices.title')"
+                        :subtitle="t('notices.detail')"
+                    >
+                        <NoticeSwitch full class="px-4 pb-4" />
+                    </DashboardPanel>
                     <DashboardPanel
                         :title="t('profile.appearance')"
                         :subtitle="t('profile.appearance_detail')"

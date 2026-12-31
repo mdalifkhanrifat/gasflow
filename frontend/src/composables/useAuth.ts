@@ -6,6 +6,7 @@ import {
     useDeviceId,
     writeJson,
 } from '@/api/client';
+import { dropSubscription } from '@/lib/pushSubscription';
 import { forgetWork, rememberedUser, rememberUser } from '@/lib/phoneWork';
 
 export interface OrganizationRef {
@@ -61,7 +62,7 @@ const status = ref<AuthStatus>('unknown');
 const fromPhone = ref(false);
 let loading: Promise<void> | null = null;
 
-function storedDeviceId(): string | null {
+export function storedDeviceId(): string | null {
     try {
         return localStorage.getItem(deviceKey);
     } catch {
@@ -161,7 +162,7 @@ export function forgetCurrentUser(): void {
     fromPhone.value = false;
 }
 
-function platformOfThisDevice(): 'web' | 'android' | 'ios' | 'desktop' {
+export function platformOfThisDevice(): 'web' | 'android' | 'ios' | 'desktop' {
     const agent = navigator.userAgent;
     if (/android/i.test(agent)) {
         return 'android';
@@ -174,16 +175,20 @@ function platformOfThisDevice(): 'web' | 'android' | 'ios' | 'desktop' {
 
 // Each installation registers once per user (PUT /api/v1/devices/{uuid}); a
 // revoked device never comes back, so the app starts over with a new id.
-async function registerDevice(retry = true): Promise<void> {
+// Notices that are on here for another user, or for nobody any more, end.
+export async function registerDevice(retry = true): Promise<void> {
     const id = storedDeviceId() ?? crypto.randomUUID();
     storeDeviceId(id);
     const standalone = window.matchMedia('(display-mode: standalone)').matches;
     try {
-        await writeJson(`/api/v1/devices/${id}`, {
+        const { data } = (await writeJson(`/api/v1/devices/${id}`, {
             client_type: standalone ? 'pwa' : 'browser',
             platform: platformOfThisDevice(),
             locale: document.documentElement.lang || null,
-        });
+        })) as { data: { push: boolean } };
+        if (!data.push) {
+            await dropSubscription().catch(() => undefined);
+        }
     } catch (error) {
         if (retry && error instanceof ApiError && error.status === 422) {
             storeDeviceId(null);
@@ -240,6 +245,7 @@ export async function signOut(): Promise<void> {
         }
     }
     forgetCurrentUser();
+    await dropSubscription().catch(() => undefined);
     await forgetWork().catch(() => undefined);
 }
 

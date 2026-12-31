@@ -1050,5 +1050,20 @@
     "round.arrived": "What was sent first ({reading}) did arrive. To change it, ask the manager to send it back.",
     "round.discard_tried": "The reading of {meter} was sent once and may have arrived. It is deleted from this phone only.",
     "round.list_not_kept": "This phone has no room for the list: without a connection it will not open. Free some space.",
-    "round.reason": "Sent back: {reason}"
+    "round.reason": "Sent back: {reason}",
+    "notices.title": "Notices on this phone",
+    "notices.detail": "When meter readings start, and when a reading is sent back to you.",
+    "notices.offer": "Get a notice when readings start or one is sent back?",
+    "notices.turn_on": "Notify me",
+    "notices.turn_off": "Turn off",
+    "notices.on": "Notices are on for this device. They stop when you sign out.",
+    "notices.turning_on": "Turning on. The first time this can take half a minute.",
+    "notices.turned_on": "Notices are on.",
+    "notices.turned_off": "Notices are off.",
+    "notices.blocked": "Notices from GasFlow are blocked. Allow them in the browser's settings for this site, then open this page again.",
+    "notices.install": "On an iPhone, add GasFlow to the Home Screen first and open it from there.",
+    "notices.unsupported": "This browser cannot receive notices.",
+    "notices.unavailable": "Notices are not set up on this installation.",
+    "notices.unknown": "Whether notices are on is not known yet. This needs a connection.",
+    "notices.failed": "Notices could not be turned on. Try again."
 }

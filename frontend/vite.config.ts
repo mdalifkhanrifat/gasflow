@@ -20,6 +20,9 @@ export default defineConfig({
             manifest: false,
             workbox: {
                 globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webp}'],
+                // Receives notices; the browser keeps it with the worker.
+                importScripts: ['/push-worker.js'],
+                globIgnores: ['push-worker.js'],
                 navigateFallback: '/index.html',
                 navigateFallbackDenylist: [
                     /^\/api(?:\/|$)/,

@@ -1293,6 +1293,15 @@ server first (`earlier`), and nothing is sent when another user signed in since.
 `lib/shrinkPhoto.ts` makes a photo as small as the server keeps it, and the
 class `touch-page` gives controls the size of a thumb.
 
+Notices on the phone (Phase 7I): `components/app/NoticeSwitch.vue` on `/read`
+offers them and on the profile page also turns them off or says why they cannot
+be on. `composables/useNotices.ts` is the state for this user on this device,
+`lib/pushSubscription.ts` the browser's subscription, and
+`public/push-worker.js` (loaded by the service worker) shows a notice and opens
+its page. The permission is asked for only on a tap. The subscription belongs to
+the browser, not to the user: `useAuth()` ends it at sign-out and when somebody
+else signs in.
+
 `/reconciliation` and `/buildings/:building/reconciliation`
 (`pages/reconciliation/`, Phase 7G) show one approved period of a building: the
 main meter against all others, the meters whose use that lacks, and the
