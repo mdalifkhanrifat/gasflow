@@ -355,6 +355,19 @@ async function decideWithNote(
                         />
                     </dl>
                     <p class="text-sm text-ink">{{ verdict }}</p>
+                    <p v-if="balance.supplied" class="text-sm text-ink-muted">
+                        {{
+                            t('reconciliation.supplied')
+                                .replace(
+                                    '{verified}',
+                                    number(balance.supplied.verified),
+                                )
+                                .replace(
+                                    '{unverified}',
+                                    number(balance.supplied.unverified),
+                                )
+                        }}
+                    </p>
                     <div
                         v-if="manages && (!current || waits)"
                         class="flex flex-wrap gap-2"

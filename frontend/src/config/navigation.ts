@@ -173,7 +173,10 @@ export const navigation = [
             {
                 label: 'navigation.supply',
                 icon: Flame,
+                route: 'gas-supply',
                 feature: 'module.gas_supply',
+                permission: ['gas_supply.view'],
+                needsOrganization: true,
             },
             { label: 'navigation.tariffs', icon: Tag },
             {

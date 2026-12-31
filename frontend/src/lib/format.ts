@@ -56,8 +56,17 @@ const months = {
     }),
 };
 
-export function formatNumber(value: number, locale: Locale): string {
-    return numbers[locale].format(value);
+// At most three decimals, unless a finer value needs `decimals` of them.
+export function formatNumber(
+    value: number,
+    locale: Locale,
+    decimals?: number,
+): string {
+    return decimals === undefined
+        ? numbers[locale].format(value)
+        : new Intl.NumberFormat(locales[locale], {
+              maximumFractionDigits: decimals,
+          }).format(value);
 }
 
 // An amount in its currency (ISO 4217), taka unless another is given.

@@ -1263,6 +1263,12 @@ main meter against all others, the meters whose use that lacks, and the
 decision (`meta.manages`). `reconciliation.ts` holds the types; `periodName()`
 of `readings/readings.ts` names a period on both pages.
 
+`/gas-supply` and `/buildings/:building/gas-supply` (`pages/supply/`, Phase 7G)
+list the gas supply receipts of the organization for a building: `Index.vue`
+enters one (`meta.manages`) and shows what was paid only with
+`meta.shows_costs`; `ReceiptSheet.vue` records and verifies one, and
+`supplyForms.ts` holds the forms.
+
 A flat's row opens its occupancy (`Occupancy.vue`,
 `/buildings/:building/flats/:flat/occupancy`, Phase 6E): who lived there,
 newest first, with the days it stood empty (`meta.vacancies`) above the list;

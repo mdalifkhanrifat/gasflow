@@ -36,6 +36,9 @@ export interface PeriodBalance {
     variance_percent: string | null;
     tolerance_percent: number;
     within_tolerance: boolean | null;
+    // Quantities of the reader's own organization; null unless it was the gas
+    // vendor then and the reader may see its receipts.
+    supplied: { verified: string; unverified: string } | null;
     reconciliation: Reconciliation | null;
     rejected: Reconciliation[];
     missing: LackingMeters;

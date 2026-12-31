@@ -264,6 +264,32 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/gas-supply',
+            name: 'building-gas-supply',
+            component: () => import('@/pages/supply/Index.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'gas-supply',
+                permission: ['gas_supply.view'],
+            },
+        },
+        {
+            // The menu's entry, as for readings.
+            path: '/gas-supply',
+            name: 'gas-supply',
+            component: () => import('@/pages/supply/Index.vue'),
+            meta: { permission: ['gas_supply.view'] },
+            beforeEnter: () => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-gas-supply',
+                          params: { building: building.value.id },
+                      }
+                    : { name: 'buildings' };
+            },
+        },
+        {
             path: '/buildings/:building/setup',
             name: 'building-setup',
             component: () => import('@/pages/buildings/Setup.vue'),
