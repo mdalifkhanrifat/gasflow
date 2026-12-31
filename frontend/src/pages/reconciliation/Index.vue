@@ -175,9 +175,10 @@ const verdict = computed(() =>
     ).replace('{percent}', percent(balance.value?.tolerance_percent ?? 0)),
 );
 
-// The meters whose use the numbers lack, with those the server left unnamed.
-const lacking = computed(() =>
-    (['missing', 'ended'] as const)
+// What the numbers count without a reading, and the meters whose use they
+// lack, with those the server left unnamed.
+const named = computed(() =>
+    (['unread_use', 'missing', 'ended'] as const)
         .map((key) => {
             const { total = 0, meters = [] } = balance.value?.[key] ?? {};
             return {
@@ -190,6 +191,14 @@ const lacking = computed(() =>
                         meter.flat ?? t('meters.building_itself'),
                         ...(meter.last_day
                             ? [formatDate(meter.last_day, locale.value, true)]
+                            : []),
+                        ...(meter.consumption
+                            ? [
+                                  t('reconciliation.used').replace(
+                                      '{amount}',
+                                      number(meter.consumption),
+                                  ),
+                              ]
                             : []),
                     ].join(' · '),
                 ),
@@ -416,7 +425,7 @@ async function decideWithNote(
                 </template>
 
                 <DashboardPanel
-                    v-for="group in lacking"
+                    v-for="group in named"
                     :key="group.key"
                     :title="`${t(`reconciliation.${group.key}`)} (${formatNumber(group.total, locale)})`"
                     :subtitle="t(`reconciliation.${group.key}_hint`)"

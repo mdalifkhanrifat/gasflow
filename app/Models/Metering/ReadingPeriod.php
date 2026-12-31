@@ -97,15 +97,16 @@ class ReadingPeriod extends Model
     }
 
     /**
-     * Placements that ended in it before its last day: what the meter used
-     * there until then is in no reading of the period.
+     * Placements that ended in it before its last day without a closing
+     * reading: nobody knows what the meter used there until then.
      *
      * @return Builder<MeterAssignment>
      */
     public function endedPlacements(): Builder
     {
         return MeterAssignment::query()->live()->where('building_id', $this->building_id)
-            ->where('valid_to', '>=', $this->starts_on->toDateString())->where('valid_to', '<', $this->ends_on->toDateString());
+            ->where('valid_to', '>=', $this->starts_on->toDateString())->where('valid_to', '<', $this->ends_on->toDateString())
+            ->whereNull('closing_reading');
     }
 
     /**

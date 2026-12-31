@@ -11,10 +11,15 @@ export interface Reconciliation {
     decided_at: string | null;
 }
 
-interface LackingMeters {
+interface NamedMeters {
     total: number;
     // The first of them, by the server's limit.
-    meters: { meter_number: string; flat: string | null; last_day?: string }[];
+    meters: {
+        meter_number: string;
+        flat: string | null;
+        last_day?: string;
+        consumption?: string;
+    }[];
 }
 
 // The main meter against all others in a period (…/reconciliation, D80-7G).
@@ -41,8 +46,10 @@ export interface PeriodBalance {
     supplied: { verified: string; unverified: string } | null;
     reconciliation: Reconciliation | null;
     rejected: Reconciliation[];
-    missing: LackingMeters;
-    ended: LackingMeters;
+    // Before a tenant or meter changed: counted, though in no reading.
+    unread_use: NamedMeters;
+    missing: NamedMeters;
+    ended: NamedMeters;
 }
 
 export type Decision = 'accepted' | 'adjusted' | 'rejected';

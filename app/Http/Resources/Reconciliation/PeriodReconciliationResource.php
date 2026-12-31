@@ -14,7 +14,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * The balance of a reading period, or what stands in its way (blocker), its
  * reconciliation, the rejected ones before it, and the meters whose use the
  * balance lacks: those not read (missing) and those taken out before the
- * last day (ended). Of each at most LISTED are named. The gas supplied in
+ * last day without a closing reading (ended). unread_use is what the balance
+ * counts though no reading has it. Of each at most LISTED are named. The gas supplied in
  * the period is null for whoever may not see it (SuppliedGas).
  *
  * @mixin ReadingPeriod
@@ -47,6 +48,7 @@ class PeriodReconciliationResource extends JsonResource
             'reconciliation' => $current === null ? null : $this->decided($current),
             'rejected' => $this->reconciliations()->where('status', 'rejected')->with('reviewer')->orderBy('id')->get()
                 ->map(fn (MeterReconciliation $rejected): array => $this->decided($rejected))->all(),
+            'unread_use' => ['total' => count($balance->unreadUse), 'meters' => array_slice($balance->unreadUse, 0, self::LISTED)],
             'missing' => [
                 'total' => $missing->count(),
                 'meters' => $missing->limit(self::LISTED)->get()->map(fn (MeterAssignment $placement): array => [
