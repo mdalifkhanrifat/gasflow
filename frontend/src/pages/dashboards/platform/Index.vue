@@ -116,6 +116,12 @@ function savePreview(): void {
                     <Plus />{{ t('dashboard.create_cycle') }}
                 </button>
             </PageHeading>
+            <p
+                role="note"
+                class="rounded-control border border-warning bg-surface px-3 py-2 text-sm text-ink"
+            >
+                {{ t('dashboard.preview') }}
+            </p>
 
             <dl
                 class="grid grid-cols-1 gap-3.5 min-[25rem]:grid-cols-2 xl:grid-cols-4"
@@ -241,9 +247,6 @@ function savePreview(): void {
                     </ul>
                 </DashboardPanel>
             </div>
-            <p class="text-footer text-ink-muted">
-                {{ t('dashboard.preview') }}
-            </p>
         </div>
 
         <FormDialog

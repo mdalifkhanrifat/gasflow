@@ -2,7 +2,7 @@
     "footer.copyright": "© {year} GasFlow। সর্বস্বত্ব সংরক্ষিত।",
     "dashboard.title": "প্ল্যাটফর্ম ড্যাশবোর্ড",
     "errors.not_found": "পেজটি পাওয়া যায়নি",
-    "dashboard.preview": "প্রিভিউতে নমুনা ডাটা দেখানো হচ্ছে।",
+    "dashboard.preview": "নমুনা তথ্য: এই সংখ্যাগুলো আপনার নয়। আসল ড্যাশবোর্ড পরে আসবে।",
     "dashboard.organizations": "প্রতিষ্ঠান",
     "dashboard.buildings": "সক্রিয় ভবন",
     "preferences.language_error": "ভাষা বদলানো যায়নি। আবার চেষ্টা করুন।",

@@ -1271,7 +1271,8 @@ is.
 (what was sent back first) and goes from one to the next; `MeterForm.vue` writes
 one reading down with its photo; `UnsentList.vue` shows what the server does not
 have yet; `round.ts` holds the calls. Its menu entry shows for whoever submits
-readings in any building (`takes_readings` of `/me`).
+readings in any building (`takes_readings` of `/me`). Whoever does nothing else
+(`only_takes_readings`) starts there: the router sends them on from the dashboard.
 
 It works without a connection. `lib/phoneStore.ts` is the IndexedDB and
 `lib/phoneWork.ts` what is in it, only for whoever takes readings: who is signed

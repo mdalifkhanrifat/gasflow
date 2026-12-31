@@ -2,7 +2,7 @@
     "footer.copyright": "© {year} GasFlow. All rights reserved.",
     "dashboard.title": "Platform dashboard",
     "errors.not_found": "Page not found",
-    "dashboard.preview": "This preview uses sample data.",
+    "dashboard.preview": "Sample data: these numbers are not yours. The real dashboard comes later.",
     "dashboard.organizations": "Organizations",
     "dashboard.buildings": "Active buildings",
     "preferences.language_error": "Could not change the language. Try again.",

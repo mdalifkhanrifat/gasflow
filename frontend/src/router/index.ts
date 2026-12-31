@@ -466,7 +466,7 @@ router.beforeEach(async (to) => {
     }
 
     await ensureCurrentUser();
-    const { fromPhone, isSignedIn, needsTwoFactor } = useAuth();
+    const { currentUser, fromPhone, isSignedIn, needsTwoFactor } = useAuth();
 
     // Known from the phone only: taking readings works, the rest needs the
     // server, which may answer by now.
@@ -494,6 +494,13 @@ router.beforeEach(async (to) => {
         return needsTwoFactor.value
             ? { name: 'two-factor-setup', query: { redirect: to.fullPath } }
             : afterSignInTarget(to.query.redirect);
+    }
+
+    if (
+        to.name === 'platform-dashboard' &&
+        currentUser.value?.only_takes_readings
+    ) {
+        return { name: 'reading-round' };
     }
 
     const { can, hasFeature } = useCan();

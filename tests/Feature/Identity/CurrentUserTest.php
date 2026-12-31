@@ -129,6 +129,32 @@ describe('the current user', function () {
         expect($response->json('data.permissions'))->not->toContain('reading.submit');
     })->with(['a caretaker' => ['building.caretaker', true], 'a member without such a role' => [null, false]]);
 
+    it('says whether they only take readings', function (array $roles, bool $only) {
+        // Arrange
+        $user = User::factory()->create();
+        $organizationId = TestRecords::organization();
+        $membershipId = TestRecords::membership($organizationId, $user->id);
+        foreach ($roles as $role) {
+            str_starts_with($role, 'building.')
+                ? TestRecords::buildingRole($membershipId, TestRecords::building($organizationId), $role)
+                : TestRecords::membershipRole($membershipId, $role);
+        }
+        useAppRole();
+
+        // Act
+        $response = test()->withSession([TenantChoice::SESSION_KEY => ['organization_id' => $organizationId, 'building_id' => null]])
+            ->actingAs($user)->getJson('/api/v1/me');
+
+        // Assert
+        $response->assertOk()->assertJsonPath('data.only_takes_readings', $only);
+    })->with([
+        'a caretaker' => [['building.caretaker'], true],
+        'a manager' => [['building.manager'], false],
+        'a caretaker here, a manager there' => [['building.caretaker', 'building.manager'], false],
+        'vendor staff who are caretaker too' => [['organization.vendor_staff', 'building.caretaker'], false],
+        'vendor staff' => [['organization.vendor_staff'], false],
+    ]);
+
     it('may do nothing without an organization context', function () {
         // Arrange
         $user = User::factory()->create();

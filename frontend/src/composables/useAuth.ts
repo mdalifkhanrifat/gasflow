@@ -44,6 +44,8 @@ export interface CurrentUser {
     features: string[];
     // Whether they submit readings in any building of the organization.
     takes_readings: boolean;
+    // And nothing else: they start at the readings, not at the dashboard.
+    only_takes_readings: boolean;
     tenancy: {
         organization: OrganizationRef | null;
         building: BuildingRef | null;

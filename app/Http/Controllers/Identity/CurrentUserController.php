@@ -24,6 +24,8 @@ class CurrentUserController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        $takesReadings = $tenant->organization() !== null && $permissions->holdsInAnyBuilding('reading.submit');
+
         return new CurrentUserResource(
             $user,
             Organization::query()->workableBy($user->id)->orderBy('name')->orderBy('id')->get(),
@@ -32,7 +34,9 @@ class CurrentUserController extends Controller
             $entitlements->codes(),
             $tenant,
             $twoFactor->appliesTo($user),
-            $tenant->organization() !== null && $permissions->holdsInAnyBuilding('reading.submit'),
+            $takesReadings,
+            // The caretaker is the only one of them who sees no customers.
+            $takesReadings && ! $permissions->holdsInAnyBuilding('customer.view'),
         );
     }
 }
