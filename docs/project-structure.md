@@ -1276,6 +1276,11 @@ and keeps them for their own user. A start without the server takes the user
 from the phone (`fromPhone` of `useAuth()`): the router then opens `/read` and
 says of any other page that it needs a connection (`ConnectionError` of
 `api/client.ts`). `serverTime()` corrects a wrong phone clock.
+What is being written at a meter is kept too (`Draft`) and comes back for an
+hour when the page was cut off. The tabs of a phone tell each other what changed
+(`BroadcastChannel`), and a lock on each reading keeps one tab from sending what
+another changes. A reading changed after an answer was lost is compared with the
+server first (`earlier`), and nothing is sent when another user signed in since.
 `lib/shrinkPhoto.ts` makes a photo as small as the server keeps it, and the
 class `touch-page` gives controls the size of a thumb.
 

@@ -44,13 +44,28 @@ export interface Unsent {
     note: string | null;
     taken_at: string;
     photo: Blob | null;
-    // The returned reading it takes the place of, and whether that was tried.
+    // The returned reading it takes the place of.
     resubmits: number | null;
+    // It was sent and no answer came: the server may have it.
     tried: boolean;
+    // The same of what the user wrote before changing it to this.
+    earlier?: Pick<Unsent, 'reading' | 'taken_at'>;
     // Its reading on the server, once only the photo is left to send.
     sent: number | null;
     // Why the server did not take it; it waits for the user then.
     refusal: string;
+}
+
+// What is being written at a meter, for when the page is cut off: the sign-in
+// ends, the app is updated, or the phone closes it to open the camera.
+export interface Draft {
+    user: string;
+    period: number;
+    placement: number;
+    reading: string;
+    note: string;
+    photo: Blob | null;
+    at: number;
 }
 
 const roundKey = (user: string, building: string) => `${user}:${building}`;
@@ -113,6 +128,24 @@ export async function noteTaken(item: Unsent, reading?: Reading) {
         await keepRound(withTaken(round, item, reading));
     }
 }
+
+// There is one, beside who is signed in: it goes with them at sign-out.
+export const keepDraft = (draft: Draft) => keep('who', 'draft', draft);
+export const dropDraft = () => drop('who', 'draft');
+
+// Only for a while: later the user no longer stands at that meter.
+export async function keptDraft(round: Round): Promise<Draft | undefined> {
+    const draft = await kept<Draft>('who', 'draft');
+    return draft?.user === round.user &&
+        draft.period === round.period.id &&
+        Math.abs(Date.now() - draft.at) < 3_600_000
+        ? draft
+        : undefined;
+}
+
+// Whether this user is still the one signed in: another tab may have changed that.
+export const isRemembered = async (user: string): Promise<boolean> =>
+    (await kept<CurrentUser>('who', 'me'))?.user.id === user;
 
 export const dropRound = (user: string, building: string) =>
     drop('rounds', roundKey(user, building));

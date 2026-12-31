@@ -24,9 +24,11 @@ async function remove(item: Unsent): Promise<void> {
         await confirm.value?.ask({
             title: t('round.discard'),
             message: t(
-                item.sent === null
-                    ? 'round.discard_message'
-                    : 'round.discard_photo',
+                item.sent !== null
+                    ? 'round.discard_photo'
+                    : item.tried || item.earlier
+                      ? 'round.discard_tried'
+                      : 'round.discard_message',
             ).replace('{meter}', nameOf(item)),
             confirm: t('module.delete'),
             danger: true,

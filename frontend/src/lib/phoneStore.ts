@@ -79,6 +79,25 @@ export const keep = (
         store.put(value, key);
     });
 
+// In its own place only while it is still there; false when it is not.
+export async function replace(
+    name: StoreName,
+    key: string,
+    value: unknown,
+): Promise<boolean> {
+    let there = false;
+    await write(name, (store) => {
+        const found = store.getKey(key);
+        found.onsuccess = () => {
+            there = found.result !== undefined;
+            if (there) {
+                store.put(value, key);
+            }
+        };
+    });
+    return there;
+}
+
 export const drop = (name: StoreName, key: string) =>
     write(name, (store) => void store.delete(key));
 

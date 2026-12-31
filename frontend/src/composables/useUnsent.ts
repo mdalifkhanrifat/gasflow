@@ -7,9 +7,19 @@ import {
 } from '@/api/client';
 import { loadCurrentUser, useAuth } from '@/composables/useAuth';
 import { useLocale } from '@/composables/useLocale';
-import { drop, keep } from '@/lib/phoneStore';
-import { noteTaken, type Unsent, unsentOf } from '@/lib/phoneWork';
-import { periodsUrl, type Reading } from '@/pages/readings/readings';
+import { formatNumber } from '@/lib/format';
+import { drop, keep, replace } from '@/lib/phoneStore';
+import {
+    isRemembered,
+    noteTaken,
+    type Unsent,
+    unsentOf,
+} from '@/lib/phoneWork';
+import {
+    type PeriodMeter,
+    periodsUrl,
+    type Reading,
+} from '@/pages/readings/readings';
 
 // The readings of the signed-in user that wait on this phone (D80-7H). Every
 // reading is written here first and then sent, one after another: the reading,
@@ -17,9 +27,11 @@ import { periodsUrl, type Reading } from '@/pages/readings/readings';
 // it; one the server refuses waits with the reason.
 const unsent = shallowRef<readonly Unsent[]>([]);
 const sending = ref(false);
-// Being sent now, and being changed by the user now: never the same one.
+// Being sent now, and being changed by the user now: never the same one, in
+// whichever tab, which a lock on each sees to.
 const inFlight = ref('');
 let held = '';
+let release = (): void => undefined;
 let again = false;
 
 type Listener = (item: Unsent, reading?: Reading) => void;
@@ -31,9 +43,26 @@ function onTaken(listener: Listener): () => void {
     return () => listeners.delete(listener);
 }
 
+// The other tabs show the same: something changed here, or was taken.
+const tabs = new BroadcastChannel('gasflow.unsent');
+tabs.onmessage = ({
+    data,
+}: MessageEvent<{ item: Unsent; reading?: Reading } | null>) => {
+    void reload().catch(() => undefined);
+    if (data) {
+        listeners.forEach((listener) => listener(data.item, data.reading));
+    }
+};
+
+async function changed(): Promise<void> {
+    tabs.postMessage(null);
+    await reload();
+}
+
 function tell(item: Unsent, reading?: Reading): void {
     void noteTaken(item, reading).catch(() => undefined);
     listeners.forEach((listener) => listener(item, reading));
+    tabs.postMessage({ item: { ...item, photo: null }, reading });
 }
 
 const { currentUser, fromPhone } = useAuth();
@@ -50,12 +79,20 @@ async function reload(): Promise<void> {
 // Rejects when the phone has no room: then nothing was kept.
 async function put(item: Unsent, insteadOf?: string): Promise<void> {
     await keep('unsent', item.id, item, insteadOf);
-    await reload();
+    await changed();
 }
 
 async function discard(item: Unsent): Promise<void> {
     await drop('unsent', item.id);
-    await reload();
+    await changed();
+}
+
+// Writes down how far sending is; false when the user changed or deleted it in
+// another tab. On a full phone sending goes on without: that makes room.
+async function mark(item: Unsent): Promise<boolean> {
+    const there = await replace('unsent', item.id, item).catch(() => true);
+    await changed();
+    return there;
 }
 
 const readingsUrl = (item: Unsent): string =>
@@ -67,7 +104,71 @@ const patience = () => AbortSignal.timeout(90_000);
 
 const dataOf = (answer: unknown): Reading => (answer as { data: Reading }).data;
 
-async function sendReading(item: Unsent): Promise<Reading> {
+// Not taken, for a reason this phone found itself.
+class Refused extends Error {}
+
+// The reading of its meter as the server has it.
+async function onServer(item: Unsent): Promise<Reading | undefined> {
+    let id = item.resubmits;
+    if (id === null) {
+        const number = encodeURIComponent(item.meter.number);
+        const { data } = (await readJson(
+            `${periodsUrl(item.building.id)}/${item.period}/meters?per_page=100&search=${number}`,
+            patience(),
+        )) as { data: PeriodMeter[] };
+        id =
+            data.find(({ meter }) => meter.id === item.meter.id)?.reading?.id ??
+            null;
+    }
+    return id === null
+        ? undefined
+        : dataOf(await readJson(`${readingsUrl(item)}/${id}`, patience()));
+}
+
+const seconds = (time: string) => Math.floor(Date.parse(time) / 1000);
+
+// What was sent before without an answer, when it did arrive. Changed since,
+// it can only be corrected by whoever reviews it.
+async function arrivedBefore(item: Unsent): Promise<Reading | undefined> {
+    const before = item.tried ? item : item.earlier;
+    // Sent again with the same key it is the same reading: no need to ask.
+    if (!before || (item.tried && item.resubmits === null)) {
+        return undefined;
+    }
+    const there = await onServer(item);
+    if (
+        !there ||
+        there.status === 'correction_requested' ||
+        Number(there.current_reading) !== Number(before.reading) ||
+        seconds(there.taken_at) !== seconds(before.taken_at)
+    ) {
+        return undefined;
+    }
+    if (
+        Number(there.current_reading) !== Number(item.reading) ||
+        there.note !== item.note
+    ) {
+        tell(item, there);
+        const { t, locale } = useLocale();
+        throw new Refused(
+            t('round.arrived').replace(
+                '{reading}',
+                formatNumber(Number(there.current_reading), locale.value, 6),
+            ),
+        );
+    }
+    return there;
+}
+
+// Undefined when it is no longer to be sent.
+async function sendReading(item: Unsent): Promise<Reading | undefined> {
+    const there = await arrivedBefore(item);
+    if (there) {
+        return there;
+    }
+    if (!(await mark({ ...item, tried: true }))) {
+        return undefined;
+    }
     const details = {
         reading: item.reading,
         note: item.note,
@@ -87,21 +188,14 @@ async function sendReading(item: Unsent): Promise<Reading> {
             ),
         );
     }
-    const url = `${readingsUrl(item)}/${item.resubmits}`;
-    if (item.tried) {
-        // Its answer was lost: it may have arrived, and has no key to tell.
-        const there = dataOf(await readJson(url, patience()));
-        const seconds = (time: string) => Math.floor(Date.parse(time) / 1000);
-        if (
-            there.status !== 'correction_requested' &&
-            Number(there.current_reading) === Number(item.reading) &&
-            seconds(there.taken_at) === seconds(item.taken_at)
-        ) {
-            return there;
-        }
-    }
-    await put({ ...item, tried: true });
-    return dataOf(await writeJson(url, details, 'PUT', patience()));
+    return dataOf(
+        await writeJson(
+            `${readingsUrl(item)}/${item.resubmits}`,
+            details,
+            'PUT',
+            patience(),
+        ),
+    );
 }
 
 async function sendPhoto(
@@ -123,13 +217,16 @@ async function deliver(given: Unsent): Promise<void> {
     let item = given;
     if (item.sent === null) {
         const reading = await sendReading(item);
-        item = { ...item, sent: reading.id, refusal: '' };
-        if (item.photo) {
-            await put(item);
-        } else {
-            await discard(item);
+        if (!reading) {
+            return;
         }
+        item = { ...item, sent: reading.id, refusal: '' };
         tell(item, reading);
+        if (!item.photo) {
+            await discard(item);
+        } else if (!(await mark(item))) {
+            return;
+        }
     }
     if (item.photo && item.sent !== null) {
         await sendPhoto(item, item.sent, item.photo);
@@ -140,16 +237,38 @@ async function deliver(given: Unsent): Promise<void> {
 
 // The server's answer to this reading, not to the user, the license or the
 // moment: those pass, and the reading is sent again later.
-const isRefusal = (error: unknown): error is ApiError =>
-    error instanceof ApiError &&
-    error.status < 500 &&
-    ![401, 408, 419, 423, 429].includes(error.status) &&
-    error.reason === null;
+const isRefusal = (error: unknown): boolean =>
+    error instanceof Refused ||
+    (error instanceof ApiError &&
+        error.status < 500 &&
+        ![401, 408, 419, 423, 429].includes(error.status) &&
+        error.reason === null);
+
+function reasonOf(error: unknown): string {
+    const said =
+        error instanceof ApiValidationError
+            ? error.firstMessage
+            : error instanceof Refused && error.message;
+    return said || useLocale().t('round.refused_other');
+}
+
+// Nobody's reading goes out in the name of somebody else who signed in in
+// another tab since: this one then starts again as theirs.
+async function checkUser(): Promise<void> {
+    const user = userId();
+    if (!fromPhone.value && user && (await isRemembered(user))) {
+        return;
+    }
+    await loadCurrentUser();
+    if (user && userId() && user !== userId()) {
+        window.location.reload();
+    }
+}
+
+const lockOf = (id: string): string => `gasflow.unsent.${id}`;
 
 async function run(everything: boolean): Promise<void> {
-    if (fromPhone.value) {
-        await loadCurrentUser();
-    }
+    await checkUser();
     await reload();
     const user = userId();
     const done = new Set<string>();
@@ -166,7 +285,16 @@ async function run(everything: boolean): Promise<void> {
         done.add(item.id);
         inFlight.value = item.id;
         try {
-            await deliver(item);
+            const sent = item;
+            await navigator.locks.request(
+                lockOf(sent.id),
+                { ifAvailable: true },
+                async (free) => {
+                    if (free) {
+                        await deliver(sent);
+                    }
+                },
+            );
         } catch (error) {
             if (!isRefusal(error)) {
                 // The server alone may stumble over one: the others go on.
@@ -177,13 +305,7 @@ async function run(everything: boolean): Promise<void> {
             }
             const now = unsent.value.find(({ id }) => id === item?.id);
             if (now) {
-                await put({
-                    ...now,
-                    refusal:
-                        (error instanceof ApiValidationError &&
-                            error.firstMessage) ||
-                        useLocale().t('round.refused_other'),
-                });
+                await mark({ ...now, tried: false, refusal: reasonOf(error) });
             }
         } finally {
             inFlight.value = '';
@@ -217,7 +339,22 @@ async function send(everything = false): Promise<void> {
 
 // Keeps the one the user is changing from being sent; without one it goes on.
 function hold(id?: string): void {
+    release();
+    release = () => undefined;
     held = id ?? '';
+    if (id) {
+        void navigator.locks.request(
+            lockOf(id),
+            () =>
+                new Promise<void>((resolve) => {
+                    if (held === id) {
+                        release = resolve;
+                    } else {
+                        resolve();
+                    }
+                }),
+        );
+    }
 }
 
 const waits = () => unsent.value.some((item) => !item.refusal);

@@ -26,7 +26,10 @@ import { useWorkspace } from '@/composables/useWorkspace';
 import AppShell from '@/layouts/AppShell.vue';
 import { formatDate, formatDateTime, formatNumber } from '@/lib/format';
 import {
+    type Draft,
+    dropDraft,
     keepRound,
+    keptDraft,
     keptRound,
     type Round,
     type RoundMeter,
@@ -57,6 +60,9 @@ const round = shallowRef<Round>();
 // The server did not answer: the meters are those last seen.
 const stale = ref(false);
 const currentId = ref<number>();
+// The phone has no room for the list: without a connection it is not here.
+const unkept = ref(false);
+const draft = shallowRef<Draft>();
 // The meters after the current one, then those skipped before it.
 const following = ref<number[]>([]);
 const search = ref('');
@@ -83,6 +89,7 @@ const allowed = computed(() => can('reading.submit'));
 // What the server took while a list was on its way, which may not have it.
 let taken: [Unsent, Reading?][] = [];
 let loading = false;
+let answeredAt = 0;
 
 async function readRound(user: string, id: string): Promise<void> {
     if (!round.value) {
@@ -103,8 +110,12 @@ async function readRound(user: string, id: string): Promise<void> {
                 found,
             );
         if (round.value) {
-            void keepRound(round.value).catch(() => undefined);
+            void keepRound(round.value).then(
+                () => (unkept.value = false),
+                () => (unkept.value = true),
+            );
         }
+        answeredAt = Date.now();
         stale.value = false;
         state.value = 'ready';
     } catch (error) {
@@ -137,6 +148,7 @@ async function load(): Promise<void> {
             void loadBuildings().catch(() => undefined);
             if (user && allowed.value) {
                 await readRound(user, id);
+                await restore();
             } else {
                 state.value = 'ready';
             }
@@ -150,6 +162,15 @@ async function load(): Promise<void> {
 void load();
 watch(online, (now) => now && void load());
 
+// A phone keeps the page open for days: opened again it asks once more.
+function refresh(): void {
+    const old = Date.now() - answeredAt > 15 * 60_000;
+    if (document.visibilityState === 'visible' && round.value && old) {
+        void load();
+    }
+}
+document.addEventListener('visibilitychange', refresh);
+
 const stop = onTaken((item, reading) => {
     taken.push([item, reading]);
     if (round.value) {
@@ -159,6 +180,7 @@ const stop = onTaken((item, reading) => {
 onUnmounted(() => {
     stop();
     hold();
+    document.removeEventListener('visibilitychange', refresh);
 });
 
 const meters = computed(() => round.value?.meters ?? []);
@@ -239,7 +261,20 @@ const next = computed(() =>
     ),
 );
 
-async function show(id: number | undefined): Promise<void> {
+// Back at the meter where the page was cut off.
+async function restore(): Promise<void> {
+    const found =
+        round.value && (await keptDraft(round.value).catch(() => undefined));
+    const meter = meters.value.find(
+        (item) => item.placement_id === found?.placement,
+    );
+    if (found && meter && isOpen(meter) && inDays.value && !currentId.value) {
+        await show(found.placement, found);
+    }
+}
+
+async function show(id: number | undefined, written?: Draft): Promise<void> {
+    draft.value = written;
     const ids = open.value.map((item) => item.placement_id);
     const at = id === undefined ? -1 : ids.indexOf(id);
     following.value = [...ids.slice(at + 1), ...ids.slice(0, Math.max(at, 0))];
@@ -248,6 +283,9 @@ async function show(id: number | undefined): Promise<void> {
     hold(id === undefined ? undefined : waiting.value.get(id)?.id);
     void send();
     await nextTick();
+    if (!written) {
+        void dropDraft().catch(() => undefined);
+    }
     window.scrollTo({ top: 0 });
 }
 
@@ -385,6 +423,7 @@ function saved(where: 'server' | 'phone'): void {
                     :organization="organization.id"
                     :item="current"
                     :waiting="waiting.get(current.placement_id)"
+                    :draft="draft"
                     :has-next="next !== undefined"
                     @saved="saved"
                     @skip="show(next)"
@@ -396,6 +435,9 @@ function saved(where: 'server' | 'phone'): void {
                         {{ periodName(round.period, locale) }}
                     </p>
                     <p class="text-sm text-ink-muted">{{ days }}</p>
+                    <p v-if="unkept" role="status" class="text-sm text-warning">
+                        {{ t('round.list_not_kept') }}
+                    </p>
                     <p v-if="stale" class="text-sm text-ink-muted">
                         {{
                             t('round.seen_at').replace(

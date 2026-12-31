@@ -302,6 +302,11 @@
         font-size: 1rem;
     }
 
+    /* Room to scroll the last button clear of a toast, such as an update. */
+    body:has(.toast) .touch-page {
+        padding-block-end: 11rem;
+    }
+
     .touch-page .touch-reading {
         min-height: 4rem;
         font-size: 1.75rem;

@@ -1045,5 +1045,10 @@
     "round.photo_failed": "The reading is saved, but not the photo.",
     "round.photo_retry": "Send photo again",
     "round.photo_leave": "Go on without photo",
+    "round.restored": "What you were writing is back. Check it against the meter.",
+    "round.read_meanwhile": "This meter has been read meanwhile. Go to the next one.",
+    "round.arrived": "What was sent first ({reading}) did arrive. To change it, ask the manager to send it back.",
+    "round.discard_tried": "The reading of {meter} was sent once and may have arrived. It is deleted from this phone only.",
+    "round.list_not_kept": "This phone has no room for the list: without a connection it will not open. Free some space.",
     "round.reason": "Sent back: {reason}"
 }

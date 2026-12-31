@@ -1,14 +1,28 @@
 <script setup lang="ts">
 import { Camera } from '@lucide/vue';
-import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
+import {
+    computed,
+    onMounted,
+    onUnmounted,
+    ref,
+    useTemplateRef,
+    watch,
+} from 'vue';
 import FormField from '@/components/app/forms/FormField.vue';
 import UiInput from '@/components/ui/UiInput.vue';
 import { useLocale } from '@/composables/useLocale';
 import { useUnsent } from '@/composables/useUnsent';
 import { formatNumber } from '@/lib/format';
-import type { Round, RoundMeter, Unsent } from '@/lib/phoneWork';
+import {
+    type Draft,
+    dropDraft,
+    keepDraft,
+    type Round,
+    type RoundMeter,
+    type Unsent,
+} from '@/lib/phoneWork';
 import { shrinkPhoto } from '@/lib/shrinkPhoto';
-import { isReturned, readingValue, writeDown } from './round';
+import { isOpen, isReturned, readingValue, writeDown } from './round';
 
 // One meter: its number, a photo and a note, saved together on this phone and
 // sent from there (useUnsent). The server checks the reading; the page only
@@ -19,6 +33,8 @@ const props = defineProps<{
     item: RoundMeter;
     // What waits on this phone for this meter.
     waiting?: Unsent;
+    // What was written here when the page was cut off.
+    draft?: Draft;
     // Whether another meter follows it.
     hasNext: boolean;
 }>();
@@ -31,9 +47,13 @@ const { t, locale } = useLocale();
 const { unsent, inFlight, put, discard, send, hold } = useUnsent();
 const field = useTemplateRef('field');
 const file = useTemplateRef<HTMLInputElement>('file');
-const written = ref(props.waiting?.reading ?? '');
-const note = ref(props.waiting?.note ?? props.item.returned?.note ?? '');
-const photo = ref<Blob | null>(props.waiting?.photo ?? null);
+const written = ref(props.draft?.reading ?? props.waiting?.reading ?? '');
+const note = ref(
+    props.draft?.note ?? props.waiting?.note ?? props.item.returned?.note ?? '',
+);
+const photo = ref<Blob | null>(
+    props.draft?.photo ?? props.waiting?.photo ?? null,
+);
 const preview = ref(photo.value ? URL.createObjectURL(photo.value) : '');
 const busy = ref(false);
 const error = ref('');
@@ -55,7 +75,30 @@ const warning = computed(() => {
 });
 
 onMounted(() => field.value?.focus());
-onUnmounted(() => URL.revokeObjectURL(preview.value));
+onUnmounted(() => {
+    clearTimeout(keeping);
+    URL.revokeObjectURL(preview.value);
+});
+
+// Kept while it is written; the page above drops it when the user moves on.
+let keeping: ReturnType<typeof setTimeout> | undefined;
+watch([written, note, photo], () => {
+    clearTimeout(keeping);
+    if (photoOnly.value) {
+        return;
+    }
+    keeping = setTimeout(() => {
+        void keepDraft({
+            user: props.round.user,
+            period: props.round.period.id,
+            placement: props.item.placement_id,
+            reading: String(written.value ?? ''),
+            note: String(note.value ?? ''),
+            photo: photo.value,
+            at: Date.now(),
+        }).catch(() => undefined);
+    }, 200);
+});
 
 async function choosePhoto(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
@@ -84,7 +127,8 @@ const pause = (time: number) =>
 // The user still stands at the meter, so the server's answer is worth a short
 // wait; without one the reading goes from this phone later.
 async function outcome(id: string): Promise<'server' | 'phone' | 'refused'> {
-    for (let tries = 0; ; tries++) {
+    const end = Date.now() + 3000;
+    for (;;) {
         const item = unsent.value.find((one) => one.id === id);
         if (!item || (item.sent !== null && !item.refusal)) {
             return 'server';
@@ -92,7 +136,7 @@ async function outcome(id: string): Promise<'server' | 'phone' | 'refused'> {
         if (item.refusal) {
             return 'refused';
         }
-        if (!navigator.onLine || tries === 30) {
+        if (!navigator.onLine || Date.now() > end) {
             return 'phone';
         }
         await pause(100);
@@ -108,6 +152,10 @@ async function save(): Promise<void> {
     if (!photoOnly.value && value.value === null) {
         error.value = t('round.not_a_number');
         field.value?.focus();
+        return;
+    }
+    if (!props.waiting && !isOpen(props.item)) {
+        refusal.value = t('round.read_meanwhile');
         return;
     }
     busy.value = true;
@@ -129,6 +177,8 @@ async function save(): Promise<void> {
                 props.waiting,
             ));
         }
+        clearTimeout(keeping);
+        void dropDraft().catch(() => undefined);
         hold();
         void send();
         const where = await outcome(id);
@@ -176,6 +226,9 @@ async function leavePhoto(): Promise<void> {
             <strong class="text-lg text-ink tabular-nums">
                 {{ formatNumber(Number(item.last_reading), locale, 6) }}
             </strong>
+        </p>
+        <p v-if="draft" role="status" class="text-sm text-ink">
+            {{ t('round.restored') }}
         </p>
         <template v-if="!photoOnly">
             <FormField

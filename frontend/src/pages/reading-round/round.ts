@@ -146,6 +146,9 @@ export async function writeDown(
         taken_at: serverTime().toISOString(),
         resubmits: isReturned(item) ? (item.reading?.id ?? null) : null,
         tried: false,
+        earlier: insteadOf?.tried
+            ? { reading: insteadOf.reading, taken_at: insteadOf.taken_at }
+            : insteadOf?.earlier,
         sent: null,
         refusal: '',
     };
