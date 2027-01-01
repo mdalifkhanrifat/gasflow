@@ -12,5 +12,6 @@ return [
     'reason_needed' => 'Give the reason.',
     'schedule_billed' => 'This building is billed until :day; its schedule before that is fixed.',
     'schedule_taken' => 'A billing schedule starts on that day already.',
+    'second_day' => 'Bills twice a month need a second start day after the first; monthly bills have none.',
 
 ];

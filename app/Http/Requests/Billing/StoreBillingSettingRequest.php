@@ -50,4 +50,16 @@ class StoreBillingSettingRequest extends FormRequest
             'due_after_days' => ['required', 'integer', 'between:0,90'],
         ];
     }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        $message = (string) __('tariffs.second_day');
+
+        return [
+            'second_start_day.required_if' => $message,
+            'second_start_day.prohibited_unless' => $message,
+            'second_start_day.gt' => $message,
+        ];
+    }
 }
