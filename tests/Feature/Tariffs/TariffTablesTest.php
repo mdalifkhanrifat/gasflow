@@ -31,7 +31,7 @@ describe('lifecycle registration', function () {
             ->toBe($expected);
     })->with([
         ['tariff_versions', ['tariffs', 'history', 'protected', 'forbidden', true, 'draft']],
-        ['building_charge_rules', ['tariffs', 'configuration', 'allowed', 'forbidden', false, 'active']],
+        ['building_charge_rules', ['tariffs', 'configuration', 'allowed', 'forbidden', true, 'draft']],
     ]);
 });
 

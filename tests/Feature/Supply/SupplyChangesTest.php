@@ -106,8 +106,9 @@ describe('supply changes', function () {
         // Arrange
         $buildingId = TestRecords::building();
         $assignmentId = TestRecords::vendorAssignment($buildingId, '2026-08-01');
-        $tariffId = activeRate($assignmentId, '2026-08-01', 50);
+        // Cancelled first: a rate in force would keep it from that (V7.61).
         DB::table('building_vendor_assignments')->where('id', $assignmentId)->update(['status' => 'cancelled']);
+        $tariffId = activeRate($assignmentId, '2026-08-01', 50);
 
         // Act & Assert
         expect(fn () => TestRecords::supplyChange($tariffId, '2026-08-14'))

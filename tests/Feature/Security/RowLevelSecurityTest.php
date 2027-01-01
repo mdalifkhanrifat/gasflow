@@ -232,9 +232,8 @@ describe('writing as a tenant', function () {
             'customer_code' => 'C-OTHER', 'full_name' => 'Rahima Begum',
         ])],
         // Metering writes are guarded before row-level security since V7.52, so its tables no longer show the policies here.
-        'building scope' => ['building_billing_settings', fn ($test) => DB::table('building_billing_settings')->insert(
-            ['building_id' => $test->otherBuilding, 'effective_from' => '2026-09-01', 'billing_mode' => 'internal_cost_allocation', 'frequency' => 'monthly'],
-        )],
+        // So are billing schedules since V7.61.
+        'building scope' => ['portal_access_policies', fn ($test) => DB::table('portal_access_policies')->insert(['building_id' => $test->otherBuilding])],
         'parent scope' => ['invoice_lines', fn ($test) => DB::table('invoice_lines')->insert(
             ['invoice_id' => $test->otherInvoice, 'line_type' => 'service_charge', 'description' => 'Other', 'line_total' => 10],
         )],

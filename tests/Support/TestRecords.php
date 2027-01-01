@@ -591,22 +591,34 @@ final class TestRecords
     }
 
     /**
-     * An active fixed service charge of 100 BDT per invoice in the building (a
-     * new building when none is given) from the given day.
+     * A fixed service charge of 100 BDT per invoice in the building (a new
+     * building when none is given) from the given day, active unless another
+     * status is given: what the building's owner adds to the cost it shares,
+     * unless the overrides name another collector and stream (V7.61).
      *
      * @param  array<string, mixed>  $overrides
      */
     public static function chargeRule(?int $buildingId = null, string $effectiveFrom = '2026-01-01', array $overrides = []): int
     {
-        return (int) DB::table('building_charge_rules')->insertGetId([
-            'building_id' => $buildingId ?? self::building(),
+        $buildingId ??= self::building();
+        $id = (int) DB::table('building_charge_rules')->insertGetId([
+            'building_id' => $buildingId,
+            'organization_id' => $overrides['organization_id'] ?? DB::table('buildings')->where('id', $buildingId)->value('tenant_organization_id'),
+            'billing_mode' => 'internal_cost_allocation',
             'charge_code' => 'SERVICE',
             'name' => 'Service charge',
             'calculation_type' => 'fixed_per_invoice',
             'amount' => 100,
             'effective_from' => $effectiveFrom,
             ...$overrides,
+            'status' => 'draft',
         ]);
+        $status = $overrides['status'] ?? 'active';
+        if ($status !== 'draft') {
+            DB::table('building_charge_rules')->where('id', $id)->update(['status' => $status]);
+        }
+
+        return $id;
     }
 
     /**
