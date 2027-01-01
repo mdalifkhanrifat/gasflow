@@ -293,3 +293,64 @@ describe('the names a vendor bills', function () {
         expect($found)->toBe([]);
     });
 });
+
+describe('a month after one the meter was not read in', function () {
+    beforeEach(function () {
+        // Used since 1 January; 30 until 14 February, 40 from the 15th.
+        $rateId = $this->world->startBilling();
+        $this->flat = $this->world->flat('A-1', '2026-01-01');
+        TestRecords::backDatedRate($this->world->assignmentId, 40, '2026-02-15', 'GAS');
+        $this->change = function (string $day, float $main, ?float $flat) use ($rateId): void {
+            $this->main ??= TestRecords::meter($this->world->buildingId, ['meter_type' => 'main', 'installed_at' => '2026-01-01']);
+            $id = TestRecords::supplyChange($rateId, $day, ['reason' => 'other', 'tariff_version_id' => null]);
+            TestRecords::supplyChangeReading($id, $this->main, $main);
+            if ($flat !== null) {
+                TestRecords::supplyChangeReading($id, $this->flat['meter'], $flat);
+            }
+            DB::table('supply_changes')->where('id', $id)->update(['status' => 'verified']);
+        };
+        $this->quantities = fn (int $periodId): array => array_column(previewOf($this->world, $periodId)->json('data.bills.0.lines'), 'quantity');
+    });
+
+    it('gives each rate what its own reading shows', function () {
+        // Arrange
+        ($this->change)('2026-02-15', 50, 90);
+
+        // Act
+        $quantities = ($this->quantities)($this->world->february([[$this->flat, 370]]));
+
+        // Assert
+        expect($quantities)->toBe(['90.000000', '280.000000']);
+    });
+
+    it('shares by the main meter since the reading before', function () {
+        // Arrange: 50 of 200 m3 in the building until the change
+        ($this->change)('2026-02-15', 50, null);
+        ($this->change)('2026-03-01', 200, null);
+
+        // Act
+        $quantities = ($this->quantities)($this->world->february([[$this->flat, 400]]));
+
+        // Assert
+        expect($quantities)->toBe(['100.000000', '300.000000']);
+    });
+
+    it('shares by all days since the reading before', function () {
+        // Act
+        $quantities = ($this->quantities)($this->world->february([[$this->flat, 590]]));
+
+        // Assert: 45 and 14 days
+        expect($quantities)->toBe(['450.000000', '140.000000']);
+    });
+
+    it('counts only the month once the one before was read', function () {
+        // Arrange
+        $this->world->month(1, [[$this->flat, 31]]);
+
+        // Act
+        $quantities = ($this->quantities)($this->world->february([[$this->flat, 311, 31]]));
+
+        // Assert
+        expect($quantities)->toBe(['140.000000', '140.000000']);
+    });
+});

@@ -12,9 +12,9 @@ use Tests\Support\TestLicense;
 use Tests\Support\TestRecords;
 
 /** The issued line of one flat: 280 m3 of February at 30, 8400. */
-function issuedFebruary(BillingWorld $world): object
+function issuedFebruary(BillingWorld $world, string $occupiedFrom = '2026-02-01'): object
 {
-    $flat = $world->flat('A-1');
+    $flat = $world->flat('A-1', $occupiedFrom);
     $periodId = $world->february([[$flat, 280]]);
     $world->signIn('organization.admin', $world->vendorId, rowLevelSecurity: false);
     $cycle = "{$world->url}/billing-cycles/".test()->postJson("{$world->url}/billing-cycles", ['reading_period_id' => $periodId])->assertCreated()->json('data.id');
@@ -91,6 +91,32 @@ describe('what an issued bill costs at the rates of today', function () {
             'recalculated_amount' => $costs, 'difference' => $difference,
         ]);
     })->with(['higher' => [36, '9240.00', '840.00'], 'lower' => [24, '7560.00', '-840.00']]);
+
+    it('shares the use since the reading before, when a month was missed', function () {
+        // Arrange: 280 m3 since 1 January, 14 of 59 days at 36
+        issuedFebruary($this->world, '2026-01-01');
+        TestRecords::backDatedRate($this->world->assignmentId, 36, '2026-02-15', 'GAS');
+
+        // Act
+        $differences = differences($this->world);
+
+        // Assert
+        expect($differences[0]['difference'])->toBe('398.64');
+    });
+
+    it('leaves the missed month in the first line of the bill', function () {
+        // Arrange: lines until 9 February (40 days with January) and from the 10th (19 days, 90.169492 m3)
+        TestRecords::backDatedRate($this->world->assignmentId, 40, '2026-02-10', 'GAS');
+        issuedFebruary($this->world, '2026-01-01');
+        TestRecords::backDatedRate($this->world->assignmentId, 60, '2026-02-20', 'GAS');
+
+        // Act
+        $differences = differences($this->world);
+
+        // Assert: 9 of those 19 days at 20 more
+        expect($differences)->toHaveCount(1)->and($differences[0]['quantity'])->toBe('90.169492')
+            ->and($differences[0]['difference'])->toBe('854.24');
+    });
 
     it('takes the percentage charges of the bill along, not its fixed ones', function () {
         // Arrange

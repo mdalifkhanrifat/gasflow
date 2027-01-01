@@ -44,11 +44,11 @@ final class BillingWorld
 
     /**
      * A meter in a new flat since 2026-01-01, its occupant billed by it since
-     * that day or the given one (false: nobody lives there).
+     * 2026-02-01 or the given day (false: nobody lives there).
      *
      * @return array{flat: int, meter: int, placement: int, handover: int|null}
      */
-    public function flat(string $code, string|false $occupiedFrom = '2026-01-01', ?string $until = null, float $closing = 0): array
+    public function flat(string $code, string|false $occupiedFrom = '2026-02-01', ?string $until = null, float $closing = 0): array
     {
         $flatId = TestRecords::flat($this->buildingId, ['code' => $code]);
         $meterId = TestRecords::meter($this->buildingId, ['meter_number' => "M-{$code}"]);

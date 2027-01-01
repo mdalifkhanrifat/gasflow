@@ -176,7 +176,7 @@ describe('the use of a meter read at a change', function () {
     });
 
     it('is split between the rates by the reading at the change', function () {
-        // Arrange: 2 m3 a day until the change, 20 m3 a day since
+        // Arrange: 90 m3 until the change, 280 m3 since
         DB::table('tariff_versions')->where('id', $this->rateId)->update(['effective_to' => '2026-02-14']);
         $this->rateId = TestRecords::tariffVersion($this->world->assignmentId, '2026-02-15', ['tariff_code' => 'GAS', 'rate' => 60]);
         DB::table('tariff_versions')->where('id', $this->rateId)->update(['status' => 'approved']);
@@ -184,12 +184,12 @@ describe('the use of a meter read at a change', function () {
         $this->world->february([[$this->flat, 370]]);
 
         // Act
-        $split = DB::select("select quantity, split_method from metered_charge_segments(?, 'GAS', null, '2026-02-01', '2026-02-28', 308, 'm3', ?)",
+        $split = DB::select("select quantity, split_method from metered_charge_segments(?, 'GAS', null, '2026-02-01', '2026-02-28', 370, 'm3', ?)",
             [$this->world->buildingId, $this->flat['meter']]);
 
         // Assert
         expect(array_map(fn (object $part): array => (array) $part, $split))
-            ->toBe([['quantity' => '28.000000', 'split_method' => 'own_meter'], ['quantity' => '280.000000', 'split_method' => 'own_meter']]);
+            ->toBe([['quantity' => '90.000000', 'split_method' => 'own_meter'], ['quantity' => '280.000000', 'split_method' => 'own_meter']]);
     });
 });
 

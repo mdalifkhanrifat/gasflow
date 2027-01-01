@@ -16,7 +16,7 @@ use stdClass;
  * closes, without writing anything: the preview shows it and CalculateBills
  * writes it, so both always agree. PostgreSQL works out every number, from
  * the same functions that check an invoice later: the use
- * (billable_meter_use()), its price (metered_charge_segments()) and the
+ * (billable_meter_use()), its price (used_charge_segments()) and the
  * charges in force on the last day of each bill. Who left before the cycle's
  * last day pays for their gas, but no fixed charge (owner, 2027-01-01). A
  * price difference that waits for the customer's next bill is on it (V7.65).
@@ -137,7 +137,8 @@ final readonly class MonthlyBills
             ), priced as materialized (
               select s.id, s.meter_id, c.*
                 from asked cross join sorted s
-                cross join lateral metered_charge_segments(asked.building_id, asked.tariff_code, null, s.first_day, s.last_day, s.used, s.measurement_unit, s.meter_id, asked.split_method) c
+                cross join lateral used_charge_segments(asked.building_id, asked.tariff_code, null, s.first_day, s.last_day, s.used, s.measurement_unit, s.meter_id,
+                                                         meter_used_since(s.meter_id, s.previous_reading, s.first_day, s.used_until), asked.split_method) c
                where s.reason is null
             ), shares as (
               -- Each vendor of the days bills its own part; the place is the same whoever asks.
