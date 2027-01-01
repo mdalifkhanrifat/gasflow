@@ -243,7 +243,7 @@ describe('the permissions of the current user', function () {
         expect($codes)->toBe([[
             'billing.manage', 'billing.view', 'building.view', 'building_membership.assign', 'building_membership.view', 'customer.manage', 'customer.view', 'flat.manage',
             'flat.view', 'gas_supply.record', 'gas_supply.view', 'meter.manage', 'meter.view', 'meter_reading.approve', 'occupancy.manage', 'occupancy.view', 'organization.view',
-            'ownership.view', 'reading.submit', 'reading.view', 'reading_period.approve', 'reading_period.manage', 'reconciliation.review',
+            'ownership.view', 'payment.record', 'reading.submit', 'reading.view', 'reading_period.approve', 'reading_period.manage', 'reconciliation.review',
             'reconciliation.view', 'setup.manage', 'setup.view', 'tariff.manage', 'tariff.view',
         ], [], []]);
     });

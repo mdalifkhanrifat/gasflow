@@ -97,7 +97,7 @@ describe('payment allocations', function () {
 
         // Act & Assert
         expect(fn () => TestRecords::paymentAllocation($invoiceId, $paymentId))
-            ->toThrow(QueryException::class, 'payment_allocations_payment_id_invoice_id_unique');
+            ->toThrow(QueryException::class, 'uq_payment_allocation_active');
     });
 
     it('refuse a payment of another building (design §17)', function () {
@@ -409,8 +409,10 @@ describe('parent statuses (D47)', function () {
 
     it('allocate to a partially paid or overdue invoice', function (string $status) {
         // Arrange
-        $invoiceId = TestRecords::issuedInvoice();
-        $status === 'partially_paid' ? TestRecords::payInvoice($invoiceId, 500) : TestRecords::moveInvoice($invoiceId, [$status]);
+        $invoiceId = $status === 'overdue' ? TestRecords::overdueInvoice() : TestRecords::issuedInvoice();
+        if ($status === 'partially_paid') {
+            TestRecords::payInvoice($invoiceId, 500);
+        }
 
         // Act
         $id = TestRecords::paymentAllocation($invoiceId);

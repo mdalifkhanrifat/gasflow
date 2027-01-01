@@ -206,7 +206,7 @@ describe('writing as a tenant', function () {
         $this->ownBuilding = TestRecords::building($this->own);
         $this->otherBuilding = TestRecords::building($this->other);
         $this->otherMeter = TestRecords::meter($this->otherBuilding);
-        $this->otherPayment = TestRecords::payment(overrides: ['status' => 'succeeded', 'received_at' => now()]);
+        $this->otherInvoice = TestRecords::issuedInvoice();
         actAsAdminOf($this->own);
     });
 
@@ -234,9 +234,10 @@ describe('writing as a tenant', function () {
         // Metering writes are guarded before row-level security since V7.52, so its tables no longer show the policies here.
         // So are billing schedules since V7.61 and invoices with their lines since V7.62, credit notes and disputes since V7.64.
         'building scope' => ['portal_access_policies', fn ($test) => DB::table('portal_access_policies')->insert(['building_id' => $test->otherBuilding])],
-        'parent scope' => ['refunds', fn ($test) => DB::table('refunds')->insert(
-            ['payment_id' => $test->otherPayment, 'refund_no' => 'RF-OTHER', 'amount' => 10, 'reason' => 'Other'],
-        )],
+        // Nor do payments and refunds since V7.71.
+        'parent scope' => ['guest_access_links', fn ($test) => DB::table('guest_access_links')->insert([
+            'invoice_id' => $test->otherInvoice, 'token_hash' => hash('sha256', 'other'), 'expires_at' => now()->addDay(),
+        ])],
     ]);
 
     it('sees a building of another organization only through an active access grant', function () {

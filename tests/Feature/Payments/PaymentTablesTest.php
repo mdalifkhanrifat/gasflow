@@ -89,11 +89,12 @@ describe('payments', function () {
 
     it('refuse a number that is already used', function () {
         // Arrange
-        TestRecords::payment(overrides: ['payment_no' => 'PAY-2026-0001']);
+        $buildingId = TestRecords::building();
+        TestRecords::payment($buildingId, ['payment_no' => 'PAY-2026-0001']);
 
         // Act & Assert
-        expect(fn () => TestRecords::payment(overrides: ['payment_no' => 'PAY-2026-0001']))
-            ->toThrow(QueryException::class, 'payments_payment_no_unique');
+        expect(fn () => TestRecords::payment($buildingId, ['payment_no' => 'PAY-2026-0001']))
+            ->toThrow(QueryException::class, 'uq_payment_no');
     });
 
     it('refuse a method that is not in the payment method catalogue', function () {

@@ -257,6 +257,9 @@ describe('an invoice\'s status says what its balance says', function () {
 
     it('may go back each way a reversal needs', function (array $payments, int $reversed, string $from, string $to) {
         // Arrange
+        if ($to === 'overdue') {
+            $this->invoiceId = TestRecords::overdueInvoice();
+        }
         $allocations = array_map(fn ($amount) => TestRecords::payInvoice($this->invoiceId, $amount), $payments);
         foreach (array_slice($allocations, -$reversed) as $allocationId) {
             reverseAllocation($allocationId);

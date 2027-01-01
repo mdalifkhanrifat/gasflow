@@ -899,7 +899,7 @@ final class TestRecords
                 'issued' => self::moveBillingCycle($cycleId, 'approved'),
                 default => null,
             };
-            DB::table('invoices')->where('id', $invoiceId)->update(['status' => $status, ...($status === 'issued' ? ['due_at' => now()->addDays(15)] : [])]);
+            DB::table('invoices')->where('id', $invoiceId)->update(['status' => $status, ...($status === 'issued' ? ['due_at' => in_array('overdue', $statuses, true) ? now()->subDay() : now()->addDays(15)] : [])]);
         }
     }
 
@@ -914,6 +914,16 @@ final class TestRecords
         $id = self::invoice($billingCycleId, $overrides);
         self::gasChargeLine($id);
         self::moveInvoice($id, ['approved', 'issued']);
+
+        return $id;
+    }
+
+    /** An issuedInvoice() that was due yesterday, and is overdue. */
+    public static function overdueInvoice(): int
+    {
+        $id = self::invoice();
+        self::gasChargeLine($id);
+        self::moveInvoice($id, ['approved', 'issued', 'overdue']);
 
         return $id;
     }
