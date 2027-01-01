@@ -3,9 +3,11 @@
 use App\Http\Controllers\Authorization\RoleController;
 use App\Http\Controllers\Billing\BillingCalculationController;
 use App\Http\Controllers\Billing\BillingCycleController;
+use App\Http\Controllers\Billing\BillingCycleStatusController;
 use App\Http\Controllers\Billing\BillingSettingController;
 use App\Http\Controllers\Billing\BillPreviewController;
 use App\Http\Controllers\Billing\InvoiceController;
+use App\Http\Controllers\Billing\InvoiceStatusController;
 use App\Http\Controllers\Buildings\BuildingController;
 use App\Http\Controllers\Buildings\BuildingStatusController;
 use App\Http\Controllers\Buildings\FlatController;
@@ -278,14 +280,17 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         });
         // The reading periods of a building (D80-7E): reading.view there; written with reading_period.manage, where meters are.
         // The monthly bills of a building (Phase 8B): billing.view there; previewed and drafted with billing.manage
-        // by the gas vendor that bills them.
+        // by the gas vendor that bills them, moved on with the permission of each move.
         Route::get('buildings/{building}/billing-cycles', [BillingCycleController::class, 'index'])->name('api.buildings.billing-cycles.index');
         Route::post('buildings/{building}/billing-cycles', [BillingCycleController::class, 'store'])->name('api.buildings.billing-cycles.store');
         Route::get('buildings/{building}/invoices/{invoice}', [InvoiceController::class, 'show'])->name('api.buildings.invoices.show');
+        Route::put('buildings/{building}/invoices/{invoice}/status', [InvoiceStatusController::class, 'update'])->name('api.buildings.invoices.status.update');
         Route::whereNumber(['cycle', 'period'])->group(function (): void {
             Route::get('buildings/{building}/reading-periods/{period}/bill-preview', [BillPreviewController::class, 'show'])
                 ->name('api.buildings.reading-periods.bill-preview.show');
             Route::get('buildings/{building}/billing-cycles/{cycle}', [BillingCycleController::class, 'show'])->name('api.buildings.billing-cycles.show');
+            Route::put('buildings/{building}/billing-cycles/{cycle}/status', [BillingCycleStatusController::class, 'update'])
+                ->name('api.buildings.billing-cycles.status.update');
             Route::put('buildings/{building}/billing-cycles/{cycle}/calculation', [BillingCalculationController::class, 'update'])
                 ->name('api.buildings.billing-cycles.calculation.update');
             Route::get('buildings/{building}/billing-cycles/{cycle}/invoices', [InvoiceController::class, 'index'])

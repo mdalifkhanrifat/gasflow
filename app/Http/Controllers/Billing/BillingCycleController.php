@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * The billing cycles of one building in which its gas vendors bill, newest
- * first (billing.view), and whether the user calculates them (meta.manages).
+ * first (billing.view), and whether the user calculates them (meta.manages)
+ * and approves them (meta.decides).
  * Starting one drafts its bills and answers with how many.
  */
 class BillingCycleController extends Controller
@@ -49,9 +50,9 @@ class BillingCycleController extends Controller
             ->response()->setStatusCode(201);
     }
 
-    /** @return array{manages: bool} */
+    /** @return array{manages: bool, decides: bool} */
     private function abilities(Building $building): array
     {
-        return ['manages' => Gate::allows('manageBilling', $building)];
+        return ['manages' => Gate::allows('manageBilling', $building), 'decides' => Gate::allows('decideBilling', $building)];
     }
 }

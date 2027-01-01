@@ -323,6 +323,14 @@ final class BuildingPolicy
     }
 
     /**
+     * Approved there; each further move has its own permission (MoveBills).
+     */
+    public function decideBilling(User $user, Building $building): bool
+    {
+        return $user->can('billing_cycle.approve', $building) && $this->manageBilling($user, $building);
+    }
+
+    /**
      * Its pipeline zones and setup tasks: setup.view there.
      */
     public function viewSetup(User $user, Building $building): bool
