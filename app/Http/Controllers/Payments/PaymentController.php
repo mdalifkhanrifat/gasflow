@@ -34,7 +34,7 @@ class PaymentController extends Controller
     public function show(string $building, string $payment, TenantContext $tenant): PaymentResource
     {
         $record = Building::allowing('viewBilling', $building);
-        $found = Payment::query()->readableIn($record, $tenant->organization()?->id)->names()->with(['receiver', 'allocations.invoice', 'refunds' => ['author', 'approver']])
+        $found = Payment::query()->readableIn($record, $tenant->organization()?->id)->names()->with(['receiver', 'allocations.invoice', 'allocations.installment.agreement', 'refunds' => ['author', 'approver']])
             ->where('public_id', $payment)->firstOrFail();
 
         return (new PaymentResource($found))->additional(['meta' => $this->may($record)]);
@@ -44,7 +44,7 @@ class PaymentController extends Controller
     {
         $made = $payments->receive($request->building(), $request->vendor(), $request->received());
 
-        return (new PaymentResource(Payment::query()->names()->with(['receiver', 'allocations.invoice'])->findOrFail($made->id)))->response()->setStatusCode(201);
+        return (new PaymentResource(Payment::query()->names()->with(['receiver', 'allocations.invoice', 'allocations.installment.agreement'])->findOrFail($made->id)))->response()->setStatusCode(201);
     }
 
     /** @return array{manages: bool, decides: bool} */

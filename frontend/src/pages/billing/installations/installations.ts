@@ -15,7 +15,10 @@ export interface Installment {
     no: number;
     due_on: string;
     amount: string;
+    paid: string;
     status: string;
+    // No bill takes it: who left, or a customer of an earlier vendor, pays it.
+    owed_directly: boolean;
     // The bill it is on, unless that is void.
     invoice: { id: string; invoice_no: string; status: string } | null;
 }
@@ -34,6 +37,8 @@ export interface Agreement {
     billed_amount: string;
     scheduled_amount: string;
     waived_amount: string;
+    // Paid without a bill.
+    direct_amount: string;
     installments?: Installment[];
     created_by: Person;
     approved_by: Person;
@@ -41,6 +46,15 @@ export interface Agreement {
 
 // The moves that ask for a reason; starting a draft asks for none.
 export type ReasonedMove = 'defaulted' | 'active' | 'cancelled';
+
+// What is left to pay of it without a bill.
+export const owedDirectly = (agreement: Agreement): number =>
+    (agreement.installments ?? [])
+        .filter((part) => part.owed_directly)
+        .reduce(
+            (sum, part) => sum + Number(part.amount) - Number(part.paid),
+            0,
+        );
 
 export const agreementsUrl = (building: string): string =>
     `${buildingsUrl}/${building}/installation-agreements`;

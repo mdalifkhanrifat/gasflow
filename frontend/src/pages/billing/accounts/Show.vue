@@ -19,7 +19,13 @@ import { usePaymentForm } from '../payments/payments';
 // What a customer was billed and paid in a building, newest first, with the
 // balance after each (billing.view, Phase 9C). Below zero it is an advance.
 interface Entry {
-    kind: 'invoice' | 'credit_note' | 'payment' | 'refund' | 'write_off';
+    kind:
+        | 'invoice'
+        | 'credit_note'
+        | 'payment'
+        | 'refund'
+        | 'installment'
+        | 'write_off';
     at: string;
     no: string;
     id: string;
@@ -34,6 +40,7 @@ interface Account {
     credited: string;
     paid: string;
     refunded: string;
+    installments: string;
     written_off: string;
     balance: string;
     entries: Entry[];
@@ -92,6 +99,14 @@ const sums = computed(() =>
     account.value
         ? [
               [t('account.billed'), money(account.value.billed)],
+              ...(Number(account.value.installments) > 0
+                  ? [
+                        [
+                            t('installation.direct'),
+                            money(account.value.installments),
+                        ],
+                    ]
+                  : []),
               [t('invoice.credited'), money(account.value.credited)],
               [t('account.paid'), money(account.value.paid)],
               ...(Number(account.value.refunded) > 0
@@ -125,7 +140,7 @@ const day = (at: string): string =>
         true,
     );
 const link = (entry: Entry) =>
-    entry.kind === 'payment' || entry.kind === 'refund'
+    ['payment', 'refund', 'installment'].includes(entry.kind)
         ? {
               name: 'building-payment',
               params: { building: props.building, payment: entry.id },

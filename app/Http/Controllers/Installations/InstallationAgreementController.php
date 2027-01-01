@@ -10,6 +10,7 @@ use App\Http\Resources\Installations\InstallationAgreementResource;
 use App\Models\Buildings\Building;
 use App\Models\Installations\InstallationAgreement;
 use App\Services\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
@@ -36,7 +37,7 @@ class InstallationAgreementController extends Controller
     {
         $record = Building::allowing('viewBilling', $building);
         $found = InstallationAgreement::query()->readableIn($record, $tenant->organization()?->id)->amounts()
-            ->with([...self::SHOWN, 'installments.line.invoice'])->findOrFail($agreement);
+            ->with([...self::SHOWN, 'installments' => fn (Relation $parts) => $parts->withOwedDirectly()->with('line.invoice')])->findOrFail($agreement);
 
         return (new InstallationAgreementResource($found))->additional(['meta' => $this->allowed($record)]);
     }
@@ -55,11 +56,11 @@ class InstallationAgreementController extends Controller
         return new InstallationAgreementResource($changed->load(self::SHOWN));
     }
 
-    /** @return array{manages: bool, decides: bool} */
+    /** @return array{manages: bool, decides: bool, receives: bool} */
     private function allowed(Building $building): array
     {
         $manages = Gate::allows('manageBilling', $building);
 
-        return ['manages' => $manages, 'decides' => $manages && Gate::allows('installation.approve', $building)];
+        return ['manages' => $manages, 'receives' => Gate::allows('recordPayments', $building), 'decides' => $manages && Gate::allows('installation.approve', $building)];
     }
 }

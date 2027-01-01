@@ -3,7 +3,6 @@
 namespace App\Models\Payments;
 
 use App\Models\Billing\BillingSetting;
-use App\Models\Billing\Invoice;
 use App\Models\Buildings\Building;
 use App\Models\Concerns\HasLifecycle;
 use App\Models\Concerns\HasPublicId;
@@ -76,8 +75,9 @@ class Payment extends Model
     }
 
     /**
-     * With its vendor, its customer as the latest bill names them, whose own
-     * record a vendor cannot read, and what is on bills.
+     * With its vendor, its customer as the latest bill or else installation
+     * agreement names them, whose own record a vendor cannot read, and what of
+     * it is used.
      *
      * @param  Builder<static>  $query
      */
@@ -85,8 +85,10 @@ class Payment extends Model
     protected function names(Builder $query): void
     {
         $query->addSelect(['payments.*', DB::raw('(select v.name from gas_vendor_directory() v where v.id = payments.payee_organization_id) as vendor_name')])
-            ->addSelect(['customer_name' => Invoice::query()->select('customer_name_snapshot')->whereColumn('customer_id', 'payments.customer_id')
-                ->whereColumn('building_id', 'payments.building_id')->orderByDesc('id')->limit(1)])
+            ->selectRaw(<<<'SQL'
+                coalesce((select i.customer_name_snapshot from invoices i where i.customer_id = payments.customer_id and i.building_id = payments.building_id order by i.id desc limit 1),
+                         (select a.customer_name_snapshot from installation_agreements a where a.customer_id = payments.customer_id and a.building_id = payments.building_id order by a.id desc limit 1)) as customer_name
+                SQL)
             ->selectRaw('(select b.unallocated from payment_balance(payments.id) b) as unallocated_amount')
             ->withSum(['allocations as allocated_amount' => fn (Builder $allocation) => $allocation->where('status', 'active')], 'amount');
     }

@@ -376,7 +376,7 @@ describe('installment statuses', function () {
         // Act & Assert
         expect(fn () => moveInstallationRow('installation_installments', $id, [$to]))->toThrow(QueryException::class, 'is not allowed');
     })->with([
-        'paid without an invoice' => [false, 'paid'],
+        'overdue without an invoice' => [false, 'overdue'],
         'back to scheduled' => [true, 'scheduled'],
     ]);
 

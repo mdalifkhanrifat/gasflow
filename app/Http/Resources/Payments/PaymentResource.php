@@ -39,7 +39,9 @@ class PaymentResource extends JsonResource
             'allocated' => $allocated,
             'unallocated' => $this->status === 'succeeded' ? $this->unallocated_amount : '0.00',
             'allocations' => $this->whenLoaded('allocations', fn () => $this->allocations->map(fn (PaymentAllocation $share): array => [
-                'invoice' => ['id' => $share->invoice->public_id, 'invoice_no' => $share->invoice->invoice_no],
+                'invoice' => $share->invoice === null ? null : ['id' => $share->invoice->public_id, 'invoice_no' => $share->invoice->invoice_no],
+                'installment' => $share->installment === null ? null
+                    : ['id' => $share->installment->id, 'no' => $share->installment->installment_no, 'agreement_no' => $share->installment->agreement?->agreement_no],
                 'amount' => $share->amount, 'status' => $share->status,
             ])->all()),
             'refunds' => RefundResource::collection($this->whenLoaded('refunds')),

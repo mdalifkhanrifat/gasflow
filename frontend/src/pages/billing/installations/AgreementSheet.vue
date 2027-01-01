@@ -9,6 +9,7 @@ import {
     type Agreement,
     agreementsUrl,
     type Installment,
+    owedDirectly,
     partsOf,
     type ReasonedMove,
 } from './installations';
@@ -19,10 +20,12 @@ const props = defineProps<{
     building: string;
     manages: boolean;
     decides: boolean;
+    receives: boolean;
 }>();
 const emit = defineEmits<{
     changed: [];
     edit: [agreement: Agreement];
+    pay: [agreement: Agreement];
     move: [agreement: Agreement, status: ReasonedMove];
     waive: [agreement: Agreement, part: Installment];
 }>();
@@ -72,6 +75,10 @@ const facts = computed(() => {
         [t('installation.billed'), started && money(item.billed_amount)],
         [t('installation.scheduled'), started && money(item.scheduled_amount)],
         [
+            t('installation.direct'),
+            Number(item.direct_amount) > 0 && money(item.direct_amount),
+        ],
+        [
             t('installation.waived'),
             Number(item.waived_amount) > 0 && money(item.waived_amount),
         ],
@@ -111,6 +118,10 @@ const moves = computed<ReasonedMove[]>(() => {
             return [];
     }
 });
+
+const owed = computed(() =>
+    agreement.value ? owedDirectly(agreement.value) : 0,
+);
 
 const waivable = (part: Installment): boolean =>
     props.decides && part.status === 'scheduled' && !part.invoice;
@@ -241,6 +252,25 @@ defineExpose({ open });
                     }}
                 </button>
             </div>
+            <div v-if="owed > 0" class="grid gap-2">
+                <p class="text-sm text-ink">
+                    {{
+                        t('installation.owed_note').replace(
+                            '{amount}',
+                            money(owed),
+                        )
+                    }}
+                </p>
+                <button
+                    v-if="receives"
+                    type="button"
+                    class="ui-button ui-button-primary w-fit"
+                    :disabled="busy"
+                    @click="hand((item) => emit('pay', item))"
+                >
+                    {{ t('payment.add') }}
+                </button>
+            </div>
             <p v-if="refusal" role="alert" class="text-sm text-danger">
                 {{ refusal }}
             </p>
@@ -272,6 +302,12 @@ defineExpose({ open });
                             </div>
                             <span class="wrap-anywhere text-ink-muted">
                                 {{ day(part.due_on) }}
+                                <template
+                                    v-if="part.status === 'partially_paid'"
+                                >
+                                    · {{ t('account.paid') }}
+                                    {{ money(part.paid) }}
+                                </template>
                                 <template v-if="part.invoice">
                                     ·
                                     <RouterLink

@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\DB;
  * @property string $agreement_no unique within the vendor
  * @property string $description
  * @property string $principal_amount
+ * @property string $currency
  * @property int $installment_count
  * @property Carbon $start_date the day the first part is due
  * @property string $status draft / active / completed / defaulted / cancelled (status_definitions)
@@ -38,6 +39,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $billed_amount
  * @property string|null $scheduled_amount
  * @property string|null $waived_amount
+ * @property string|null $direct_amount paid without a bill
  * @property Flat|null $flat
  * @property User|null $author null when the reader may not see them, as the approver
  * @property User|null $approver
@@ -77,8 +79,8 @@ class InstallationAgreement extends Model
     }
 
     /**
-     * With its vendor's name and what is on issued bills, still to be billed
-     * and waived.
+     * With its vendor's name and what is on issued bills, paid without one,
+     * neither billed nor paid yet, and waived.
      *
      * @param  Builder<static>  $query
      */
@@ -86,8 +88,10 @@ class InstallationAgreement extends Model
     protected function amounts(Builder $query): void
     {
         $query->addSelect(['installation_agreements.*', DB::raw('(select v.name from gas_vendor_directory() v where v.id = installation_agreements.organization_id) as vendor_name')])
-            ->withSum(['installments as billed_amount' => fn (Builder $part) => $part->whereNotIn('status', ['scheduled', 'waived'])], 'amount')
-            ->withSum(['installments as scheduled_amount' => fn (Builder $part) => $part->where('status', 'scheduled')], 'amount')
+            ->withSum(['installments as billed_amount' => fn (Builder $part) => $part->whereNotIn('status', ['scheduled', 'waived'])->whereNotNull('invoice_line_id')], 'amount')
+            ->withSum(['installments as direct_amount' => fn (Builder $part) => $part->whereNull('invoice_line_id')], 'paid_amount')
+            ->withSum(['installments as scheduled_amount' => fn (Builder $part) => $part->where(fn (Builder $open) => $open->where('status', 'scheduled')
+                ->orWhere(fn (Builder $begun) => $begun->where('status', 'partially_paid')->whereNull('invoice_line_id')))], DB::raw('amount - paid_amount'))
             ->withSum(['installments as waived_amount' => fn (Builder $part) => $part->where('status', 'waived')], 'amount');
     }
 

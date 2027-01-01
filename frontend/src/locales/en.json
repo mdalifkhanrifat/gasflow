@@ -1288,6 +1288,8 @@
     "installation.confirm.waive": "The customer does not pay this installment. This cannot be undone.",
     "installation.line": "Installment {no} of {of}, due {day}; agreement {agreement}",
     "installation.in_bill": "With {amount} in installments",
+    "installation.direct": "Installments paid without a bill",
+    "installation.owed_note": "No bill takes the last installments: {amount} is still to be paid directly.",
     "payment.add": "Record a payment",
     "payment.add_hint": "The money settles the customer's oldest unpaid bills first. What is left stays as an advance.",
     "payment.add_for": "Money received from {customer}.",
@@ -1314,6 +1316,8 @@
     "payment.reverse_hint": "The bills it settled are due again. The receipt stays, marked as reversed.",
     "payment.not_found": "Receipt not found",
     "payment.not_found_description": "This receipt cannot be found. Open another one from the list.",
+    "payment.add_installments": "Money received from {customer} for the installments that no bill takes, the earliest first.",
+    "payment.installment": "Installment {no}; agreement {agreement}",
     "account.title": "Customer account",
     "account.billed": "Billed",
     "account.paid": "Paid",
@@ -1347,5 +1351,6 @@
     "invoice.written_off": "Written off",
     "account.refunded": "Refunded",
     "account.kind.refund": "Refund",
-    "account.kind.write_off": "Written off"
+    "account.kind.write_off": "Written off",
+    "account.kind.installment": "Installment"
 }

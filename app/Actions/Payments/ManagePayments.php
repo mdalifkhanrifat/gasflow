@@ -4,6 +4,8 @@ namespace App\Actions\Payments;
 
 use App\Models\Billing\Invoice;
 use App\Models\Buildings\Building;
+use App\Models\Installations\InstallationAgreement;
+use App\Models\Installations\Installment;
 use App\Models\Organizations\Organization;
 use App\Models\Payments\Payment;
 use App\Models\Payments\PaymentMethod;
@@ -18,10 +20,12 @@ use Illuminate\Validation\ValidationException;
  * Money a gas vendor receives from its customers (owner, 2027-01-01):
  * recorded with payment.record and put on the bills it is meant for, or on
  * the oldest ones first; what is left stays on the payment as an advance.
+ * Money for an installation agreement settles the installments that no bill
+ * takes, the earliest first, and is never more than those (V7.74).
  * Taken back as a whole with payment.reverse, its bills are due again. The
  * database checks it all again (V7.20, V7.71, V7.72).
  *
- * @phpstan-type Received array{customer_id: int, amount: numeric-string, method: string, reference: string|null, received_on: string, notes: string|null, allocations: list<array{invoice: string, amount: numeric-string}>|null, repeated: bool}
+ * @phpstan-type Received array{customer_id: int, agreement_id: int|null, amount: numeric-string, method: string, reference: string|null, received_on: string, notes: string|null, allocations: list<array{invoice: string, amount: numeric-string}>|null, repeated: bool}
  */
 final class ManagePayments
 {
@@ -36,11 +40,11 @@ final class ManagePayments
     {
         return DB::transaction(function () use ($building, $vendor, $received): Payment {
             DB::select('select lock_billing_timeline(?)', [$building->id]);
-            $bills = Invoice::query()->billedBy($building, $vendor->id)->where('customer_id', $received['customer_id'])->whereNotIn('status', ['draft', 'approved', 'void']);
-            $currency = (clone $bills)->orderByDesc('id')->value('currency');
-            if (! is_string($currency)) {
-                $this->steps->refuse('customer_id', 'customer_without_bill');
-            }
+            $agreement = $received['agreement_id'] === null ? null
+                : InstallationAgreement::query()->collectedBy($building, $vendor->id)->lockForUpdate()->findOrFail($received['agreement_id']);
+            $parts = $agreement === null ? null : $this->owedDirectly($agreement, $received['amount']);
+            $received['customer_id'] = $agreement->customer_id ?? $received['customer_id'];
+            $currency = $agreement->currency ?? $this->billedCurrency($building, $vendor, $received['customer_id']);
             $this->checkDay($building, $vendor, $received['received_on']);
             $this->checkReference($vendor, $received);
             $this->checkRepeated($building, $vendor, $received);
@@ -53,6 +57,11 @@ final class ManagePayments
                 'status' => 'succeeded', 'received_at' => $building->momentOn($received['received_on']),
             ])->save();
 
+            if ($parts !== null) {
+                $this->settleInstallments($payment, $parts);
+
+                return $payment;
+            }
             foreach ($this->shares($this->allocations->openBills($payment), $received) as [$invoice, $amount]) {
                 $this->allocations->put($payment, $invoice, $amount);
             }
@@ -74,6 +83,12 @@ final class ManagePayments
                 $this->steps->refuse('status', 'payment_has_refund');
             }
             foreach ($locked->allocations()->where('status', 'active')->get() as $allocation) {
+                if ($allocation->installation_installment_id !== null) {
+                    $allocation->transitionTo('reversed', $reason);
+                    $this->allocations->settleInstallment(Installment::query()->lockForUpdate()->findOrFail($allocation->installation_installment_id));
+
+                    continue;
+                }
                 $invoice = Invoice::query()->lockForUpdate()->findOrFail($allocation->invoice_id);
                 if ($invoice->status === 'written_off') {
                     $this->steps->refuse('status', 'bill_written_off');
@@ -98,6 +113,52 @@ final class ManagePayments
                 $this->steps->refuse('payment', 'advance_not_used');
             }
         });
+    }
+
+    private function billedCurrency(Building $building, Organization $vendor, int $customerId): string
+    {
+        $currency = Invoice::query()->billedBy($building, $vendor->id)->where('customer_id', $customerId)
+            ->whereNotIn('status', ['draft', 'approved', 'void'])->orderByDesc('id')->value('currency');
+
+        return is_string($currency) ? $currency : $this->steps->refuse('customer_id', 'customer_without_bill');
+    }
+
+    /**
+     * The installments that no bill takes, when they can take the amount.
+     *
+     * @param  numeric-string  $amount
+     * @return Collection<int, Installment> the earliest first
+     */
+    private function owedDirectly(InstallationAgreement $agreement, string $amount): Collection
+    {
+        $parts = $agreement->installments()->owedDirectly()->lockForUpdate()->get();
+        $due = '0.00';
+        foreach ($parts as $part) {
+            $due = bcadd($due, bcsub($part->amount, $part->paid_amount, 2), 2);
+        }
+        if (bccomp($due, '0', 2) === 0) {
+            $this->steps->refuse('agreement_id', 'nothing_owed_directly');
+        }
+        if (bccomp($amount, $due, 2) > 0) {
+            $this->steps->refuse('amount', 'payment_above_installments', ['due' => $due]);
+        }
+
+        return $parts;
+    }
+
+    /** @param  Collection<int, Installment>  $parts  the earliest first */
+    private function settleInstallments(Payment $payment, Collection $parts): void
+    {
+        $left = $payment->amount;
+        foreach ($parts as $part) {
+            $due = bcsub($part->amount, $part->paid_amount, 2);
+            $amount = bccomp($due, $left, 2) < 0 ? $due : $left;
+            if (bccomp($amount, '0', 2) <= 0) {
+                return;
+            }
+            $this->allocations->putOnInstallment($payment, $part, $amount);
+            $left = bcsub($left, $amount, 2);
+        }
     }
 
     /**

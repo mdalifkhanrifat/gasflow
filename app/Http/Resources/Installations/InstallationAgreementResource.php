@@ -35,6 +35,7 @@ class InstallationAgreementResource extends JsonResource
             'status' => $this->status,
             'billed_amount' => $this->billed_amount ?? '0.00',
             'scheduled_amount' => $this->scheduled_amount ?? '0.00',
+            'direct_amount' => $this->direct_amount ?? '0.00',
             'waived_amount' => $this->waived_amount ?? '0.00',
             'installments' => InstallmentResource::collection($this->whenLoaded('installments')),
             'created_by' => $person($this->author),

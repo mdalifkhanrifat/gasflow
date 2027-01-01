@@ -144,6 +144,9 @@ final class ManageInstallationAgreements
         if ((clone $rest)->onBill()->exists()) {
             $this->steps->refuse('status', 'installment_on_bill');
         }
+        if ($agreement->installments()->where('status', 'partially_paid')->whereNull('invoice_line_id')->exists()) {
+            $this->steps->refuse('status', 'installment_partly_paid');
+        }
         LifecycleWrite::withReason(DB::connection(), $reason, fn () => $rest->reorder()->update(['status' => 'waived']));
     }
 

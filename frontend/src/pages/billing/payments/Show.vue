@@ -10,7 +10,7 @@ import StatusBadge from '@/components/app/StatusBadge.vue';
 import { useLocale } from '@/composables/useLocale';
 import { useToast } from '@/composables/useToast';
 import AppShell from '@/layouts/AppShell.vue';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatMoney, formatNumber } from '@/lib/format';
 import ServiceNotice from '@/pages/errors/ServiceNotice.vue';
 import { dayIn } from '../../meters/meters';
 import { usePricedBuilding } from '../../tariffs/tariffs';
@@ -23,7 +23,7 @@ import {
 import Refunds from './Refunds.vue';
 
 // The receipt of one payment, as it is printed (billing.view), with the bills
-// it settled. Whoever decides (meta.decides) takes it back.
+// or installments it settled. Whoever decides (meta.decides) takes it back.
 const props = defineProps<{ building: string; payment: string }>();
 const { t, locale } = useLocale();
 const { notify } = useToast();
@@ -261,10 +261,32 @@ async function startReverse(): Promise<void> {
                 >
                     <div
                         v-for="share in settled"
-                        :key="share.invoice.id"
+                        :key="share.invoice?.id ?? share.installment?.id"
                         class="flex justify-between gap-3"
                     >
-                        <dt class="min-w-0 wrap-anywhere">
+                        <dt
+                            v-if="share.installment"
+                            class="min-w-0 wrap-anywhere"
+                        >
+                            {{
+                                t('payment.installment')
+                                    .replace(
+                                        '{no}',
+                                        formatNumber(
+                                            share.installment.no,
+                                            locale,
+                                        ),
+                                    )
+                                    .replace(
+                                        '{agreement}',
+                                        share.installment.agreement_no,
+                                    )
+                            }}
+                        </dt>
+                        <dt
+                            v-else-if="share.invoice"
+                            class="min-w-0 wrap-anywhere"
+                        >
                             {{ t('invoice.title') }}
                             <RouterLink
                                 :to="{

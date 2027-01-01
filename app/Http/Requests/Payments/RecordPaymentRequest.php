@@ -14,7 +14,8 @@ use Illuminate\Validation\Rule;
 /**
  * Money received from a customer (payment.record in its building, as the
  * vendor that bills there). Without allocations the oldest bills are settled
- * first; an empty list keeps it all as an advance. `repeated` says that the
+ * first; an empty list keeps it all as an advance. With an installation agreement
+ * it is for the installments that no bill takes. `repeated` says that the
  * same amount on the same day is another payment.
  *
  * @phpstan-import-type Received from ManagePayments
@@ -48,7 +49,8 @@ class RecordPaymentRequest extends FormRequest
         $amount = ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999999.99'];
 
         return [
-            'customer_id' => ['required', 'integer'],
+            'customer_id' => ['required_without:agreement_id', 'integer'],
+            'agreement_id' => ['nullable', 'integer', 'prohibits:customer_id,allocations'],
             'amount' => $amount,
             'method' => ['required', 'string', Rule::in(PaymentMethod::usable()->pluck('code')->all())],
             'reference' => ['nullable', 'string', 'max:180'],
@@ -69,6 +71,7 @@ class RecordPaymentRequest extends FormRequest
 
         return [
             'customer_id' => $this->integer('customer_id'),
+            'agreement_id' => $this->filled('agreement_id') ? $this->integer('agreement_id') : null,
             'amount' => $this->money($this->validated('amount')),
             'method' => $this->string('method')->toString(),
             'reference' => $this->string('reference')->trim()->toString() ?: null,

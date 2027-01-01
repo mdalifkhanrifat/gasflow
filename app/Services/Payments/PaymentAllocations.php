@@ -4,6 +4,7 @@ namespace App\Services\Payments;
 
 use App\Models\Billing\Invoice;
 use App\Models\Buildings\Building;
+use App\Models\Installations\Installment;
 use App\Models\Organizations\Organization;
 use App\Models\Payments\Payment;
 use App\Models\Payments\PaymentAllocation;
@@ -28,6 +29,29 @@ final class PaymentAllocations
             'billing_mode' => $payment->billing_mode, 'amount' => $amount, 'allocated_by' => auth()->id(),
         ])->save();
         $this->settlement->settle($invoice);
+    }
+
+    /** @param  numeric-string  $amount */
+    public function putOnInstallment(Payment $payment, Installment $part, string $amount): void
+    {
+        (new PaymentAllocation)->forceFill([
+            'payment_id' => $payment->id, 'installation_installment_id' => $part->id, 'building_id' => $payment->building_id, 'customer_id' => $payment->customer_id,
+            'billing_mode' => $payment->billing_mode, 'amount' => $amount, 'allocated_by' => auth()->id(),
+        ])->save();
+        $this->settleInstallment($part);
+    }
+
+    /** An installment without a bill says what the payments put on it. */
+    public function settleInstallment(Installment $part): void
+    {
+        /** @var numeric-string $paid */
+        $paid = bcadd((string) PaymentAllocation::query()->where('installation_installment_id', $part->id)->where('status', 'active')->sum('amount'), '0', 2);
+        // It may still name the line of a void bill.
+        $part->forceFill(['invoice_line_id' => null, 'paid_amount' => $paid, 'status' => match (true) {
+            bccomp($paid, $part->amount, 2) === 0 => 'paid',
+            bccomp($paid, '0', 2) > 0 => 'partially_paid',
+            default => 'scheduled',
+        }])->save();
     }
 
     /**

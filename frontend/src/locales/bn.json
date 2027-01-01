@@ -1288,6 +1288,8 @@
     "installation.confirm.waive": "গ্রাহককে এই কিস্তি দিতে হবে না। এটি ফেরানো যায় না।",
     "installation.line": "কিস্তি {no}/{of}, দেওয়ার দিন {day}; চুক্তি {agreement}",
     "installation.in_bill": "কিস্তির {amount} সহ",
+    "installation.direct": "বিল ছাড়া শোধ করা কিস্তি",
+    "installation.owed_note": "শেষ কিস্তিগুলো কোনো বিলে বসবে না: {amount} সরাসরি দেওয়া বাকি।",
     "payment.add": "টাকা জমা লিখুন",
     "payment.add_hint": "টাকা আগে গ্রাহকের সবচেয়ে পুরনো বাকি বিলে বসে। বেশি হলে অগ্রিম থাকে।",
     "payment.add_for": "{customer}-এর কাছ থেকে পাওয়া টাকা।",
@@ -1314,6 +1316,8 @@
     "payment.reverse_hint": "এই টাকা যেসব বিলে বসেছিল, সেগুলো আবার বাকি হবে। রসিদটি বাতিল লেখা অবস্থায় থেকে যাবে।",
     "payment.not_found": "রসিদ পাওয়া যায়নি",
     "payment.not_found_description": "এই রসিদটি পাওয়া যাচ্ছে না। তালিকা থেকে অন্য রসিদ খুলুন।",
+    "payment.add_installments": "যে কিস্তি কোনো বিলে বসবে না তার জন্য {customer}-এর কাছ থেকে পাওয়া টাকা; আগের কিস্তি আগে শোধ হয়।",
+    "payment.installment": "কিস্তি {no}; চুক্তি {agreement}",
     "account.title": "গ্রাহকের হিসাব",
     "account.billed": "মোট বিল",
     "account.paid": "জমা",
@@ -1347,5 +1351,6 @@
     "invoice.written_off": "মওকুফ",
     "account.refunded": "ফেরত",
     "account.kind.refund": "টাকা ফেরত",
-    "account.kind.write_off": "মওকুফ"
+    "account.kind.write_off": "মওকুফ",
+    "account.kind.installment": "কিস্তি"
 }

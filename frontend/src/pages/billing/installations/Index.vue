@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
+import { useRouter } from 'vue-router';
 import ModuleListing from '@/components/app/modules/ModuleListing.vue';
 import RecordCreateDialog, {
     type RecordCreateDefinition,
@@ -10,18 +11,21 @@ import { useToast } from '@/composables/useToast';
 import { serverTableSource } from '@/lib/tableQuery';
 import { usePricedBuilding } from '../../tariffs/tariffs';
 import BillingIntro from '../BillingIntro.vue';
+import { usePaymentForm } from '../payments/payments';
 import AgreementSheet from './AgreementSheet.vue';
 import {
     type Agreement,
     agreementForm,
     agreementsUrl,
     moveForm,
+    owedDirectly,
     waiveForm,
 } from './installations';
 
 // The installation agreements of a building, newest first (billing.view,
 // Phase 8E). The gas vendor drafts them (meta.manages), its admin starts,
-// stops and cancels them and waives a part (meta.decides).
+// stops and cancels them and waives a part (meta.decides). Parts that no
+// bill takes are paid here (meta.receives, Phase 9D).
 const props = defineProps<{ building: string }>();
 const { t } = useLocale();
 const { notify } = useToast();
@@ -35,6 +39,7 @@ const working = ref<RecordCreateDefinition>();
 let worked: Agreement | undefined;
 const manages = ref(false);
 const decides = ref(false);
+const receives = ref(false);
 
 const source = serverTableSource(
     agreementsUrl(props.building),
@@ -42,6 +47,7 @@ const source = serverTableSource(
     (meta) => {
         manages.value = meta.manages === true;
         decides.value = meta.decides === true;
+        receives.value = meta.receives === true;
     },
 );
 
@@ -111,6 +117,31 @@ async function work(
     await workDialog.value?.open();
 }
 
+const router = useRouter();
+const payDialog = useTemplateRef('payDialog');
+const paying = ref<Agreement>();
+const { form: payForm, reset } = usePaymentForm({
+    building: props.building,
+    today,
+    agreement: () =>
+        paying.value && {
+            id: paying.value.id,
+            customer: paying.value.customer,
+            owed: owedDirectly(paying.value),
+        },
+    received: (payment) =>
+        void router.push({
+            name: 'building-payment',
+            params: { building: props.building, payment: payment.id },
+        }),
+});
+async function pay(agreement: Agreement): Promise<void> {
+    paying.value = agreement;
+    reset();
+    await nextTick();
+    await payDialog.value?.open();
+}
+
 function saved(): void {
     notify(t('module.saved'));
     listing.value?.reload();
@@ -145,12 +176,21 @@ function saved(): void {
         :building="building"
         :manages="manages"
         :decides="decides"
+        :receives="receives"
+        @pay="pay"
         @changed="listing?.reload()"
         @edit="(item) => work(item, agreementForm(t, building, today(), item))"
         @move="
             (item, status) => work(item, moveForm(t, building, item, status))
         "
         @waive="(item, part) => work(item, waiveForm(t, building, item, part))"
+    />
+    <RecordCreateDialog
+        v-if="paying"
+        ref="payDialog"
+        title-id="installation-payment-title"
+        :definition="payForm"
+        @created="notify(t('module.saved'))"
     />
     <RecordCreateDialog
         v-if="working"

@@ -21,6 +21,6 @@ class PaymentStatusController extends Controller
         $found = Payment::query()->collectedBy($record, $tenant->organization()?->id)->where('public_id', $payment)->firstOrFail();
         $payments->reverse($record, $found, $request->string('reason')->toString() ?: null);
 
-        return new PaymentResource(Payment::query()->names()->with(['receiver', 'allocations.invoice'])->findOrFail($found->id));
+        return new PaymentResource(Payment::query()->names()->with(['receiver', 'allocations.invoice', 'allocations.installment.agreement'])->findOrFail($found->id));
     }
 }

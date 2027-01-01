@@ -22,7 +22,7 @@ class PaymentAllocationController extends Controller
         $found = Payment::query()->collectedBy($record, $tenant->organization()?->id)->where('public_id', $payment)->firstOrFail();
         $payments->useAdvance($record, $found);
 
-        return (new PaymentResource(Payment::query()->names()->with(['receiver', 'allocations.invoice', 'refunds' => ['author', 'approver']])->findOrFail($found->id)))
+        return (new PaymentResource(Payment::query()->names()->with(['receiver', 'allocations.invoice', 'allocations.installment.agreement', 'refunds' => ['author', 'approver']])->findOrFail($found->id)))
             ->response()->setStatusCode(201);
     }
 }

@@ -32,7 +32,9 @@ export interface Payment {
     unallocated: string;
     refunds?: Refund[];
     allocations?: {
-        invoice: { id: string; invoice_no: string };
+        // One of the two: a bill, or an installment that no bill takes.
+        invoice: { id: string; invoice_no: string } | null;
+        installment: { id: number; no: number; agreement_no: string } | null;
         amount: string;
         status: string;
     }[];
@@ -112,6 +114,10 @@ interface PaymentFormOptions {
     // Money for the customer of this account, or of this bill.
     customer?: () => { id: number; name: string } | undefined;
     bill?: () => Invoice | undefined;
+    // Or for the installments of an agreement that no bill takes.
+    agreement?: () =>
+        | { id: number; customer: string; owed: number }
+        | undefined;
 }
 
 // The form that records a payment. The server asks once about the same
@@ -127,17 +133,23 @@ export function usePaymentForm(options: PaymentFormOptions): {
 
     const form = computed<RecordCreateDefinition>(() => {
         const bill = options.bill?.();
+        const agreement = options.agreement?.();
         const customer =
             options.customer?.() ??
             (bill && { id: bill.customer_id, name: bill.customer });
         return {
             label: t('payment.add'),
             layout: 'sheet',
-            description: customer
-                ? t('payment.add_for').replace('{customer}', customer.name)
-                : t('payment.add_hint'),
+            description: agreement
+                ? t('payment.add_installments').replace(
+                      '{customer}',
+                      agreement.customer,
+                  )
+                : customer
+                  ? t('payment.add_for').replace('{customer}', customer.name)
+                  : t('payment.add_hint'),
             fields: [
-                ...(customer
+                ...(customer || agreement
                     ? []
                     : [
                           {
@@ -151,16 +163,17 @@ export function usePaymentForm(options: PaymentFormOptions): {
                 {
                     name: 'amount',
                     label: t('credit.amount'),
-                    hint: bill
-                        ? t('credit.due').replace(
-                              '{amount}',
-                              formatMoney(
-                                  Number(bill.due ?? 0),
-                                  locale.value,
-                                  bill.currency,
-                              ),
-                          )
-                        : undefined,
+                    hint:
+                        bill || agreement
+                            ? t('credit.due').replace(
+                                  '{amount}',
+                                  formatMoney(
+                                      agreement?.owed ?? Number(bill?.due ?? 0),
+                                      locale.value,
+                                      bill?.currency,
+                                  ),
+                              )
+                            : undefined,
                     type: 'number' as const,
                     min: 0.01,
                     step: 0.01,
@@ -232,6 +245,7 @@ export function usePaymentForm(options: PaymentFormOptions): {
                         paymentsUrl(options.building),
                         {
                             ...(customer && { customer_id: customer.id }),
+                            ...(agreement && { agreement_id: agreement.id }),
                             ...values,
                             // What the bill does not take stays as an advance.
                             ...(bill &&
