@@ -2,10 +2,11 @@
 
 /**
  * Migration group 10, part 5: retroactive rate differences (design 02 V7.16,
- * D44; building tie as D42; ties and freeze as D46, V7.19).
+ * D44; building tie as D42; ties and freeze as D46, V7.19; amounts worked out
+ * by the database, V7.65: 100 m3 billed at 30 cost 300 more at 33).
  *
  * Ports gasflow-design-v7/tests/tariff-tests.sql 96 (difference =
- * recalculated − billed) and 97 (one adjustment per line and version).
+ * recalculated − billed) and 97 (one change is settled once).
  */
 
 use Illuminate\Database\QueryException;
@@ -32,12 +33,30 @@ function retroSettlementLine(int $originalLineId, int $tariffVersionId): int
     ]);
 }
 
+/** An adjustment of −150 (24 instead of 30 from 6 October), on a credit note of that amount when one is given. */
+function loweredRetro(int $lineId, int $assignmentId, ?int $creditNoteId = null): int
+{
+    return TestRecords::retroAdjustment($lineId, TestRecords::backDatedRate($assignmentId, 24, '2026-10-06'),
+        ['recalculated_amount' => 2850, 'difference' => -150, 'credit_note_id' => $creditNoteId]);
+}
+
+/** A credit note of 150 on the invoice, approved unless it is to wait. */
+function retroCreditNote(int $invoiceId, bool $approved = true): int
+{
+    $id = TestRecords::creditNote($invoiceId, ['amount' => 150]);
+    if ($approved) {
+        DB::table('credit_notes')->where('id', $id)->update(['status' => 'approved']);
+    }
+
+    return $id;
+}
+
 beforeEach(function () {
     $this->invoiceId = TestRecords::invoice();
     $this->assignmentId = DB::table('invoices')->where('id', $this->invoiceId)->value('building_vendor_assignment_id');
     $this->lineId = TestRecords::gasChargeLine($this->invoiceId);
     TestRecords::moveInvoice($this->invoiceId, ['approved', 'issued']);
-    $this->retroTariffId = TestRecords::approvedTariffVersion($this->assignmentId, 'RETRO');
+    $this->retroTariffId = TestRecords::backDatedRate($this->assignmentId);
 });
 
 describe('lifecycle registration', function () {
@@ -87,31 +106,31 @@ describe('retro adjustments', function () {
 
     it('accept a lower rate as a negative difference', function () {
         // Arrange
-        $row = ['recalculated_amount' => 2800, 'difference' => -200];
+        $lineId = $this->lineId;
 
         // Act
-        $id = TestRecords::retroAdjustment($this->lineId, $this->retroTariffId, $row);
+        $id = loweredRetro($lineId, $this->assignmentId);
 
         // Assert
-        expect(DB::table('tariff_retro_adjustments')->where('id', $id)->value('difference'))->toBe('-200.00');
+        expect(DB::table('tariff_retro_adjustments')->where('id', $id)->value('difference'))->toBe('-150.00');
     });
 
-    it('refuse a second adjustment of the line for the same version (design 97)', function () {
+    it('refuse the same change a second time (design 97)', function () {
         // Arrange
         TestRecords::retroAdjustment($this->lineId, $this->retroTariffId);
 
         // Act & Assert
         expect(fn () => TestRecords::retroAdjustment($this->lineId, $this->retroTariffId))
-            ->toThrow(QueryException::class, 'uq_tariff_retro_adjustment_line_version');
+            ->toThrow(QueryException::class, "Line {$this->lineId} has no price difference left to settle");
     });
 
-    it('allow another adjustment of the line for a later version', function () {
+    it('settle a later change against what was settled before', function () {
         // Arrange
         TestRecords::retroAdjustment($this->lineId, $this->retroTariffId);
-        $laterTariffId = TestRecords::approvedTariffVersion($this->assignmentId, 'RETRO2');
+        $laterTariffId = TestRecords::backDatedRate($this->assignmentId, 35, '2026-10-06');
 
         // Act
-        TestRecords::retroAdjustment($this->lineId, $laterTariffId, ['recalculated_amount' => 3500, 'difference' => 500]);
+        TestRecords::retroAdjustment($this->lineId, $laterTariffId, ['billed_amount' => 3300, 'recalculated_amount' => 3400, 'difference' => 100]);
 
         // Assert
         expect(DB::table('tariff_retro_adjustments')->where('original_invoice_line_id', $this->lineId)->count())->toBe(2);
@@ -123,7 +142,7 @@ describe('retro adjustments', function () {
 
         // Act & Assert
         expect(fn () => TestRecords::retroAdjustment($this->lineId, $this->retroTariffId, $row))
-            ->toThrow(QueryException::class, 'ck_tariff_retro_adjustments_range');
+            ->toThrow(QueryException::class, '100.000000 of gas was billed at 3000.00 and costs 3300.00');
     });
 
     it('refuse a negative quantity', function () {
@@ -132,7 +151,7 @@ describe('retro adjustments', function () {
 
         // Act & Assert
         expect(fn () => TestRecords::retroAdjustment($this->lineId, $this->retroTariffId, $row))
-            ->toThrow(QueryException::class, 'ck_tariff_retro_adjustments_quantity');
+            ->toThrow(QueryException::class, '100.000000 of gas was billed at 3000.00 and costs 3300.00');
     });
 
     it('refuse to be billed and credited at once', function () {
@@ -149,10 +168,10 @@ describe('retro adjustments', function () {
 
     it('can be credited instead of billed', function () {
         // Arrange
-        $row = ['recalculated_amount' => 2800, 'difference' => -200, 'credit_note_id' => TestRecords::creditNote($this->invoiceId)];
+        $creditNoteId = retroCreditNote($this->invoiceId, approved: false);
 
         // Act
-        $id = TestRecords::retroAdjustment($this->lineId, $this->retroTariffId, $row);
+        $id = loweredRetro($this->lineId, $this->assignmentId, $creditNoteId);
 
         // Assert
         expect(DB::table('tariff_retro_adjustments')->where('id', $id)->value('credit_note_id'))->not->toBeNull();
@@ -182,10 +201,10 @@ describe('retro adjustments', function () {
 
     it('are applied with the settlement set in the same update', function () {
         // Arrange
-        $id = TestRecords::retroAdjustment($this->lineId, $this->retroTariffId);
+        $id = loweredRetro($this->lineId, $this->assignmentId);
 
         // Act
-        DB::table('tariff_retro_adjustments')->where('id', $id)->update(['status' => 'applied', 'credit_note_id' => TestRecords::creditNote($this->invoiceId)]);
+        DB::table('tariff_retro_adjustments')->where('id', $id)->update(['status' => 'applied', 'credit_note_id' => retroCreditNote($this->invoiceId)]);
 
         // Assert
         expect(DB::table('tariff_retro_adjustments')->where('id', $id)->value('status'))->toBe('applied');
@@ -193,7 +212,7 @@ describe('retro adjustments', function () {
 
     it('cannot be reopened once applied', function () {
         // Arrange
-        $id = TestRecords::retroAdjustment($this->lineId, $this->retroTariffId, ['credit_note_id' => TestRecords::creditNote($this->invoiceId)]);
+        $id = loweredRetro($this->lineId, $this->assignmentId, retroCreditNote($this->invoiceId));
         DB::table('tariff_retro_adjustments')->where('id', $id)->update(['status' => 'applied']);
 
         // Act & Assert
@@ -239,7 +258,7 @@ describe('retro adjustment ties (D46)', function () {
         // Arrange
         $draftLineId = TestRecords::gasChargeLine(TestRecords::invoice(
             TestRecords::nextBillingCycle(DB::table('invoices')->where('id', $this->invoiceId)->value('billing_cycle_id')),
-        ));
+        ), $this->retroTariffId, ['unit_rate' => 33, 'line_total' => 3300]);
 
         // Act & Assert
         expect(fn () => TestRecords::retroAdjustment($draftLineId, $this->retroTariffId))
@@ -272,7 +291,7 @@ describe('retro adjustment ties (D46)', function () {
         // Arrange
         $otherLineId = TestRecords::gasChargeLine(TestRecords::invoice(
             TestRecords::nextBillingCycle(DB::table('invoices')->where('id', $this->invoiceId)->value('billing_cycle_id')),
-        ));
+        ), $this->retroTariffId, ['unit_rate' => 33, 'line_total' => 3300]);
         $row = ['adjustment_invoice_line_id' => $otherLineId];
 
         // Act & Assert
@@ -284,7 +303,7 @@ describe('retro adjustment ties (D46)', function () {
         // Arrange
         $original = DB::table('invoices')->where('id', $this->invoiceId)->first();
         $secondInvoiceId = TestRecords::invoice(TestRecords::nextBillingCycle($original->billing_cycle_id), ['flat_id' => $original->flat_id, 'segment_no' => 3]);
-        $secondLineId = TestRecords::gasChargeLine($secondInvoiceId);
+        $secondLineId = TestRecords::gasChargeLine($secondInvoiceId, $this->retroTariffId, ['unit_rate' => 33, 'line_total' => 3300]);
         TestRecords::moveInvoice($secondInvoiceId, ['approved', 'issued']);
         $row = ['adjustment_invoice_line_id' => retroSettlementLine($secondLineId, $this->retroTariffId)];
 
@@ -320,24 +339,22 @@ describe('retro adjustment ties (D46)', function () {
             ->toThrow(QueryException::class, "is not on the invoice of line {$this->lineId}");
     });
 
-    it('can change while pending', function () {
+    it('refuse other numbers while pending', function () {
         // Arrange
         $id = TestRecords::retroAdjustment($this->lineId, $this->retroTariffId);
 
-        // Act
-        DB::table('tariff_retro_adjustments')->where('id', $id)->update(['recalculated_amount' => 3600, 'difference' => 600]);
-
-        // Assert
-        expect(DB::table('tariff_retro_adjustments')->where('id', $id)->value('difference'))->toBe('600.00');
+        // Act & Assert
+        expect(fn () => DB::table('tariff_retro_adjustments')->where('id', $id)->update(['recalculated_amount' => 3600, 'difference' => 600]))
+            ->toThrow(QueryException::class, 'was billed at 3000.00 and costs 3300.00');
     });
 
     it('keep their numbers once decided', function (string $status) {
         // Arrange
-        $id = TestRecords::retroAdjustment($this->lineId, $this->retroTariffId, ['credit_note_id' => TestRecords::creditNote($this->invoiceId)]);
+        $id = loweredRetro($this->lineId, $this->assignmentId, retroCreditNote($this->invoiceId));
         DB::table('tariff_retro_adjustments')->where('id', $id)->update(['status' => $status]);
 
         // Act & Assert
-        expect(fn () => DB::table('tariff_retro_adjustments')->where('id', $id)->update(['billed_amount' => 2000, 'difference' => 1300]))
+        expect(fn () => DB::table('tariff_retro_adjustments')->where('id', $id)->update(['billed_amount' => 2000, 'difference' => 850]))
             ->toThrow(QueryException::class, 'can no longer change');
     })->with(['applied', 'waived']);
 

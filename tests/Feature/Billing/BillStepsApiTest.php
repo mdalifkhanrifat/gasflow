@@ -8,6 +8,7 @@
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BillingWorld;
 use Tests\Support\TestLicense;
+use Tests\Support\TestRecords;
 
 beforeEach(function () {
     TestLicense::install($this->app, ['features' => []]);
@@ -65,6 +66,24 @@ describe('the steps of a month', function () {
         'locked' => [['approved', 'issued', 'locked'], 'issued'],
         'cancelled' => [['cancelled'], 'void'],
     ])->with('step layers');
+
+    it('are calculated again first when the rate changed (probe 8C-3, B)', function (bool $rowLevelSecurity) {
+        // Arrange
+        $cycleId = billedFebruary($this->world, $rowLevelSecurity);
+        DB::statement('RESET ROLE');
+        TestRecords::backDatedRate($this->world->assignmentId, 36, '2026-02-15', 'GAS');
+        if ($rowLevelSecurity) {
+            useAppRole();
+        }
+
+        // Act
+        $response = moveFebruary($this->world, $cycleId, ['approved']);
+
+        // Assert
+        $response->assertUnprocessable()->assertJsonValidationErrors(['status' => __('billing.rates_changed')]);
+        $this->putJson("{$this->world->url}/billing-cycles/{$cycleId}/calculation")->assertOk();
+        moveFebruary($this->world, $cycleId, ['approved'])->assertOk();
+    })->with('step layers');
 
     it('give the bills their day of issue and their due day', function (string $today, string $due) {
         // Arrange

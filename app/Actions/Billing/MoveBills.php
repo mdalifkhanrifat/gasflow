@@ -68,7 +68,12 @@ final class MoveBills
         if ($this->standing($cycle, $vendor)->doesntExist()) {
             $this->steps->refuse('status', 'cycle_empty');
         }
-        $this->standing($cycle, $vendor)->where('status', 'draft')->update(['status' => 'approved']);
+        $drafts = $this->standing($cycle, $vendor)->where('status', 'draft');
+        // A rate approved, or withdrawn, since they were calculated (V7.65).
+        if ((clone $drafts)->whereRaw('not invoice_rates_stand(id)')->exists()) {
+            $this->steps->refuse('status', 'rates_changed');
+        }
+        $drafts->update(['status' => 'approved']);
     }
 
     /**

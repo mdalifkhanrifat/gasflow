@@ -17,6 +17,7 @@ return [
     'move_refused' => 'It cannot move to that status.',
     'not_issued' => 'Only an issued invoice is corrected this way.',
     'nothing_to_bill' => 'No meter has anything to bill in this period.',
+    'rates_changed' => 'The gas rate changed since these bills were calculated; calculate them again first.',
     'reason_needed' => 'Give the reason.',
 
 ];

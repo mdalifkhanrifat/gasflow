@@ -39,7 +39,7 @@ const GAS_SUPPLY_TRANSITION_PERMISSIONS = ['gas_supply.verify', 'gas_supply.canc
 /** Those of billing given so far (V7.61, V7.62, V7.64); the rest come with their part of Phase 8. */
 const BILLING_TRANSITION_PERMISSIONS = [
     'tariff.approve', 'billing_cycle.approve', 'billing_cycle.cancel', 'billing_cycle.lock', 'invoice.approve', 'invoice.issue', 'invoice.void',
-    'credit_note.approve', 'credit_note.void',
+    'credit_note.approve', 'credit_note.void', 'tariff.retro',
 ];
 
 /**

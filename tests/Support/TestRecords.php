@@ -591,6 +591,21 @@ final class TestRecords
     }
 
     /**
+     * An approved rate from the day (33 BDT from 2026-10-01 unless given),
+     * which ends the ones before it, also under bills already out.
+     */
+    public static function backDatedRate(int $vendorAssignmentId, float $rate = 33, string $from = '2026-10-01', string $tariffCode = 'DOMESTIC'): int
+    {
+        DB::table('tariff_versions')->where('building_vendor_assignment_id', $vendorAssignmentId)->where('tariff_code', $tariffCode)
+            ->whereIn('status', ['approved', 'active'])->where(fn ($query) => $query->whereNull('effective_to')->orWhere('effective_to', '>=', $from))
+            ->update(['effective_to' => now()->parse($from)->subDay()->toDateString()]);
+        $id = self::tariffVersion($vendorAssignmentId, $from, ['tariff_code' => $tariffCode, 'rate' => $rate]);
+        DB::table('tariff_versions')->where('id', $id)->update(['status' => 'approved']);
+
+        return $id;
+    }
+
+    /**
      * A fixed service charge of 100 BDT per invoice in the building (a new
      * building when none is given) from the given day, active unless another
      * status is given: what the building's owner adds to the cost it shares,

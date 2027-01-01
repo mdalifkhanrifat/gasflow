@@ -106,7 +106,7 @@ final class TenantWorld
         $lineId = (int) DB::table('invoice_lines')->where('invoice_id', $invoiceId)->value('id');
         TestRecords::creditNote($invoiceId);
         TestRecords::billingDispute($invoiceId);
-        TestRecords::retroAdjustment($lineId, $tariffId);
+        TestRecords::retroAdjustment($lineId, TestRecords::backDatedRate($assignmentId));
         TestRecords::guestLink($invoiceId);
         TestRecords::paymentGateway(['organization_id' => $organizationId]);
         TestRecords::smsGateway(['organization_id' => $organizationId]);
