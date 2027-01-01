@@ -14,6 +14,7 @@ export interface BillingCycle {
     starts_on: string;
     ends_on: string;
     due_on: string;
+    vendor: string | null;
     status: string;
     calculated_at: string | null;
     invoices: number;

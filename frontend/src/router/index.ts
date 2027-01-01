@@ -346,6 +346,32 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/supply-changes',
+            name: 'building-supply-changes',
+            component: () => import('@/pages/supply/Changes.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'supply-changes',
+                permission: ['gas_supply.view'],
+            },
+        },
+        {
+            // The menu's entry, as for readings.
+            path: '/supply-changes',
+            name: 'supply-changes',
+            component: () => import('@/pages/supply/Changes.vue'),
+            meta: { permission: ['gas_supply.view'] },
+            beforeEnter: () => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-supply-changes',
+                          params: { building: building.value.id },
+                      }
+                    : { name: 'buildings' };
+            },
+        },
+        {
             path: '/buildings/:building/setup',
             name: 'building-setup',
             component: () => import('@/pages/buildings/Setup.vue'),

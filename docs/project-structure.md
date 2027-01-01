@@ -1346,6 +1346,10 @@ back-dated rates change on issued bills, applied or waived there;
 `priceDifferences.ts` holds its calls, and `pages/tariffs/Rates.vue` asks the
 same before a rate is approved.
 
+`pages/supply/Changes.vue` (Phase 8D, `/buildings/:building/supply-changes`,
+menu `/supply-changes`) lists when a building got other gas; `ChangeSheet.vue`
+shows one and verifies it, `changes.ts` holds the calls and the two forms.
+
 A flat's row opens its occupancy (`Occupancy.vue`,
 `/buildings/:building/flats/:flat/occupancy`, Phase 6E): who lived there,
 newest first, with the days it stood empty (`meta.vacancies`) above the list;

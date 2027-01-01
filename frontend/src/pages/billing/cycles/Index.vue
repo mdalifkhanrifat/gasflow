@@ -33,6 +33,11 @@ const columns = computed<TableColumn<BillingCycle>[]>(() => [
         sortable: true,
     },
     {
+        key: 'vendor',
+        label: t('ownership.vendor'),
+        value: (row) => row.vendor ?? '',
+    },
+    {
         key: 'invoices',
         label: t('cycle.bills'),
         value: (row) => row.invoices,
