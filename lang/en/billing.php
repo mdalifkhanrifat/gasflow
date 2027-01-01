@@ -4,7 +4,9 @@ return [
 
     'agreement_fixed' => 'Only a draft agreement is changed.',
     'agreement_no_taken' => 'Your organization has an agreement with this number already.',
+    'allocated_above_payment' => 'More is put on bills than was received.',
     'answer_needed' => 'Write the answer given to the customer.',
+    'bill_not_open' => 'Nothing is due on this bill of the customer.',
     'blocker_billing_off' => 'Billing of this building is switched off on those days.',
     'blocker_no_schedule' => 'This building has no billing schedule for those days; set one first.',
     'blocker_not_supplied' => 'Your organization did not supply this building on those days.',
@@ -13,6 +15,7 @@ return [
     'calculated_again' => 'Calculated again',
     'credit_above_due' => 'Only :due is still due on this invoice.',
     'customer_left' => 'The customer no longer lives in this flat on the first due day.',
+    'customer_without_bill' => 'Your organization has billed no such customer in this building.',
     'cycle_empty' => 'No bill of this month stands; calculate it again first.',
     'cycle_exists' => 'The bills of those days are made already.',
     'cycle_not_in_review' => 'Bills are calculated again only while they are in review.',
@@ -28,8 +31,14 @@ return [
     'not_issued' => 'Only an issued invoice is corrected this way.',
     'not_supplying' => 'Your organization no longer supplies this building.',
     'nothing_to_bill' => 'No meter has anything to bill in this period.',
+    'payment_above_due' => 'Only :due is still due on this bill.',
+    'payment_repeated' => 'The same amount from this customer on the same day is recorded already (:payment). Record it again only if it is another payment.',
     'rate_lowered' => 'The gas rate of those days was lowered',
     'rates_changed' => 'The gas rate changed since these bills were calculated; calculate them again first.',
     'reason_needed' => 'Give the reason.',
+    'received_before_supply' => 'Your organization did not supply this building yet on that day.',
+    'received_in_future' => 'That day has not come yet.',
+    'reference_needed' => 'Give the transaction number of the bank or wallet.',
+    'reference_used' => 'This transaction number is on payment :payment already.',
 
 ];

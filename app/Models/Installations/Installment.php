@@ -20,7 +20,8 @@ use Illuminate\Support\Carbon;
  * @property int $installation_agreement_id
  * @property int $installment_no
  * @property Carbon $due_date
- * @property string $amount
+ * @property numeric-string $amount
+ * @property numeric-string $paid_amount what its bill's money covers (V7.72)
  * @property int|null $invoice_line_id
  * @property string $status scheduled / invoiced / partially_paid / paid / overdue / waived (status_definitions)
  * @property InvoiceLine|null $line

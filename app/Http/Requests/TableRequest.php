@@ -125,9 +125,20 @@ abstract class TableRequest extends FormRequest
         foreach ($filters as $key => $value) {
             $values = array_values(array_filter(array_map('trim', explode(',', (string) $value)), fn (string $item): bool => $item !== ''));
             if ($values !== []) {
-                $query->whereIn($this->filterable[$key], $values);
+                $this->applyFilter($query, $key, $values);
             }
         }
+    }
+
+    /**
+     * One filter; an endpoint may give a key another meaning.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @param  non-empty-list<string>  $values
+     */
+    protected function applyFilter(Builder $query, string $key, array $values): void
+    {
+        $query->whereIn($this->filterable[$key], $values);
     }
 
     /**

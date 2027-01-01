@@ -6,6 +6,7 @@ use App\Models\Billing\CreditNote;
 use App\Models\Billing\Invoice;
 use App\Models\Buildings\Building;
 use App\Services\Billing\BillingSteps;
+use App\Services\Billing\InvoiceSettlement;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -13,13 +14,14 @@ use Illuminate\Validation\ValidationException;
  * Takes money off an issued invoice (owner, 2027-01-01): a credit note is
  * written with its reason (billing.manage) and counts once it is approved
  * (credit_note.approve), never for more than is still due. An approved one is
- * voided with a reason. The invoice itself stays as it was issued.
+ * voided with a reason. The invoice itself stays as it was
+ * issued; its status follows what is due (InvoiceSettlement).
  */
 final class ManageCreditNotes
 {
     private const array CREDITABLE = ['issued', 'partially_paid', 'paid', 'overdue'];
 
-    public function __construct(private readonly BillingSteps $steps) {}
+    public function __construct(private readonly BillingSteps $steps, private readonly InvoiceSettlement $settlement) {}
 
     /**
      * @param  numeric-string  $amount
@@ -56,11 +58,14 @@ final class ManageCreditNotes
                 $this->check($invoice, $locked->amount, 'status');
             }
             $locked->transitionTo($status, $reason);
+            $this->settlement->settle($invoice, $reason);
         });
     }
 
     private function lock(Building $building, int $invoiceId): Invoice
     {
+        DB::select('select lock_billing_timeline(?)', [$building->id]);
+
         return Invoice::query()->where('building_id', $building->id)->lockForUpdate()->findOrFail($invoiceId);
     }
 

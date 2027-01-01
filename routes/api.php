@@ -70,7 +70,9 @@ use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryBuildingController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryController;
 use App\Http\Controllers\Organizations\OrganizationSettingsController;
+use App\Http\Controllers\Payments\PaymentController;
 use App\Http\Controllers\Payments\PaymentMethodController;
+use App\Http\Controllers\Payments\PaymentStatusController;
 use App\Http\Controllers\Reconciliation\ReconciliationController;
 use App\Http\Controllers\Reconciliation\ReconciliationDecisionController;
 use App\Http\Controllers\Subscriptions\FeatureController;
@@ -309,6 +311,10 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         // Corrections of issued invoices (Phase 8C): read as the invoices; written by the vendor that billed them.
         Route::get('buildings/{building}/credit-notes', [CreditNoteController::class, 'index'])->name('api.buildings.credit-notes.index');
         Route::post('buildings/{building}/invoices/{invoice}/credit-notes', [CreditNoteController::class, 'store'])->name('api.buildings.invoices.credit-notes.store');
+        Route::get('buildings/{building}/payments', [PaymentController::class, 'index'])->name('api.buildings.payments.index');
+        Route::post('buildings/{building}/payments', [PaymentController::class, 'store'])->name('api.buildings.payments.store');
+        Route::get('buildings/{building}/payments/{payment}', [PaymentController::class, 'show'])->name('api.buildings.payments.show');
+        Route::put('buildings/{building}/payments/{payment}/status', [PaymentStatusController::class, 'update'])->name('api.buildings.payments.status.update');
         Route::get('buildings/{building}/billing-disputes', [BillingDisputeController::class, 'index'])->name('api.buildings.billing-disputes.index');
         Route::post('buildings/{building}/invoices/{invoice}/disputes', [BillingDisputeController::class, 'store'])->name('api.buildings.invoices.disputes.store');
         // Installation costs paid in installments on those bills (Phase 8E): read as the invoices; drafted with

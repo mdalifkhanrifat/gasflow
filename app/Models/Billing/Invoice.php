@@ -109,14 +109,33 @@ class Invoice extends Model
     /**
      * What approved credit notes and payments leave of it.
      *
-     * @return array{credited: numeric-string, due: numeric-string}
+     * @return array{credited: numeric-string, paid: numeric-string, due: numeric-string}
      */
     public function balance(): array
     {
-        /** @var object{credited: numeric-string, due: numeric-string} $balance */
-        $balance = DB::selectOne('select credited, due from invoice_balance(?)', [$this->id]);
+        /** @var object{credited: numeric-string, paid: numeric-string, due: numeric-string} $balance */
+        $balance = DB::selectOne('select credited, paid, due from invoice_balance(?)', [$this->id]);
 
-        return ['credited' => $balance->credited, 'due' => $balance->due];
+        return ['credited' => $balance->credited, 'paid' => $balance->paid, 'due' => $balance->due];
+    }
+
+    /**
+     * Those whose shownStatus() is one of these.
+     *
+     * @param  Builder<static>  $query
+     * @param  list<string>  $statuses
+     */
+    #[Scope]
+    protected function shownAs(Builder $query, array $statuses): void
+    {
+        $query->whereRaw("case when status in ('issued', 'partially_paid') and due_at < ? then 'overdue' else status end = any (?)",
+            [now(), '{'.implode(',', array_map(fn (string $status): string => '"'.addcslashes($status, '"\\').'"', $statuses)).'}']);
+    }
+
+    /** Its status, or overdue once its due day has passed with something still due (owner, 2027-01-01). */
+    public function shownStatus(): string
+    {
+        return in_array($this->status, ['issued', 'partially_paid'], true) && $this->due_at?->isPast() ? 'overdue' : $this->status;
     }
 
     /** The place it takes in its cycle, as Bill::place(). */

@@ -339,6 +339,14 @@ final class BuildingPolicy
     }
 
     /**
+     * The money from its customers, recorded by who bills them (V7.71).
+     */
+    public function recordPayments(User $user, Building $building): bool
+    {
+        return $user->can('payment.record', $building) && $this->manageBilling($user, $building);
+    }
+
+    /**
      * Approved there; each further move has its own permission (MoveBills).
      */
     public function decideBilling(User $user, Building $building): bool

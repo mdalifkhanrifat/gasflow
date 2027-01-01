@@ -8,7 +8,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * An invoice as the API shows it, with the days of its cycle. One alone also
- * has its lines, credit notes, disputes and what is still due.
+ * has its lines, credit notes, disputes, what was paid and what is still due.
  *
  * @mixin Invoice
  */
@@ -28,6 +28,7 @@ class InvoiceResource extends JsonResource
             'ends_on' => $this->cycle->ends_on->toDateString(),
             'invoice_no' => $this->invoice_no,
             'vendor' => $this->gas_vendor_name_snapshot,
+            'customer_id' => $this->customer_id,
             'customer' => $this->customer_name_snapshot,
             'flat' => $this->flat_code_snapshot,
             'meter_number' => $this->meter_number_snapshot,
@@ -37,11 +38,12 @@ class InvoiceResource extends JsonResource
             'consumption' => $this->consumption,
             'currency' => $this->currency,
             'total' => $this->total,
-            'status' => $this->status,
+            'status' => $this->shownStatus(),
             'issued_at' => $this->issued_at?->toIso8601String(),
             'due_at' => $this->due_at?->toIso8601String(),
             'lines' => InvoiceLineResource::collection($this->whenLoaded('lines')),
             'credited' => $this->when($balance !== null, fn () => $balance['credited'] ?? null),
+            'paid' => $this->when($balance !== null, fn () => $balance['paid'] ?? null),
             'due' => $this->when($balance !== null, fn () => $balance['due'] ?? null),
             'credit_notes' => CreditNoteResource::collection($this->whenLoaded('creditNotes')),
             'disputes' => DisputeResource::collection($this->whenLoaded('disputes')),
