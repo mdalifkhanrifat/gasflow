@@ -118,6 +118,21 @@ describe('what an issued bill costs at the rates of today', function () {
             ->and($differences[0]['difference'])->toBe('854.24');
     });
 
+    it('is found on the line of a missed month, and on no other', function () {
+        // Arrange: 280 m3 since 1 January, 30 from the 1st and 40 from 10 January
+        issuedFebruary($this->world, '2026-01-01');
+        $id = TestRecords::tariffVersion($this->world->assignmentId, '2026-01-10', ['tariff_code' => 'GAS', 'rate' => 40, 'effective_to' => '2026-01-31']);
+        DB::table('tariff_versions')->where('tariff_code', 'GAS')->where('status', 'approved')->update(['effective_to' => '2026-01-09']);
+        DB::table('tariff_versions')->where('id', $id)->update(['status' => 'approved']);
+        TestRecords::backDatedRate($this->world->assignmentId, 30, '2026-02-01', 'GAS');
+
+        // Act
+        $differences = differences($this->world);
+
+        // Assert: 22 of 31 days of January's 147.118644 m3, 10 more each
+        expect($differences)->toHaveCount(1)->and($differences[0]['difference'])->toBe('1044.07');
+    });
+
     it('takes the percentage charges of the bill along, not its fixed ones', function () {
         // Arrange
         $this->world->charge('PCT', 'percentage', 10);

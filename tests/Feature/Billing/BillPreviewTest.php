@@ -4,6 +4,7 @@
  * What a month would bill, before anything is written (Phase 8B-2).
  */
 
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BillingWorld;
 use Tests\Support\TestLicense;
@@ -319,8 +320,8 @@ describe('a month after one the meter was not read in', function () {
         // Act
         $quantities = ($this->quantities)($this->world->february([[$this->flat, 370]]));
 
-        // Assert
-        expect($quantities)->toBe(['90.000000', '280.000000']);
+        // Assert: 31 of the 45 days until the change were in January
+        expect($quantities)->toBe(['62.000000', '28.000000', '280.000000']);
     });
 
     it('shares by the main meter since the reading before', function () {
@@ -331,16 +332,16 @@ describe('a month after one the meter was not read in', function () {
         // Act
         $quantities = ($this->quantities)($this->world->february([[$this->flat, 400]]));
 
-        // Assert
-        expect($quantities)->toBe(['100.000000', '300.000000']);
+        // Assert: 100 until the change, 31 of its 45 days in January
+        expect($quantities)->toBe(['68.888889', '31.111111', '300.000000']);
     });
 
     it('shares by all days since the reading before', function () {
         // Act
         $quantities = ($this->quantities)($this->world->february([[$this->flat, 590]]));
 
-        // Assert: 45 and 14 days
-        expect($quantities)->toBe(['450.000000', '140.000000']);
+        // Assert: January, then 14 days at each rate
+        expect($quantities)->toBe(['310.000000', '140.000000', '140.000000']);
     });
 
     it('counts only the month once the one before was read', function () {
@@ -352,5 +353,137 @@ describe('a month after one the meter was not read in', function () {
 
         // Assert
         expect($quantities)->toBe(['140.000000', '140.000000']);
+    });
+});
+
+describe('a rate that changed in a month the meter was not read in', function () {
+    it('prices each day at its own rate', function () {
+        // Arrange: 30 until 20 January, then 40; 10 m3 a day
+        $this->world->startBilling();
+        TestRecords::backDatedRate($this->world->assignmentId, 40, '2026-01-21', 'GAS');
+        $periodId = $this->world->february([[$this->world->flat('A-1', '2026-01-01'), 590]]);
+
+        // Act
+        $lines = previewOf($this->world, $periodId)->json('data.bills.0.lines');
+
+        // Assert
+        expect(array_map(fn (array $line): array => [$line['from'], $line['to'], $line['total']], $lines))->toBe([
+            ['2026-01-01', '2026-01-20', '6000.00'], ['2026-01-21', '2026-01-31', '4400.00'], ['2026-02-01', '2026-02-28', '11200.00'],
+        ]);
+    });
+
+    it('prices the days before the first rate with the first rate', function () {
+        // Arrange
+        TestRecords::billingSetting($this->world->buildingId);
+        TestRecords::backDatedRate($this->world->assignmentId, 30, '2026-02-01', 'GAS');
+        $periodId = $this->world->february([[$this->world->flat('A-1', '2026-01-01'), 590]]);
+
+        // Act
+        $response = previewOf($this->world, $periodId);
+
+        // Assert
+        $response->assertJsonCount(1, 'data.bills.0.lines')->assertJsonPath('data.bills.0.total', '17700.00');
+    });
+});
+
+describe('a vendor that left in a month the meter was not read in', function () {
+    beforeEach(function () {
+        // The first supplies until 20 January at 30, the next from the 21st at 40; 10 m3 a day.
+        $this->world->startBilling();
+        DB::table('tariff_versions')->where('building_id', $this->world->buildingId)->update(['effective_to' => '2026-01-20']);
+        DB::table('building_vendor_assignments')->where('id', $this->world->assignmentId)->update(['valid_to' => '2026-01-20', 'status' => 'ended']);
+        $this->nextId = TestRecords::organization();
+        TestRecords::accessGrant($this->world->buildingId, $this->nextId, ['access_role' => 'gas_vendor']);
+        $this->nextAssignmentId = TestRecords::vendorAssignment($this->world->buildingId, '2026-01-21', ['vendor_organization_id' => $this->nextId]);
+        $rateId = TestRecords::tariffVersion($this->nextAssignmentId, '2026-01-21', ['tariff_code' => 'GAS', 'rate' => 40]);
+        DB::table('tariff_versions')->where('id', $rateId)->update(['status' => 'approved']);
+        $this->flat = $this->world->flat('A-1', '2026-01-01');
+        $this->asVendor = fn (string $vendor, bool $rowLevelSecurity = true) => $this->world->signIn('organization.admin', $vendor === 'first' ? $this->world->vendorId : $this->nextId, $rowLevelSecurity);
+    });
+
+    it('bills its own days, and the next one the others', function (string $vendor, string $total, bool $rowLevelSecurity) {
+        // Arrange
+        $periodId = $this->world->february([[$this->flat, 590]]);
+        ($this->asVendor)($vendor, $rowLevelSecurity);
+
+        // Act
+        $response = test()->getJson("{$this->world->url}/reading-periods/{$periodId}/bill-preview");
+
+        // Assert
+        $response->assertOk()->assertJsonCount(1, 'data.bills')->assertJsonPath('data.bills.0.customer', 'Occupant of A-1')->assertJsonPath('data.total', $total);
+    })->with([['first', '6000.00'], ['next', '15600.00']])->with('preview layers');
+
+    it('can issue its bill, and the next one too', function (array $order) {
+        // Arrange
+        $periodId = $this->world->february([[$this->flat, 590]]);
+
+        // Act
+        $moves = [];
+        foreach ($order as $vendor) {
+            ($this->asVendor)($vendor);
+            $cycle = test()->postJson("{$this->world->url}/billing-cycles", ['reading_period_id' => $periodId])->json('data.id');
+            foreach (['approved', 'issued'] as $status) {
+                $moves[] = test()->putJson("{$this->world->url}/billing-cycles/{$cycle}/status", ['status' => $status])->status();
+            }
+        }
+
+        // Assert
+        expect($moves)->toBe([200, 200, 200, 200]);
+    })->with(['the first before the next' => [['first', 'next']], 'the next before the first' => [['next', 'first']]]);
+
+    it('is told nothing about the meters it does not bill', function () {
+        // Arrange: B-1 was read in January, C-1 was not read at all
+        [$read, $unread] = [$this->world->flat('B-1', '2026-01-01'), $this->world->flat('C-1', '2026-01-01')];
+        $this->world->month(1, [[$read, 31]]);
+        $periodId = $this->world->february([[$this->flat, 590], [$read, 59, 31]]);
+        ($this->asVendor)('first');
+
+        // Act
+        $response = test()->getJson("{$this->world->url}/reading-periods/{$periodId}/bill-preview");
+
+        // Assert
+        $response->assertJsonCount(1, 'data.bills')->assertJsonCount(0, 'data.unbilled');
+    });
+
+    it('bills nothing in the month after when every meter was read', function () {
+        // Arrange
+        $this->world->month(1, [[$this->flat, 310]]);
+        $periodId = $this->world->february([[$this->flat, 590, 310]]);
+        ($this->asVendor)('first');
+
+        // Act
+        $response = test()->getJson("{$this->world->url}/reading-periods/{$periodId}/bill-preview");
+
+        // Assert
+        $response->assertJsonPath('data.blocker', 'not_supplied');
+    });
+
+    it('cannot change any more once those days are billed', function () {
+        // Arrange
+        $periodId = $this->world->february([[$this->flat, 590]]);
+        ($this->asVendor)('next');
+        test()->postJson("{$this->world->url}/billing-cycles", ['reading_period_id' => $periodId])->assertCreated();
+        DB::statement('RESET ROLE');
+
+        // Act
+        $change = fn () => DB::table('building_vendor_assignments')->where('id', $this->nextAssignmentId)->update(['valid_from' => '2026-01-25']);
+
+        // Assert
+        expect($change)->toThrow(QueryException::class, 'its vendor cannot change on those days');
+    });
+
+    it('has no gas line before the reading the use began with', function () {
+        // Arrange: read on 31 January, so February's use is February's only
+        $this->world->month(1, [[$this->flat, 310]]);
+        $periodId = $this->world->february([[$this->flat, 590, 310]]);
+        ($this->asVendor)('next');
+        test()->postJson("{$this->world->url}/billing-cycles", ['reading_period_id' => $periodId])->assertCreated();
+        DB::statement('RESET ROLE');
+
+        // Act
+        $change = fn () => DB::table('invoice_lines')->where('line_type', 'gas_charge')->update(['segment_from' => '2026-01-31']);
+
+        // Assert
+        expect($change)->toThrow(QueryException::class, 'outside the billing cycle');
     });
 });

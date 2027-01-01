@@ -16,8 +16,10 @@ use stdClass;
  * closes, without writing anything: the preview shows it and CalculateBills
  * writes it, so both always agree. PostgreSQL works out every number, from
  * the same functions that check an invoice later: the use
- * (billable_meter_use()), its price (used_charge_segments()) and the
- * charges in force on the last day of each bill. Who left before the cycle's
+ * (billable_meter_use()), its price (billed_charge_segments()) and the
+ * charges in force on the last day of each bill. A month in which a meter was
+ * not read is billed with the next one at its own rates, by the vendors of
+ * its own days, also by one that has left since (V7.70). Who left before the cycle's
  * last day pays for their gas, but no fixed charge (owner, 2027-01-01). A
  * price difference that waits for the customer's next bill is on it (V7.65),
  * and so is every installment of the vendor's active agreements with the
@@ -67,13 +69,15 @@ final readonly class MonthlyBills
             $cycle === null => 'no_schedule',
             $cycle->ends_on === null => 'billing_off',
             $cycle->ends_on !== $period->ends_on->toDateString(), $cycle->starts_on > $period->starts_on->toDateString() => 'other_days',
-            ! DB::scalar('select organization_supplied_building(?, ?, ?, ?)', [$vendor->id, $building->id, $cycle->starts_on, $cycle->ends_on]) => 'not_supplied',
+            ! DB::scalar('select vendor_has_days_to_bill(?, ?, ?, ?)', [$vendor->id, $building->id, $cycle->starts_on, $cycle->ends_on]) => 'not_supplied',
             default => null,
         };
         if ($cycle === null || $blocker !== null) {
             return new self($blocker, $cycle?->starts_on, $cycle?->ends_on);
         }
 
+        // One that left in a month before is told only about the meters it still bills.
+        $supplies = (bool) DB::scalar('select organization_supplied_building(?, ?, ?, ?)', [$vendor->id, $building->id, $cycle->starts_on, $cycle->ends_on]);
         $uses = collect(self::rows($building, $vendor, $cycle))->groupBy('place');
         $bills = [];
         $unbilled = [];
@@ -88,12 +92,12 @@ final readonly class MonthlyBills
             if ($reason === null) {
                 $bills[] = self::bill($first, array_values($rows->all()), $vendor);
                 $total = $first->total_of_all;
-            } elseif ($first->meter_occupancy_assignment_id !== null || (float) $first->used > 0) {
+            } elseif (($supplies || $first->supplied) && ($first->meter_occupancy_assignment_id !== null || (float) $first->used > 0)) {
                 $unbilled[] = ['meter_number' => $first->meter_number, 'flat' => $first->flat_code, 'reason' => $reason, 'consumption' => $first->used];
             }
         }
 
-        return new self(null, $cycle->starts_on, $cycle->ends_on, $cycle->due_on, $cycle->id, $total, $bills, [...$unbilled, ...self::unread($period)]);
+        return new self(null, $cycle->starts_on, $cycle->ends_on, $cycle->due_on, $cycle->id, $total, $bills, [...$unbilled, ...($supplies ? self::unread($period) : [])]);
     }
 
     /**
@@ -108,18 +112,26 @@ final readonly class MonthlyBills
             with asked as (
               select :building::bigint as building_id, :vendor::bigint as vendor_id, :starts_on::date as starts_on, :ends_on::date as ends_on,
                      :tariff::text as tariff_code, :split::text as split_method, :mode::text as billing_mode
+            ), measured as materialized (
+              select u.*, h.valid_to as left_on, greatest(h.valid_from, asked.starts_on) as month_from,
+                     greatest(h.valid_from, meter_used_since(u.meter_id, u.previous_reading, greatest(h.valid_from, asked.starts_on), u.last_day)) as used_since
+                from asked
+                cross join lateral billable_meter_use(asked.building_id, asked.starts_on, asked.ends_on) u
+                left join meter_occupancy_assignments h on h.id = u.meter_occupancy_assignment_id
             ), used as materialized (
+              -- first_day: of the gas lines, before the month (month_from) for a meter not read at its start.
               select row_number() over () as id, u.meter_id, u.meter_assignment_id, u.meter_occupancy_assignment_id, u.meter_reading_id, u.last_day as used_until,
                      u.previous_reading::numeric(20,6) as previous_reading, u.current_reading::numeric(20,6) as current_reading, u.consumption::numeric(20,6) as used,
                      m.meter_number, m.meter_factor, m.measurement_unit, a.flat_id, f.code as flat_code, who.customer_id, who.full_name,
-                     greatest(h.valid_from, asked.starts_on) as first_day, least(h.valid_to, asked.ends_on) as last_day
+                     u.month_from, u.used_since, gas_billed_from(asked.building_id, asked.tariff_code, u.used_since, u.month_from) as first_day,
+                     least(u.left_on, asked.ends_on) as last_day
                 from asked
-                cross join lateral billable_meter_use(asked.building_id, asked.starts_on, asked.ends_on) u
+                cross join measured u
                 join meters m on m.id = u.meter_id
                 join meter_assignments a on a.id = u.meter_assignment_id
                 left join flats f on f.id = a.flat_id
-                left join meter_occupancy_assignments h on h.id = u.meter_occupancy_assignment_id
-                left join billed_customers((select building_id from asked), (select starts_on from asked), (select ends_on from asked)) who on who.meter_occupancy_assignment_id = h.id
+                left join billed_customers((select building_id from asked), (select least(min(m.used_since), (select starts_on from asked)) from measured m), (select ends_on from asked)) who
+                  on who.meter_occupancy_assignment_id = u.meter_occupancy_assignment_id
             ), rated as materialized (
               -- Whether every day has a rate, asked once for all who share the same days.
               select days.first_day, days.last_day, bool_or(r.tariff_version_id is null) as gap, array_agg(distinct r.unit::text) as units
@@ -140,8 +152,8 @@ final readonly class MonthlyBills
             ), priced as materialized (
               select s.id, s.meter_id, c.*
                 from asked cross join sorted s
-                cross join lateral used_charge_segments(asked.building_id, asked.tariff_code, null, s.first_day, s.last_day, s.used, s.measurement_unit, s.meter_id,
-                                                         meter_used_since(s.meter_id, s.previous_reading, s.first_day, s.used_until), asked.split_method) c
+                cross join lateral billed_charge_segments(asked.building_id, asked.tariff_code, null, s.first_day, s.last_day, s.used, s.measurement_unit, s.meter_id,
+                                                           s.used_since, s.month_from, asked.split_method) c
                where s.reason is null
             ), shares as (
               -- Each vendor of the days bills its own part; the place is the same whoever asks.
@@ -207,7 +219,8 @@ final readonly class MonthlyBills
                                       where l.id = d.invoice_line_id and i.status <> 'void')
                    order by d.id, own.last_day desc, own.id desc) o
             )
-            select s.id || '/' || coalesce(own.segment_no, 0) as place, s.reason, s.used, s.meter_number, s.meter_factor::numeric(14,6) as meter_factor, s.measurement_unit,
+            select s.id || '/' || coalesce(own.segment_no, 0) as place, s.reason, s.used,
+                   organization_supplied_building((select vendor_id from asked), (select building_id from asked), s.first_day, s.last_day) as supplied, s.meter_number, s.meter_factor::numeric(14,6) as meter_factor, s.measurement_unit,
                    s.flat_id, s.flat_code, s.customer_id, s.full_name, s.meter_assignment_id, s.meter_occupancy_assignment_id, s.meter_reading_id,
                    s.previous_reading, s.current_reading, own.building_vendor_assignment_id, own.segment_no::int as segment_no, own.quantity::numeric(20,6) as consumption,
                    l.line_type, l.description, l.quantity::numeric(20,6) as quantity, l.unit, l.unit_rate::numeric(16,6) as unit_rate, l.line_total::numeric(14,2) as line_total,

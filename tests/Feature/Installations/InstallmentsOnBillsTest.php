@@ -100,8 +100,8 @@ describe('a month\'s bill', function () {
         // Act
         $response = ($this->preview)($periodId);
 
-        // Assert
-        $response->assertJsonPath('data.bills.0.total', '966.66')->assertJsonPath('data.bills.0.lines.1.installment.no', 1)->assertJsonPath('data.bills.0.lines.2.installment.no', 2);
+        // Assert: after the gas of February, not read, and of March
+        $response->assertJsonPath('data.bills.0.total', '966.66')->assertJsonPath('data.bills.0.lines.2.installment.no', 1)->assertJsonPath('data.bills.0.lines.3.installment.no', 2);
     });
 
     it('has, of who leaves, only what was due by then', function (string $start, string $total) {
