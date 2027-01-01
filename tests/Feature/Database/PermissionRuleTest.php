@@ -73,7 +73,7 @@ describe('the permissions of the current user', function () {
         $codes = currentPermissions();
 
         // Assert
-        expect($codes)->toBe(['building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'gas_supply.view', 'membership.view', 'meter.view', 'occupancy.view', 'organization.view', 'reading.view', 'reconciliation.view', 'role.view', 'tariff.view']);
+        expect($codes)->toBe(['billing.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view', 'gas_supply.view', 'membership.view', 'meter.view', 'occupancy.view', 'organization.view', 'reading.view', 'reconciliation.view', 'role.view', 'tariff.view']);
     });
 
     it('join the permissions of all their roles', function () {
@@ -88,7 +88,7 @@ describe('the permissions of the current user', function () {
 
         // Assert
         expect($codes)->toBe([
-            'audit.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view',
+            'audit.view', 'billing.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view',
             'gas_supply.view', 'membership.assign_role', 'membership.view', 'meter.view', 'occupancy.view', 'organization.create', 'organization.view',
             'ownership.view', 'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch',
             'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'platform_role.assign', 'reading.view',
@@ -148,7 +148,7 @@ describe('the permissions of the current user', function () {
 
         // Assert
         expect($codes)->toBe([
-            'audit.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view',
+            'audit.view', 'billing.view', 'building.view', 'building_access.view', 'building_membership.view', 'customer.view', 'flat.view',
             'gas_supply.view', 'membership.assign_role', 'membership.view', 'meter.view', 'occupancy.view', 'organization.create', 'organization.view',
             'ownership.view', 'platform.catalogue.manage', 'platform.organization_directory', 'platform.organization_switch',
             'platform.subscription.manage', 'platform.subscription.view', 'platform.two_factor_reset', 'platform_role.assign', 'reading.view',
@@ -241,7 +241,7 @@ describe('the permissions of the current user', function () {
 
         // Assert
         expect($codes)->toBe([[
-            'building.view', 'building_membership.assign', 'building_membership.view', 'customer.manage', 'customer.view', 'flat.manage',
+            'billing.manage', 'billing.view', 'building.view', 'building_membership.assign', 'building_membership.view', 'customer.manage', 'customer.view', 'flat.manage',
             'flat.view', 'gas_supply.record', 'gas_supply.view', 'meter.manage', 'meter.view', 'meter_reading.approve', 'occupancy.manage', 'occupancy.view', 'organization.view',
             'ownership.view', 'reading.submit', 'reading.view', 'reading_period.approve', 'reading_period.manage', 'reconciliation.review',
             'reconciliation.view', 'setup.manage', 'setup.view', 'tariff.manage', 'tariff.view',

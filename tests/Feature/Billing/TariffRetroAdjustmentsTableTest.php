@@ -20,7 +20,7 @@ function retroSettlementLine(int $originalLineId, int $tariffVersionId): int
 {
     $original = DB::table('invoice_lines')->join('invoices', 'invoices.id', '=', 'invoice_lines.invoice_id')
         ->where('invoice_lines.id', $originalLineId)->first(['invoices.billing_cycle_id', 'invoices.flat_id']);
-    $supplementaryId = TestRecords::invoice($original->billing_cycle_id, ['flat_id' => $original->flat_id, 'segment_no' => 2]);
+    $supplementaryId = TestRecords::invoice(TestRecords::nextBillingCycle($original->billing_cycle_id), ['flat_id' => $original->flat_id, 'segment_no' => 2]);
 
     return DB::table('invoice_lines')->insertGetId([
         'invoice_id' => $supplementaryId,
@@ -238,7 +238,7 @@ describe('retro adjustment ties (D46)', function () {
     it('refuse a line of a draft invoice', function () {
         // Arrange
         $draftLineId = TestRecords::gasChargeLine(TestRecords::invoice(
-            DB::table('invoices')->where('id', $this->invoiceId)->value('billing_cycle_id'),
+            TestRecords::nextBillingCycle(DB::table('invoices')->where('id', $this->invoiceId)->value('billing_cycle_id')),
         ));
 
         // Act & Assert
@@ -249,7 +249,7 @@ describe('retro adjustment ties (D46)', function () {
     it('refuse a line that is not a gas line', function () {
         // Arrange
         $serviceLineId = DB::table('invoice_lines')->insertGetId([
-            'invoice_id' => TestRecords::invoice(DB::table('invoices')->where('id', $this->invoiceId)->value('billing_cycle_id')),
+            'invoice_id' => TestRecords::invoice(TestRecords::nextBillingCycle(DB::table('invoices')->where('id', $this->invoiceId)->value('billing_cycle_id'))),
             'line_type' => 'service_charge', 'description' => 'Service', 'line_total' => 100,
             'segment_from' => '2026-10-01', 'segment_to' => '2026-10-10',
         ]);
@@ -271,7 +271,7 @@ describe('retro adjustment ties (D46)', function () {
     it('refuse a settlement line that corrects another line', function () {
         // Arrange
         $otherLineId = TestRecords::gasChargeLine(TestRecords::invoice(
-            DB::table('invoices')->where('id', $this->invoiceId)->value('billing_cycle_id'),
+            TestRecords::nextBillingCycle(DB::table('invoices')->where('id', $this->invoiceId)->value('billing_cycle_id')),
         ));
         $row = ['adjustment_invoice_line_id' => $otherLineId];
 
@@ -283,7 +283,7 @@ describe('retro adjustment ties (D46)', function () {
     it('refuse the retro line of another issued line of the same flat', function () {
         // Arrange
         $original = DB::table('invoices')->where('id', $this->invoiceId)->first();
-        $secondInvoiceId = TestRecords::invoice($original->billing_cycle_id, ['flat_id' => $original->flat_id, 'segment_no' => 3]);
+        $secondInvoiceId = TestRecords::invoice(TestRecords::nextBillingCycle($original->billing_cycle_id), ['flat_id' => $original->flat_id, 'segment_no' => 3]);
         $secondLineId = TestRecords::gasChargeLine($secondInvoiceId);
         TestRecords::moveInvoice($secondInvoiceId, ['approved', 'issued']);
         $row = ['adjustment_invoice_line_id' => retroSettlementLine($secondLineId, $this->retroTariffId)];

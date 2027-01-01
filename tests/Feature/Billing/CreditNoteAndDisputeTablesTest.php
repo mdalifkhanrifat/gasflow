@@ -164,6 +164,7 @@ describe('credit note limits (D46)', function () {
     it('are refused on an invoice that was not issued', function (array $statuses) {
         // Arrange
         $invoiceId = TestRecords::invoice();
+        TestRecords::gasChargeLine($invoiceId);
         TestRecords::moveInvoice($invoiceId, $statuses);
 
         // Act & Assert

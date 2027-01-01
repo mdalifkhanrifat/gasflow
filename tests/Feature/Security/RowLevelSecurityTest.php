@@ -206,7 +206,7 @@ describe('writing as a tenant', function () {
         $this->ownBuilding = TestRecords::building($this->own);
         $this->otherBuilding = TestRecords::building($this->other);
         $this->otherMeter = TestRecords::meter($this->otherBuilding);
-        $this->otherInvoice = TestRecords::invoice();
+        $this->otherInvoice = TestRecords::issuedInvoice();
         actAsAdminOf($this->own);
     });
 
@@ -232,10 +232,10 @@ describe('writing as a tenant', function () {
             'customer_code' => 'C-OTHER', 'full_name' => 'Rahima Begum',
         ])],
         // Metering writes are guarded before row-level security since V7.52, so its tables no longer show the policies here.
-        // So are billing schedules since V7.61.
+        // So are billing schedules since V7.61 and invoices with their lines since V7.62.
         'building scope' => ['portal_access_policies', fn ($test) => DB::table('portal_access_policies')->insert(['building_id' => $test->otherBuilding])],
-        'parent scope' => ['invoice_lines', fn ($test) => DB::table('invoice_lines')->insert(
-            ['invoice_id' => $test->otherInvoice, 'line_type' => 'service_charge', 'description' => 'Other', 'line_total' => 10],
+        'parent scope' => ['credit_notes', fn ($test) => DB::table('credit_notes')->insert(
+            ['invoice_id' => $test->otherInvoice, 'credit_note_no' => 'CN-OTHER', 'amount' => 10, 'reason' => 'Other'],
         )],
     ]);
 

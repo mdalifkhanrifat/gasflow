@@ -47,7 +47,7 @@ describe('payment_balance()', function () {
         $paymentId = TestRecords::receivedPayment($invoiceId, ['amount' => 5000]);
         TestRecords::paymentAllocation($invoiceId, $paymentId, ['amount' => 1000]);
         reverseAllocation(TestRecords::paymentAllocation(TestRecords::issuedInvoice(
-            (int) DB::table('invoices')->where('id', $invoiceId)->value('billing_cycle_id'),
+            TestRecords::nextBillingCycle(DB::table('invoices')->where('id', $invoiceId)->value('billing_cycle_id')),
             ['customer_id' => DB::table('invoices')->where('id', $invoiceId)->value('customer_id')],
         ), $paymentId, ['amount' => 700]));
         TestRecords::completeRefund($paymentId, 300);
@@ -86,7 +86,7 @@ describe('a payment gives no more than it has', function () {
     it('refuse allocations above the payment', function () {
         // Arrange
         $second = TestRecords::issuedInvoice(
-            (int) DB::table('invoices')->where('id', $this->invoiceId)->value('billing_cycle_id'),
+            TestRecords::nextBillingCycle(DB::table('invoices')->where('id', $this->invoiceId)->value('billing_cycle_id')),
             ['customer_id' => DB::table('invoices')->where('id', $this->invoiceId)->value('customer_id')],
         );
         TestRecords::paymentAllocation($this->invoiceId, $this->paymentId, ['amount' => 2000]);

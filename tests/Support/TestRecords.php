@@ -745,13 +745,14 @@ final class TestRecords
      * is given) for a new flat of its building and a new customer of the
      * building's tenant (the occupant when a billed occupancy is given),
      * billed for the building's first gas vendor assignment (a new one from
-     * 2026-01-01 when the building has none).
+     * 2026-01-01 when the building has none). A draft cycle starts calculating.
      *
      * @param  array<string, mixed>  $overrides
      */
     public static function invoice(?int $billingCycleId = null, array $overrides = []): int
     {
         $cycle = DB::table('billing_cycles')->where('id', $billingCycleId ?? self::billingCycle())->first();
+        self::moveBillingCycle($cycle->id, 'calculating');
         $tenantId = DB::table('buildings')->where('id', $cycle->building_id)->value('tenant_organization_id');
         $assignmentId = DB::table('building_vendor_assignments')->where('building_id', $cycle->building_id)->min('id')
             ?? self::vendorAssignment($cycle->building_id, '2026-01-01');
@@ -779,19 +780,22 @@ final class TestRecords
     }
 
     /**
-     * A gas line of the invoice for 1–10 October 2026: 100 m3 at 30 BDT,
+     * A gas line of the invoice for the first ten days of its cycle: 100 m3 at 30 BDT,
      * split by the daily average, priced with the given tariff version (the
      * approved DOMESTIC rate of the invoice's vendor assignment when none is
-     * given).
+     * given). A draft without a handover gets one that used its consumption.
      *
      * @param  array<string, mixed>  $overrides
      */
     public static function gasChargeLine(int $invoiceId, ?int $tariffVersionId = null, array $overrides = []): int
     {
+        self::meterUseOf($invoiceId);
+        $startsOn = DB::table('invoices')->join('billing_cycles', 'billing_cycles.id', '=', 'invoices.billing_cycle_id')->where('invoices.id', $invoiceId)->value('starts_on');
+
         return (int) DB::table('invoice_lines')->insertGetId([
             'invoice_id' => $invoiceId,
             'line_type' => 'gas_charge',
-            'description' => 'Gas 1–10 Oct at 30.00',
+            'description' => 'Gas at 30.00',
             'quantity' => 100,
             'unit' => 'm3',
             'unit_rate' => 30,
@@ -799,17 +803,64 @@ final class TestRecords
             'tariff_version_id' => $tariffVersionId ?? self::approvedTariffVersion(
                 (int) DB::table('invoices')->where('id', $invoiceId)->value('building_vendor_assignment_id'),
             ),
-            'segment_from' => '2026-10-01',
-            'segment_to' => '2026-10-10',
+            'segment_from' => $startsOn,
+            'segment_to' => now()->parse($startsOn)->addDays(9)->toDateString(),
             'split_method' => 'days',
             ...$overrides,
         ]);
     }
 
     /**
+     * Gives a draft invoice without a handover a meter of its flat whose
+     * occupant, the invoice's customer, used its consumption on the first ten
+     * days of the cycle and then left.
+     */
+    public static function meterUseOf(int $invoiceId): void
+    {
+        $invoice = DB::table('invoices')->join('billing_cycles', 'billing_cycles.id', '=', 'invoices.billing_cycle_id')->where('invoices.id', $invoiceId)
+            ->first(['invoices.status', 'invoices.building_id', 'flat_id', 'customer_id', 'consumption', 'meter_occupancy_assignment_id', 'starts_on']);
+        if ($invoice === null || $invoice->status !== 'draft' || $invoice->meter_occupancy_assignment_id !== null) {
+            return;
+        }
+
+        $days = ['valid_to' => now()->parse($invoice->starts_on)->addDays(9)->toDateString()];
+        $placementId = self::meterAssignment(self::meter($invoice->building_id), $invoice->flat_id, $invoice->starts_on, $days);
+        $occupancyId = self::occupancy($invoice->flat_id, $invoice->starts_on, ['customer_id' => $invoice->customer_id, ...$days]);
+        DB::table('invoices')->where('id', $invoiceId)->update([
+            'meter_assignment_id' => $placementId,
+            'meter_occupancy_assignment_id' => self::meterOccupancyAssignment($placementId, $occupancyId, $invoice->starts_on,
+                ['closing_reading' => $invoice->consumption, ...$days]),
+            'previous_reading' => 0,
+            'current_reading' => $invoice->consumption,
+        ]);
+    }
+
+    /** The building's cycle of the same stream in the month after the given one (a new one when there is none): an approved cycle takes no more invoices. */
+    public static function nextBillingCycle(int $billingCycleId): int
+    {
+        $cycle = DB::table('billing_cycles')->where('id', $billingCycleId)->first();
+        $stream = ['building_id' => $cycle->building_id, 'billing_mode' => $cycle->billing_mode, 'period_year' => 2026, 'period_month' => $cycle->period_month + 1];
+
+        return (int) (DB::table('billing_cycles')->where($stream)->value('id')
+            ?? self::billingCycle(self::approvedReadingPeriod($cycle->building_id, $cycle->period_month + 1), ['billing_mode' => $cycle->billing_mode]));
+    }
+
+    /** Moves the cycle forward to the status, step by step; one already there or further stays. */
+    public static function moveBillingCycle(int $billingCycleId, string $status): void
+    {
+        $steps = ['draft', 'calculating', 'review', 'approved', 'issued', 'locked'];
+        $now = array_search(DB::table('billing_cycles')->where('id', $billingCycleId)->value('status'), $steps, true);
+        $target = array_search($status, $steps, true);
+        for ($step = $now === false ? $target : $now; $step < $target; $step++) {
+            DB::table('billing_cycles')->where('id', $billingCycleId)->update(['status' => $steps[$step + 1]]);
+        }
+    }
+
+    /**
      * Moves a draft invoice along the given statuses, first filling its
      * amounts from its lines with invoice_line_totals(), as the billing
-     * action does.
+     * action does. Its cycle goes to the step that lets it: in review to
+     * approve it, approved to issue it (due in 15 days).
      *
      * @param  list<string>  $statuses
      */
@@ -817,8 +868,14 @@ final class TestRecords
     {
         $totals = (array) DB::selectOne('select * from invoice_line_totals(?)', [$invoiceId]);
         DB::table('invoices')->where('id', $invoiceId)->where('status', 'draft')->update($totals);
+        $cycleId = (int) DB::table('invoices')->where('id', $invoiceId)->value('billing_cycle_id');
         foreach ($statuses as $status) {
-            DB::table('invoices')->where('id', $invoiceId)->update(['status' => $status]);
+            match ($status) {
+                'approved' => self::moveBillingCycle($cycleId, 'review'),
+                'issued' => self::moveBillingCycle($cycleId, 'approved'),
+                default => null,
+            };
+            DB::table('invoices')->where('id', $invoiceId)->update(['status' => $status, ...($status === 'issued' ? ['due_at' => now()->addDays(15)] : [])]);
         }
     }
 

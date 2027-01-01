@@ -128,7 +128,7 @@ describe('payment allocations', function () {
     it('let one payment settle several invoices of its building', function () {
         // Arrange
         $firstInvoiceId = TestRecords::issuedInvoice();
-        $cycleId = (int) DB::table('invoices')->where('id', $firstInvoiceId)->value('billing_cycle_id');
+        $cycleId = TestRecords::nextBillingCycle(DB::table('invoices')->where('id', $firstInvoiceId)->value('billing_cycle_id'));
         $customerId = (int) DB::table('invoices')->where('id', $firstInvoiceId)->value('customer_id');
         $secondInvoiceId = TestRecords::issuedInvoice($cycleId, ['customer_id' => $customerId]);
         $paymentId = TestRecords::receivedPayment($firstInvoiceId);

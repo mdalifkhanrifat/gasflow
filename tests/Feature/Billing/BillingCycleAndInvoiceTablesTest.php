@@ -21,6 +21,16 @@ function moveBillingRow(string $table, int $id, array $statuses): void
     }
 }
 
+/** An invoice of the cycle with its gas line, moved along the statuses. */
+function billedInvoice(int $cycleId, string ...$statuses): int
+{
+    $id = TestRecords::invoice($cycleId);
+    TestRecords::gasChargeLine($id);
+    TestRecords::moveInvoice($id, array_values($statuses));
+
+    return $id;
+}
+
 describe('lifecycle registration', function () {
     it('registers each table with the policies of the design', function (string $table, array $expected) {
         // Arrange: migration group 10 has run
@@ -219,7 +229,9 @@ describe('invoices', function () {
 
     it('refuse a billing cycle of another building', function () {
         // Arrange
-        $row = ['billing_cycle_id' => TestRecords::billingCycle()];
+        $otherCycleId = TestRecords::billingCycle();
+        TestRecords::moveBillingCycle($otherCycleId, 'calculating');
+        $row = ['billing_cycle_id' => $otherCycleId];
 
         // Act & Assert
         expect(fn () => TestRecords::invoice($this->cycleId, $row))
@@ -345,8 +357,7 @@ describe('invoices', function () {
 
         it('cannot return to draft once approved', function () {
             // Arrange
-            $id = TestRecords::invoice($this->cycleId);
-            moveBillingRow('invoices', $id, ['approved']);
+            $id = billedInvoice($this->cycleId, 'approved');
 
             // Act & Assert
             expect(fn () => moveBillingRow('invoices', $id, ['draft']))
@@ -355,8 +366,7 @@ describe('invoices', function () {
 
         it('cannot be voided once issued', function () {
             // Arrange
-            $id = TestRecords::invoice($this->cycleId);
-            moveBillingRow('invoices', $id, ['approved', 'issued']);
+            $id = billedInvoice($this->cycleId, 'approved', 'issued');
 
             // Act & Assert
             expect(fn () => moveBillingRow('invoices', $id, ['void']))
@@ -428,8 +438,9 @@ describe('invoice amounts', function () {
 
     it('let a draft get its final amounts in the update that approves it', function () {
         // Arrange
-        $id = TestRecords::invoice($this->cycleId);
+        $id = TestRecords::invoice($this->cycleId, ['consumption' => 120]);
         TestRecords::gasChargeLine($id, overrides: ['quantity' => 120, 'line_total' => 3600]);
+        TestRecords::moveBillingCycle($this->cycleId, 'review');
 
         // Act
         DB::table('invoices')->where('id', $id)->update(['status' => 'approved', 'subtotal' => 3600, 'total' => 3600]);
@@ -442,8 +453,7 @@ describe('invoice amounts', function () {
 
     it('freeze what an approved invoice bills', function (Closure $change) {
         // Arrange
-        $id = TestRecords::invoice($this->cycleId);
-        moveBillingRow('invoices', $id, ['approved']);
+        $id = billedInvoice($this->cycleId, 'approved');
 
         // Act & Assert
         expect(fn () => DB::table('invoices')->where('id', $id)->update($change()))
@@ -482,11 +492,11 @@ describe('invoice amounts', function () {
 
     it('set the issue time once, when the approved invoice is issued', function () {
         // Arrange
-        $id = TestRecords::invoice($this->cycleId);
-        moveBillingRow('invoices', $id, ['approved']);
+        $id = billedInvoice($this->cycleId, 'approved');
+        TestRecords::moveBillingCycle($this->cycleId, 'approved');
 
         // Act
-        DB::table('invoices')->where('id', $id)->update(['status' => 'issued', 'issued_at' => '2026-11-01 10:00:00+06']);
+        DB::table('invoices')->where('id', $id)->update(['status' => 'issued', 'issued_at' => '2026-11-01 10:00:00+06', 'due_at' => '2026-11-16 23:59:59+06']);
 
         // Assert
         expect(DB::table('invoices')->where('id', $id)->value('status'))->toBe('issued');
@@ -494,9 +504,9 @@ describe('invoice amounts', function () {
 
     it('keep the issue time of an issued invoice', function () {
         // Arrange
-        $id = TestRecords::invoice($this->cycleId);
-        moveBillingRow('invoices', $id, ['approved']);
-        DB::table('invoices')->where('id', $id)->update(['status' => 'issued', 'issued_at' => '2026-11-01 10:00:00+06']);
+        $id = billedInvoice($this->cycleId, 'approved');
+        TestRecords::moveBillingCycle($this->cycleId, 'approved');
+        DB::table('invoices')->where('id', $id)->update(['status' => 'issued', 'issued_at' => '2026-11-01 10:00:00+06', 'due_at' => '2026-11-16 23:59:59+06']);
 
         // Act & Assert
         expect(fn () => DB::table('invoices')->where('id', $id)->update(['issued_at' => '2026-11-05 10:00:00+06']))
@@ -505,14 +515,14 @@ describe('invoice amounts', function () {
 
     it('still let an issued invoice be paid or given more time', function () {
         // Arrange
-        $id = TestRecords::invoice($this->cycleId);
-        moveBillingRow('invoices', $id, ['approved', 'issued']);
+        $id = billedInvoice($this->cycleId, 'approved', 'issued');
+        TestRecords::payInvoice($id, 1000);
 
         // Act
-        DB::table('invoices')->where('id', $id)->update(['status' => 'paid', 'due_at' => '2026-12-31 23:59:59+06']);
+        DB::table('invoices')->where('id', $id)->update(['due_at' => '2027-12-31 23:59:59+06']);
 
         // Assert
-        expect(DB::table('invoices')->where('id', $id)->value('status'))->toBe('paid');
+        expect(DB::table('invoices')->where('id', $id)->value('status'))->toBe('partially_paid');
     });
 });
 
@@ -583,12 +593,11 @@ describe('billing cycle rules (D46)', function () {
     it('still let the invoices of a locked cycle be paid', function () {
         // Arrange
         $id = TestRecords::billingCycle();
-        $invoiceId = TestRecords::invoice($id);
-        moveBillingRow('invoices', $invoiceId, ['approved', 'issued']);
-        moveBillingRow('billing_cycles', $id, ['calculating', 'review', 'approved', 'issued', 'locked']);
+        $invoiceId = billedInvoice($id, 'approved', 'issued');
+        moveBillingRow('billing_cycles', $id, ['issued', 'locked']);
 
         // Act
-        moveBillingRow('invoices', $invoiceId, ['paid']);
+        TestRecords::payInvoice($invoiceId);
 
         // Assert
         expect(DB::table('invoices')->where('id', $invoiceId)->value('status'))->toBe('paid');
@@ -598,6 +607,7 @@ describe('billing cycle rules (D46)', function () {
         // Arrange
         $id = TestRecords::billingCycle();
         TestRecords::invoice($id);
+        moveBillingRow('billing_cycles', $id, ['review']);
 
         // Act & Assert
         expect(fn () => moveBillingRow('billing_cycles', $id, ['cancelled']))
@@ -610,7 +620,7 @@ describe('billing cycle rules (D46)', function () {
         moveBillingRow('invoices', TestRecords::invoice($id), ['void']);
 
         // Act
-        moveBillingRow('billing_cycles', $id, ['cancelled']);
+        moveBillingRow('billing_cycles', $id, ['review', 'cancelled']);
 
         // Assert
         expect(DB::table('billing_cycles')->where('id', $id)->value('status'))->toBe('cancelled');
@@ -621,7 +631,7 @@ describe('billing cycle rules (D46)', function () {
         $id = TestRecords::billingCycle();
         $invoiceId = TestRecords::invoice($id);
         moveBillingRow('invoices', $invoiceId, ['void']);
-        moveBillingRow('billing_cycles', $id, ['cancelled']);
+        moveBillingRow('billing_cycles', $id, ['review', 'cancelled']);
 
         // Act & Assert
         expect(fn () => DB::table('invoices')->where('id', $invoiceId)->update(['due_at' => '2026-12-31 23:59:59+06']))

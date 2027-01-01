@@ -145,7 +145,7 @@ describe('other lines', function () {
             TestRecords::moveInvoice($this->invoiceId, ['approved', 'issued']);
             $this->original = DB::table('invoices')->where('id', $this->invoiceId)->first();
             $this->retroTariffId = TestRecords::approvedTariffVersion($this->original->building_vendor_assignment_id, 'RETRO');
-            $this->supplementaryId = TestRecords::invoice($this->original->billing_cycle_id, ['flat_id' => $this->original->flat_id, 'segment_no' => 2]);
+            $this->supplementaryId = TestRecords::invoice(TestRecords::nextBillingCycle($this->original->billing_cycle_id), ['flat_id' => $this->original->flat_id, 'segment_no' => 2]);
             $this->row = [
                 'invoice_id' => $this->supplementaryId,
                 'line_type' => 'retro_adjustment',
@@ -175,8 +175,8 @@ describe('other lines', function () {
 
         it('bill an earlier month\'s difference in a later cycle', function () {
             // Arrange
-            $novemberCycleId = TestRecords::billingCycle(TestRecords::approvedReadingPeriod($this->original->building_id, 11));
-            $laterInvoiceId = TestRecords::invoice($novemberCycleId, ['flat_id' => $this->original->flat_id]);
+            $decemberCycleId = TestRecords::nextBillingCycle(TestRecords::nextBillingCycle($this->original->billing_cycle_id));
+            $laterInvoiceId = TestRecords::invoice($decemberCycleId, ['flat_id' => $this->original->flat_id]);
 
             // Act
             $id = DB::table('invoice_lines')->insertGetId(
@@ -190,7 +190,7 @@ describe('other lines', function () {
         it('correct only a gas line (D46)', function () {
             // Arrange
             $serviceLineId = DB::table('invoice_lines')->insertGetId(
-                ['invoice_id' => TestRecords::invoice($this->original->billing_cycle_id, ['flat_id' => $this->original->flat_id, 'segment_no' => 3]), 'line_type' => 'service_charge', 'description' => 'Service', 'line_total' => 100],
+                ['invoice_id' => TestRecords::invoice(TestRecords::nextBillingCycle($this->original->billing_cycle_id), ['flat_id' => $this->original->flat_id, 'segment_no' => 3]), 'line_type' => 'service_charge', 'description' => 'Service', 'line_total' => 100],
             );
 
             // Act & Assert
@@ -200,7 +200,7 @@ describe('other lines', function () {
 
         it('correct only a line of the same flat (D46)', function () {
             // Arrange
-            $otherFlatInvoiceId = TestRecords::invoice($this->original->billing_cycle_id, ['segment_no' => 2]);
+            $otherFlatInvoiceId = TestRecords::invoice(TestRecords::nextBillingCycle($this->original->billing_cycle_id), ['segment_no' => 2]);
 
             // Act & Assert
             expect(fn () => DB::table('invoice_lines')->insert([...$this->row, 'invoice_id' => $otherFlatInvoiceId]))
@@ -209,7 +209,7 @@ describe('other lines', function () {
 
         it('correct only a line of an issued invoice (D46)', function () {
             // Arrange
-            $draftLineId = TestRecords::gasChargeLine(TestRecords::invoice($this->original->billing_cycle_id, ['flat_id' => $this->original->flat_id, 'segment_no' => 3]));
+            $draftLineId = TestRecords::gasChargeLine(TestRecords::invoice(TestRecords::nextBillingCycle($this->original->billing_cycle_id), ['flat_id' => $this->original->flat_id, 'segment_no' => 3]));
 
             // Act & Assert
             expect(fn () => DB::table('invoice_lines')->insert([...$this->row, 'adjusts_invoice_line_id' => $draftLineId]))
@@ -285,10 +285,10 @@ describe('lines of a closed invoice', function () {
         $id = TestRecords::gasChargeLine($this->invoiceId);
 
         // Act
-        DB::table('invoice_lines')->where('id', $id)->update(['line_total' => 2900]);
+        DB::table('invoice_lines')->where('id', $id)->update(['quantity' => 90, 'line_total' => 2700]);
 
         // Assert
-        expect(DB::table('invoice_lines')->where('id', $id)->value('line_total'))->toBe('2900.00');
+        expect(DB::table('invoice_lines')->where('id', $id)->value('line_total'))->toBe('2700.00');
     });
 
     it('can no longer change once the invoice is approved (design 95)', function () {
@@ -328,8 +328,9 @@ describe('lines of a closed invoice', function () {
 
 describe('invoice amounts from their lines (D46)', function () {
     beforeEach(function () {
+        DB::table('invoices')->where('id', $this->invoiceId)->update(['consumption' => 250]);
         TestRecords::gasChargeLine($this->invoiceId);
-        TestRecords::gasChargeLine($this->invoiceId, overrides: ['segment_from' => '2026-10-11', 'segment_to' => '2026-10-31', 'line_total' => 4500]);
+        TestRecords::gasChargeLine($this->invoiceId, overrides: ['quantity' => 150, 'segment_from' => '2026-10-11', 'segment_to' => '2026-10-31', 'line_total' => 4500]);
         foreach ([['service_charge', 100], ['tax', 380], ['discount', -200], ['credit', -50], ['previous_balance', 999]] as [$type, $total]) {
             DB::table('invoice_lines')->insert(['invoice_id' => $this->invoiceId, 'line_type' => $type, 'description' => $type, 'line_total' => $total]);
         }
@@ -371,6 +372,7 @@ describe('invoice amounts from their lines (D46)', function () {
         $totals[$column] += $amount;
         $totals['total'] = $totals['subtotal'] + $totals['tax_total'] - $totals['discount_total'] - $totals['credit_total'];
         DB::table('invoices')->where('id', $this->invoiceId)->update($totals);
+        TestRecords::moveBillingCycle(DB::table('invoices')->where('id', $this->invoiceId)->value('billing_cycle_id'), 'review');
 
         // Act & Assert
         expect(fn () => DB::table('invoices')->where('id', $this->invoiceId)->update(['status' => 'approved']))
