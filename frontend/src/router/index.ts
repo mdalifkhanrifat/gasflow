@@ -503,6 +503,26 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/credit-notes',
+            name: 'building-credit-notes',
+            component: () => import('@/pages/billing/credit-notes/Index.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'disputes',
+                permission: ['billing.view'],
+            },
+        },
+        {
+            path: '/buildings/:building/billing-disputes',
+            name: 'building-disputes',
+            component: () => import('@/pages/billing/disputes/Index.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'disputes',
+                permission: ['billing.view'],
+            },
+        },
+        {
             // The menu's entries, as for readings.
             path: '/billing/cycles',
             name: 'billing-cycles',
@@ -529,6 +549,22 @@ const router = createRouter({
                 return building.value
                     ? {
                           name: 'building-invoices',
+                          params: { building: building.value.id },
+                          query: to.query,
+                      }
+                    : { name: 'buildings' };
+            },
+        },
+        {
+            path: '/billing/disputes',
+            name: 'disputes',
+            component: () => import('@/pages/billing/disputes/Index.vue'),
+            meta: { permission: ['billing.view'], feature: 'module.billing' },
+            beforeEnter: (to) => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-disputes',
                           params: { building: building.value.id },
                           query: to.query,
                       }

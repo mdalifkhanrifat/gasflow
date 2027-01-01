@@ -16,9 +16,11 @@ import ServiceNotice from '@/pages/errors/ServiceNotice.vue';
 import { dayIn } from '../../meters/meters';
 import { usePricedBuilding } from '../../tariffs/tariffs';
 import { amountUsed, dayRange, type Invoice, invoicesUrl } from '../billing';
+import Corrections from './Corrections.vue';
 
 // One bill with its lines, as it is printed (billing.view). Whoever decides
-// (meta.decides) voids it until it is issued.
+// (meta.decides) voids it until it is issued; an issued one is corrected
+// below the sheet.
 const props = defineProps<{ building: string; invoice: string }>();
 const { t, locale } = useLocale();
 const { notify } = useToast();
@@ -26,6 +28,7 @@ const reasonDialog = useTemplateRef('reasonDialog');
 const reasonForm = ref<RecordCreateDefinition>();
 const url = `${invoicesUrl(props.building)}/${props.invoice}`;
 const bill = ref<Invoice>();
+const manages = ref(false);
 const decides = ref(false);
 const state = ref<'loading' | 'error' | 'missing' | 'ready'>('loading');
 const { record } = usePricedBuilding(
@@ -33,15 +36,20 @@ const { record } = usePricedBuilding(
     () => bill.value?.invoice_no ?? t('invoice.title'),
 );
 
+async function read(): Promise<void> {
+    const answer = (await readJson(url)) as {
+        data: Invoice;
+        meta: { manages: boolean; decides: boolean };
+    };
+    bill.value = answer.data;
+    manages.value = answer.meta.manages;
+    decides.value = answer.meta.decides;
+}
+
 async function load(): Promise<void> {
     state.value = 'loading';
     try {
-        const answer = (await readJson(url)) as {
-            data: Invoice;
-            meta: { decides: boolean };
-        };
-        bill.value = answer.data;
-        decides.value = answer.meta.decides;
+        await read();
         state.value = 'ready';
     } catch (error) {
         state.value =
@@ -52,6 +60,21 @@ async function load(): Promise<void> {
 }
 void load();
 
+// After a correction; the bill stays on the page meanwhile.
+async function refresh(): Promise<void> {
+    try {
+        await read();
+    } catch {
+        notify(t('module.load_failed'), 'danger');
+    }
+}
+
+const corrected = computed(() => Number(bill.value?.credited ?? 0) > 0);
+const issued = computed(
+    () =>
+        bill.value !== undefined &&
+        !['draft', 'approved', 'void'].includes(bill.value.status),
+);
 const voidable = computed(
     () =>
         decides.value &&
@@ -326,13 +349,43 @@ async function startVoid(): Promise<void> {
                     class="flex justify-end p-4 sm:p-6 print:break-inside-avoid print:p-4"
                 >
                     <dl
-                        class="flex w-full max-w-xs justify-between gap-2 border-t border-line pt-2.5 text-field-output font-semibold"
+                        class="grid w-full max-w-xs gap-2 border-t border-line pt-2.5 text-field-output font-semibold"
                     >
-                        <dt>{{ t('invoice.total') }}</dt>
-                        <dd class="tabular-nums">{{ money(bill.total) }}</dd>
+                        <div class="flex justify-between gap-2">
+                            <dt>{{ t('invoice.total') }}</dt>
+                            <dd class="tabular-nums">
+                                {{ money(bill.total) }}
+                            </dd>
+                        </div>
+                        <template v-if="corrected">
+                            <div
+                                class="flex justify-between gap-2 font-medium text-ink-muted"
+                            >
+                                <dt>{{ t('invoice.credited') }}</dt>
+                                <dd class="tabular-nums">
+                                    −{{ money(bill.credited ?? '0') }}
+                                </dd>
+                            </div>
+                            <div
+                                class="flex justify-between gap-2 border-t border-line pt-2"
+                            >
+                                <dt>{{ t('invoice.due') }}</dt>
+                                <dd class="tabular-nums">
+                                    {{ money(bill.due ?? '0') }}
+                                </dd>
+                            </div>
+                        </template>
                     </dl>
                 </footer>
             </article>
+            <Corrections
+                v-if="issued"
+                :building="building"
+                :invoice="bill"
+                :manages="manages"
+                :decides="decides"
+                @changed="refresh"
+            />
         </div>
         <RecordCreateDialog
             v-if="reasonForm"

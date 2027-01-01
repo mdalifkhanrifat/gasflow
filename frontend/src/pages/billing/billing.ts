@@ -53,7 +53,49 @@ export interface Invoice extends Measured {
     status: string;
     issued_at: string | null;
     due_at: string | null;
+    // Only one bill alone has these: what credit notes took off and what is
+    // still due.
     lines?: InvoiceLine[];
+    credited?: string;
+    due?: string;
+    credit_notes?: CreditNote[];
+    disputes?: Dispute[];
+}
+
+// Corrections of an issued bill (Phase 8C); in the lists of a building they
+// name their bill. People are null to who may not see them.
+type Person = { id: string; name: string } | null;
+interface CorrectedInvoice {
+    id: string;
+    invoice_no: string;
+    customer: string;
+    flat: string | null;
+}
+
+export interface CreditNote {
+    id: number;
+    credit_note_no: string;
+    invoice?: CorrectedInvoice;
+    amount: string;
+    reason: string;
+    status: string;
+    created_by: Person;
+    created_at: string;
+    approved_by: Person;
+    approved_at: string | null;
+}
+
+export interface Dispute {
+    id: number;
+    dispute_no: string;
+    invoice?: CorrectedInvoice;
+    category: 'reading' | 'rate' | 'charge' | 'customer' | 'other';
+    description: string;
+    status: string;
+    resolution: string | null;
+    created_by: Person;
+    created_at: string;
+    resolved_at: string | null;
 }
 
 // A meter that gets no bill, and why.

@@ -26,6 +26,8 @@ export interface RecordCreateDefinition {
         // Left empty, the field is not sent.
         optional?: boolean;
         hint?: string;
+        // Several lines of text, at most this many characters.
+        long?: number;
     }[];
     // Field name => message for checks the page makes, such as duplicates.
     // A server save is async; its 422 shows on the fields it names.
@@ -42,6 +44,7 @@ import FormDialog from '@/components/app/forms/FormDialog.vue';
 import FormField from '@/components/app/forms/FormField.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import UiInput from '@/components/ui/UiInput.vue';
+import UiTextarea from '@/components/ui/UiTextarea.vue';
 import { useFormErrors } from '@/composables/useFormErrors';
 import { useLocale } from '@/composables/useLocale';
 import { useToast } from '@/composables/useToast';
@@ -186,6 +189,17 @@ defineExpose({ open });
                         {{ option.label }}
                     </option>
                 </NativeSelect>
+                <UiTextarea
+                    v-else-if="field.long"
+                    v-bind="control"
+                    class="w-full"
+                    rows="4"
+                    :name="field.name"
+                    :model-value="String(draft[field.name] ?? '')"
+                    :maxlength="field.long"
+                    :autofocus="index === 0"
+                    @update:model-value="draft[field.name] = $event ?? ''"
+                />
                 <UiInput
                     v-else
                     v-bind="control"

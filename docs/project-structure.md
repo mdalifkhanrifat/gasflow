@@ -1337,6 +1337,11 @@ be billed and makes the bills, `cycles/Show.vue` is one month with its steps
 and cancels), `invoices/Show.vue` is one bill as it is printed
 (`.invoice-sheet`). `UnbilledMeters.vue` names the meters without a bill and
 why, `BillingIntro.vue` is the tabs on top and `billing.ts` holds the types.
+`invoices/Corrections.vue` (Phase 8C) is what happened to an issued bill:
+credit notes and disputes with their steps, never printed; `corrections.ts`
+holds its forms. `credit-notes/` and `disputes/` list them for a building
+(`/buildings/:building/{credit-notes,billing-disputes}`, menu
+`/billing/disputes`), each row opening its bill.
 
 A flat's row opens its occupancy (`Occupancy.vue`,
 `/buildings/:building/flats/:flat/occupancy`, Phase 6E): who lived there,
