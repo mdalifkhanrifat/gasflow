@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { TableColumn } from '@/components/app/tables/columns';
+import { readJson } from '@/api/client';
 import { useLocale } from '@/composables/useLocale';
 import { formatDateTime, formatNumber } from '@/lib/format';
+import { type PriceDifference, summary } from '../billing/priceDifferences';
 import PriceList from './PriceList.vue';
 import { rateForm } from './tariffForms';
-import type { Fact, Rate } from './tariffs';
+import { type Fact, pricesUrl, type Rate } from './tariffs';
 
 // What a building's gas costs per m³, from which day on (tariff.view).
-defineProps<{ building: string }>();
+const props = defineProps<{ building: string }>();
 const { t, locale } = useLocale();
 const price = (row: Rate): string =>
     formatNumber(Number(row.rate), locale.value, 4);
@@ -51,6 +53,16 @@ function facts(row: Rate): (Fact | undefined)[] {
             : undefined,
     ];
 }
+
+// What a back-dated rate changes on bills that are already out.
+async function consequence(row: Rate): Promise<string | undefined> {
+    const answer = (await readJson(
+        `${pricesUrl(props.building, 'tariffs')}/${row.id}/price-differences`,
+    )) as { data: PriceDifference[] };
+    return answer.data.length
+        ? `${summary(t, locale.value, answer.data)} ${t('difference.before_approval')}`
+        : undefined;
+}
 </script>
 
 <template>
@@ -61,6 +73,11 @@ function facts(row: Rate): (Fact | undefined)[] {
         approved="approved"
         :columns="columns"
         :facts="facts"
+        :consequence="consequence"
+        :then="{
+            name: 'building-price-differences',
+            params: { building },
+        }"
         :form="(url, today, row) => rateForm(t, url, today, row)"
     />
 </template>

@@ -8,12 +8,18 @@ import type { Building } from '../buildings/buildings';
 defineProps<{
     building: string;
     record?: Building;
-    current: 'cycles' | 'invoices' | 'credit_notes' | 'objections';
+    current:
+        | 'cycles'
+        | 'invoices'
+        | 'price_differences'
+        | 'credit_notes'
+        | 'objections';
 }>();
 const { t } = useLocale();
 const pages = [
     ['cycles', 'building-billing-cycles'],
     ['invoices', 'building-invoices'],
+    ['price_differences', 'building-price-differences'],
     ['credit_notes', 'building-credit-notes'],
     ['objections', 'building-disputes'],
 ] as const;

@@ -1,6 +1,8 @@
 <script setup lang="ts" generic="Row extends PriceRow">
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
+import { type RouteLocationRaw, useRouter } from 'vue-router';
 import { ApiValidationError, writeJson } from '@/api/client';
+import ConfirmDialog from '@/components/app/forms/ConfirmDialog.vue';
 import ModuleListing from '@/components/app/modules/ModuleListing.vue';
 import RecordCreateDialog, {
     type RecordCreateDefinition,
@@ -32,6 +34,10 @@ const props = defineProps<{
     columns: readonly TableColumn<Row>[];
     facts: (row: Row) => readonly (Fact | undefined)[];
     form: (url: string, today: string, row?: Row) => RecordCreateDefinition;
+    // What approving a draft also does, asked before it, and the page where
+    // that goes on; undefined: nothing.
+    consequence?: (row: Row) => Promise<string | undefined>;
+    then?: RouteLocationRaw;
     filters?: readonly {
         key: string;
         label: string;
@@ -41,6 +47,8 @@ const props = defineProps<{
 type Work = 'approve' | 'edit' | 'last_day' | 'withdraw' | 'discard';
 const { t, locale } = useLocale();
 const { notify } = useToast();
+const router = useRouter();
+const confirm = useTemplateRef('confirm');
 const title = computed(() => t(`tariffs.${props.kind}.title`));
 const { record, today, whenLabel } = usePricedBuilding(props.building, title);
 const url = pricesUrl(
@@ -172,14 +180,38 @@ async function approve(row: Row): Promise<void> {
     }
     busy.value = true;
     refusal.value = '';
+    let asked = false;
     try {
+        const consequence = await props.consequence?.(row);
+        // Closed, or another one opened meanwhile.
+        if (consequence && shownId.value === row.id) {
+            asked = true;
+            sheet.value?.close();
+            if (
+                !(await confirm.value?.ask({
+                    title: t('tariffs.work.approve'),
+                    message: consequence,
+                    confirm: t('tariffs.work.approve'),
+                }))
+            ) {
+                sheet.value?.open();
+                return;
+            }
+        }
         const answer = (await writeJson(`${url}/${row.id}/status`, {
             status: props.approved,
         })) as { data: Row };
         rows.set(row.id, answer.data);
         version.value++;
         listing.value?.reload();
+        if (asked && props.then) {
+            notify(t('module.saved'));
+            await router.push(props.then);
+        }
     } catch (error) {
+        if (asked) {
+            sheet.value?.open();
+        }
         // Another one may have been opened meanwhile.
         if (shownId.value === row.id) {
             refusal.value =
@@ -245,6 +277,7 @@ function worked(): void {
         :refusal="refusal"
         @work="start"
     />
+    <ConfirmDialog ref="confirm" title-id="price-approve-title" />
     <RecordCreateDialog
         v-if="working"
         ref="workDialog"

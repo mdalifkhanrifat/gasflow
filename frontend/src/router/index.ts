@@ -503,6 +503,17 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/price-differences',
+            name: 'building-price-differences',
+            component: () =>
+                import('@/pages/billing/price-differences/Index.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'disputes',
+                permission: ['billing.view'],
+            },
+        },
+        {
             path: '/buildings/:building/credit-notes',
             name: 'building-credit-notes',
             component: () => import('@/pages/billing/credit-notes/Index.vue'),

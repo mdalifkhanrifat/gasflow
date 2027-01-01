@@ -299,7 +299,8 @@ async function startVoid(): Promise<void> {
                             :columns="columns"
                             :rows="bill.lines ?? []"
                             :row-key="
-                                (line) => `${line.description} ${line.from}`
+                                (line) =>
+                                    `${line.description} ${line.from} ${line.corrects?.invoice_no}`
                             "
                         >
                             <template #default="{ row: line }">
@@ -310,6 +311,25 @@ async function startVoid(): Promise<void> {
                                         class="block text-xs font-normal text-ink-muted"
                                         >{{
                                             dayRange(line.from, line.to, locale)
+                                        }}</span
+                                    >
+                                    <span
+                                        v-else-if="line.corrects"
+                                        class="block text-xs font-normal wrap-anywhere text-ink-muted"
+                                        >{{
+                                            t('difference.corrects')
+                                                .replace(
+                                                    '{invoice}',
+                                                    line.corrects.invoice_no,
+                                                )
+                                                .replace(
+                                                    '{days}',
+                                                    dayRange(
+                                                        line.corrects.starts_on,
+                                                        line.corrects.ends_on,
+                                                        locale,
+                                                    ),
+                                                )
                                         }}</span
                                     >
                                 </th>

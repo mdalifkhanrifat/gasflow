@@ -24,6 +24,7 @@ import {
     type BillingCycle,
     type BillPreview,
     cyclesUrl,
+    type InvoiceLine,
     previewUrl,
 } from '../billing';
 import BillingIntro from '../BillingIntro.vue';
@@ -97,6 +98,12 @@ watch(periodId, () => void loadPreview());
 
 const money = (value: string): string =>
     formatMoney(Number(value), locale.value);
+// What a back-dated rate adds for earlier bills.
+const differenceOn = (lines: readonly InvoiceLine[]): number =>
+    lines.reduce(
+        (sum, line) => sum + (line.corrects ? Number(line.total) : 0),
+        0,
+    );
 const figures = computed(() =>
     preview.value
         ? [
@@ -279,7 +286,21 @@ async function make(): Promise<void> {
                             <th scope="row" class="text-start font-semibold">
                                 {{ row.flat }}
                             </th>
-                            <td>{{ row.customer }}</td>
+                            <td>
+                                {{ row.customer }}
+                                <span
+                                    v-if="differenceOn(row.lines)"
+                                    class="block text-xs text-ink-muted"
+                                    >{{
+                                        t('difference.in_bill').replace(
+                                            '{amount}',
+                                            money(
+                                                String(differenceOn(row.lines)),
+                                            ),
+                                        )
+                                    }}</span
+                                >
+                            </td>
                             <td>{{ row.meter_number }}</td>
                             <td class="text-end whitespace-nowrap tabular-nums">
                                 {{

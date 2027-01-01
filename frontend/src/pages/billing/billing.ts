@@ -40,6 +40,8 @@ export interface InvoiceLine {
     unit: string | null;
     rate: string;
     total: string;
+    // What a back-dated rate changed on this earlier bill.
+    corrects?: { invoice_no: string; starts_on: string; ends_on: string };
 }
 
 export interface Invoice extends Measured {
@@ -126,7 +128,7 @@ export interface BillPreview {
         | null;
     due_on: string | null;
     total: string;
-    bills: Measured[];
+    bills: (Measured & { lines: InvoiceLine[] })[];
     unbilled: Unbilled[];
 }
 

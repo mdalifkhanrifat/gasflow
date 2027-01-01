@@ -1341,7 +1341,10 @@ why, `BillingIntro.vue` is the tabs on top and `billing.ts` holds the types.
 credit notes and disputes with their steps, never printed; `corrections.ts`
 holds its forms. `credit-notes/` and `disputes/` list them for a building
 (`/buildings/:building/{credit-notes,billing-disputes}`, menu
-`/billing/disputes`), each row opening its bill.
+`/billing/disputes`), each row opening its bill. `price-differences/` is what
+back-dated rates change on issued bills, applied or waived there;
+`priceDifferences.ts` holds its calls, and `pages/tariffs/Rates.vue` asks the
+same before a rate is approved.
 
 A flat's row opens its occupancy (`Occupancy.vue`,
 `/buildings/:building/flats/:flat/occupancy`, Phase 6E): who lived there,
