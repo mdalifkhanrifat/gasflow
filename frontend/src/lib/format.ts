@@ -16,8 +16,10 @@ function amountFormat(locale: Locale, currency: string): Intl.NumberFormat {
             style: 'currency',
             currency,
             currencyDisplay: 'narrowSymbol',
-            minimumFractionDigits: 0,
+            // ৳907.50, but ৳900.
+            minimumFractionDigits: 2,
             maximumFractionDigits: 2,
+            trailingZeroDisplay: 'stripIfInteger',
         });
         amounts.set(key, format);
     }
