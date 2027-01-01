@@ -20,7 +20,7 @@ class BillingCycleStatusController extends Controller
     {
         $record = Building::allowing('manageBilling', $building);
         $vendor = $tenant->organization() ?? throw new AuthorizationException;
-        $bills->moveCycle($record, $record->billingCycles()->ofVendors()->findOrFail($cycle), $vendor, $request->string('status')->toString(), $request->reason());
+        $bills->moveCycle($record, $record->billingCycles()->ofVendor($vendor)->findOrFail($cycle), $vendor, $request->string('status')->toString(), $request->reason());
 
         return new BillingCycleResource($record->billingCycles()->withBills($record, $vendor->id)->findOrFail($cycle));
     }

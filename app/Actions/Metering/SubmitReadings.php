@@ -158,12 +158,15 @@ final class SubmitReadings
         }
 
         $current = $this->number($reading);
-        $previous = $meter->lastKnownReading($day);
+        $previous = $meter->lastCountedReading($day);
+        $known = $meter->lastKnownReading($day);
         if ($meter->rollover_max !== null && DB::scalar('select ?::numeric > ?::numeric', [$current, $meter->rollover_max])) {
             throw ValidationException::withMessages(['reading' => __('metering.reading_above_highest', ['reading' => (string) (float) $meter->rollover_max])]);
         }
-        $consumption = $meter->consumption($previous, $current)
-            ?? throw ValidationException::withMessages(['reading' => __('metering.handover_reading_below', ['reading' => (string) (float) $previous])]);
+        $consumption = $meter->consumption($previous, $current);
+        if ($consumption === null || $meter->consumption($known, $current) === null) {
+            throw ValidationException::withMessages(['reading' => __('metering.handover_reading_below', ['reading' => (string) (float) $known])]);
+        }
         $next = $meter->nextKnownReading($day);
         if ($next !== null && $meter->consumption($current, $next) === null) {
             throw ValidationException::withMessages(['reading' => __('metering.reading_above_next', ['reading' => (string) (float) $next])]);

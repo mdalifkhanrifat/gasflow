@@ -30,6 +30,7 @@ final class PriceDifferences
                    and h.status <> 'cancelled' and not h.is_deleted
                    and least(coalesce(h.valid_to, 'infinity'), coalesce(a.valid_to, 'infinity'))
                        > (select max(c.ends_on) from billing_cycles c where c.building_id = i.building_id and c.billing_mode = i.billing_mode
+                             and c.vendor_organization_id = i.gas_vendor_organization_id
                              and c.status in ('approved', 'issued', 'locked')))
         SQL;
 

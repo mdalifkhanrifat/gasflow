@@ -18,6 +18,7 @@ return [
     'vendor_unknown' => 'No active gas vendor has this id.',
     'vendor_overlap' => 'Another gas vendor already serves this building from that day; choose a later first day.',
     'vendor_closed' => 'This gas vendor assignment has already been closed.',
+    'vendor_days_billed' => 'The gas is billed up to :day. Choose a later day, or cancel those bills first.',
     'vendor_in_use' => 'Tariffs, receipts or invoices use this gas vendor assignment; end it instead.',
     'occupancy_customer_unknown' => 'No customer of your organization has this id.',
     'occupancy_primary_overlap' => 'Another primary contact is placed in this flat on some of these days.',

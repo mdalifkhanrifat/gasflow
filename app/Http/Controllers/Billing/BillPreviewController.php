@@ -20,9 +20,10 @@ class BillPreviewController extends Controller
     {
         $record = Building::allowing('manageBilling', $building);
         $found = $record->readingPeriods()->live()->findOrFail($period);
-        $cycleId = $record->billingCycles()->ofVendors()->where('reading_period_id', $found->id)->value('id');
+        $vendor = $tenant->organization() ?? throw new AuthorizationException;
+        $cycleId = $record->billingCycles()->ofVendor($vendor)->where('reading_period_id', $found->id)->value('id');
 
-        return (new BillPreviewResource(MonthlyBills::of($record, $found, $tenant->organization() ?? throw new AuthorizationException)))
+        return (new BillPreviewResource(MonthlyBills::of($record, $found, $vendor)))
             ->additional(['meta' => ['cycle_id' => $cycleId]]);
     }
 }

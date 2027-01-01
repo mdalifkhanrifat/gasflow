@@ -127,7 +127,7 @@ class MeterAssignment extends Model
 
     /**
      * After withReadingOf(): the reading that one of the period follows, as
-     * SubmitReadings works it out today (Meter::lastKnownReading()), and the
+     * SubmitReadings works it out today (Meter::lastCountedReading()), and the
      * highest the meter shows before it starts again at 0.
      *
      * @param  Builder<static>  $query
@@ -141,7 +141,7 @@ class MeterAssignment extends Model
             ->selectRaw(<<<'SQL'
                 round(coalesce(
                     meter_assignments.previous_reading,
-                    (select point.reading from meter_reading_points(meter_assignments.meter_id) as point
+                    (select point.reading from meter_use_points(meter_assignments.meter_id) as point
                       where point.point_on <= ?::date order by point.point_on desc limit 1),
                     (select meters.initial_reading from meters where meters.id = meter_assignments.meter_id)
                 ), 6) as last_reading

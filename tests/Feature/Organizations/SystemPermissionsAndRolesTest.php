@@ -34,7 +34,7 @@ const METERING_TRANSITION_PERMISSIONS = [
 ];
 
 /** Those of gas supply receipts, given in V7.58. */
-const GAS_SUPPLY_TRANSITION_PERMISSIONS = ['gas_supply.verify', 'gas_supply.cancel'];
+const GAS_SUPPLY_TRANSITION_PERMISSIONS = ['gas_supply.verify', 'gas_supply.cancel', 'supply_change.verify'];
 
 /** Those of billing given so far (V7.61, V7.62, V7.64); the rest come with their part of Phase 8. */
 const BILLING_TRANSITION_PERMISSIONS = [
@@ -159,7 +159,7 @@ describe('the role matrix (D62-3)', function () {
             'occupancy.view', 'occupancy.manage', 'ownership.view', 'ownership.manage', 'setup.view', 'setup.manage',
             'meter.view', 'meter.manage', 'reading.view', 'reading.submit', 'reading_period.manage', 'reconciliation.view',
             'meter_reading.approve', 'meter_reading.revise', 'reading_period.approve', 'reading_period.lock', 'reading_period.cancel',
-            'reconciliation.review', 'gas_supply.view', 'gas_supply.record', 'gas_supply.verify', 'gas_supply.cancel',
+            'reconciliation.review', 'gas_supply.view', 'gas_supply.record', 'gas_supply.verify', 'gas_supply.cancel', 'supply_change.verify',
             'tariff.view', 'tariff.manage', 'billing.view', 'billing.manage', ...BILLING_TRANSITION_PERMISSIONS,
         ]],
         'gas vendor staff' => ['organization.vendor_staff', [

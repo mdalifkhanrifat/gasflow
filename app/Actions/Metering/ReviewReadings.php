@@ -76,6 +76,6 @@ final class ReviewReadings
 
         return $placement?->id === $reading->meter_assignment_id
             && $placement?->handoverOn($day)?->id === $reading->meter_occupancy_assignment_id
-            && $meter->lastKnownReading($day) === $reading->previous_reading;
+            && $meter->lastCountedReading($day) === $reading->previous_reading;
     }
 }

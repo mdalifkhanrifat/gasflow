@@ -37,7 +37,7 @@ final class ManageVendorAssignments
      *
      * @param  array{vendor: string, agreement_reference?: string|null, valid_from: string}  $details  validated by AssignVendorRequest
      *
-     * @throws ValidationException for an unknown vendor, or another vendor on that day
+     * @throws ValidationException for an unknown vendor, another vendor on that day, or gas billed since
      */
     public function assign(Building $building, array $details): BuildingVendorAssignment
     {
@@ -48,6 +48,7 @@ final class ManageVendorAssignments
         $from = $details['valid_from'];
 
         return DB::transaction(function () use ($building, $details, $vendorId, $from): BuildingVendorAssignment {
+            $this->refuseBilled($building->id, $from, 'valid_from');
             $current = $this->servingFrom($building, $from)->where('status', 'active')->lockForUpdate()->first();
             if ($current !== null && $current->valid_from->toDateString() < $from) {
                 $current->forceFill(['valid_to' => Carbon::parse($from)->subDay()->toDateString(), 'status' => 'ended'])->save();
@@ -71,7 +72,7 @@ final class ManageVendorAssignments
     /**
      * @param  'ended'|'cancelled'  $status
      *
-     * @throws ValidationException when it is closed already, or cancelled while in use
+     * @throws ValidationException when it is closed already, cancelled while in use, or gas is billed after its last day
      */
     public function close(BuildingVendorAssignment $assignment, string $status, ?string $lastDay): BuildingVendorAssignment
     {
@@ -82,7 +83,12 @@ final class ManageVendorAssignments
             throw ValidationException::withMessages(['status' => __('buildings.vendor_in_use')]);
         }
         try {
-            DB::transaction(fn () => $assignment->forceFill(['status' => $status, ...($status === 'ended' ? ['valid_to' => $lastDay] : [])])->save());
+            DB::transaction(function () use ($assignment, $status, $lastDay): void {
+                if ($status === 'ended' && $lastDay !== null) {
+                    $this->refuseBilled($assignment->building_id, Carbon::parse($lastDay)->addDay()->toDateString(), 'valid_to');
+                }
+                $assignment->forceFill(['status' => $status, ...($status === 'ended' ? ['valid_to' => $lastDay] : [])])->save();
+            });
         } catch (QueryException $exception) {
             // The vendor's receipts are out of the owner's sight; the database still counts them (V7.58).
             throw $status === 'cancelled' && str_contains($exception->getMessage(), 'gas_supply_receipts')
@@ -104,6 +110,16 @@ final class ManageVendorAssignments
             ->where(fn ($query) => $query->whereNull('valid_to')->orWhere('valid_to', '>=', $day));
     }
 
+    /** Who supplies stays as it is on the days a vendor has billed (V7.66). */
+    private function refuseBilled(int $buildingId, string $from, string $field): void
+    {
+        DB::select('select lock_billing_timeline(?)', [$buildingId]);
+        $billed = DB::selectOne('select ends_on from vendor_billed_days(?, ?, null)', [$buildingId, $from]);
+        if ($billed !== null) {
+            throw ValidationException::withMessages([$field => __('buildings.vendor_days_billed', ['day' => $billed->ends_on])]);
+        }
+    }
+
     private function activeVendors(): Builder
     {
         return DB::table(DB::raw('gas_vendor_directory() as vendor'))->where('is_active', true);
@@ -111,7 +127,7 @@ final class ManageVendorAssignments
 
     private function inUse(BuildingVendorAssignment $assignment): bool
     {
-        foreach (['tariff_versions', 'gas_supply_receipts', 'invoices'] as $table) {
+        foreach (['tariff_versions', 'gas_supply_receipts', 'supply_changes', 'invoices'] as $table) {
             if (DB::table($table)->where('building_vendor_assignment_id', $assignment->id)->exists()) {
                 return true;
             }

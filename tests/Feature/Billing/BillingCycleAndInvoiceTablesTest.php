@@ -229,7 +229,7 @@ describe('invoices', function () {
 
     it('refuse a billing cycle of another building', function () {
         // Arrange
-        $otherCycleId = TestRecords::billingCycle();
+        $otherCycleId = TestRecords::billingCycle(overrides: ['vendor_organization_id' => DB::table('billing_cycles')->where('id', $this->cycleId)->value('vendor_organization_id')]);
         TestRecords::moveBillingCycle($otherCycleId, 'calculating');
         $row = ['billing_cycle_id' => $otherCycleId];
 
@@ -249,10 +249,13 @@ describe('invoices', function () {
 
     it('refuse a vendor that is not the vendor of the assignment', function () {
         // Arrange
-        $row = ['gas_vendor_organization_id' => TestRecords::organization()];
+        $vendorId = TestRecords::organization();
+        $periodId = TestRecords::approvedReadingPeriod((int) DB::table('billing_cycles')->where('id', $this->cycleId)->value('building_id'), 11);
+        $cycleId = TestRecords::billingCycle($periodId, ['vendor_organization_id' => $vendorId]);
+        $row = ['gas_vendor_organization_id' => $vendorId];
 
         // Act & Assert
-        expect(fn () => TestRecords::invoice($this->cycleId, $row))
+        expect(fn () => TestRecords::invoice($cycleId, $row))
             ->toThrow(QueryException::class, 'fk_invoice_vendor_assignment');
     });
 

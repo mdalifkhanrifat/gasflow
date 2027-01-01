@@ -128,18 +128,43 @@ describe('a month supplied by two vendors', function () {
         $response->assertOk()->assertJsonPath('data.bills.0.consumption', '10.000000')->assertJsonPath('data.total', $total);
     })->with([['first', '300.00'], ['next', '400.00']]);
 
-    it('lets both draft their part in the same cycle', function () {
+    it('lets each bill its part in a cycle of its own, also once the other has issued', function () {
         // Arrange
         $this->world->signIn('organization.admin', $this->world->vendorId);
-        $cycleId = test()->postJson("{$this->world->url}/billing-cycles", ['reading_period_id' => $this->periodId])->assertCreated()->json('data.id');
+        $first = test()->postJson("{$this->world->url}/billing-cycles", ['reading_period_id' => $this->periodId])->assertCreated()->json('data.id');
+        foreach (['approved', 'issued'] as $status) {
+            test()->putJson("{$this->world->url}/billing-cycles/{$first}/status", ['status' => $status])->assertOk();
+        }
         $this->world->signIn('organization.admin', $this->nextId);
 
         // Act
-        $response = test()->putJson("{$this->world->url}/billing-cycles/{$cycleId}/calculation");
+        $second = test()->postJson("{$this->world->url}/billing-cycles", ['reading_period_id' => $this->periodId]);
+        $approved = test()->putJson("{$this->world->url}/billing-cycles/{$second->json('data.id')}/status", ['status' => 'approved']);
 
         // Assert
-        $response->assertOk()->assertJson(['data' => ['invoices' => 1, 'total' => '400.00'], 'meta' => ['drafted' => 1, 'voided' => 0]]);
+        $second->assertCreated()->assertJson(['data' => ['invoices' => 1, 'total' => '400.00']]);
+        $approved->assertOk();
     });
+
+    it('keeps the cycle of one from the other, and shows both to the building', function (bool $rowLevelSecurity) {
+        // Arrange
+        $this->world->signIn('organization.admin', $this->world->vendorId);
+        $first = test()->postJson("{$this->world->url}/billing-cycles", ['reading_period_id' => $this->periodId])->assertCreated()->json('data.id');
+        $this->world->signIn('organization.admin', $this->nextId, $rowLevelSecurity);
+
+        // Act
+        $list = test()->getJson("{$this->world->url}/billing-cycles");
+        $preview = test()->getJson("{$this->world->url}/reading-periods/{$this->periodId}/bill-preview");
+        $move = test()->putJson("{$this->world->url}/billing-cycles/{$first}/status", ['status' => 'approved']);
+        $this->world->signIn('organization.admin', $this->world->ownerId, $rowLevelSecurity);
+        $owners = test()->getJson("{$this->world->url}/billing-cycles");
+
+        // Assert
+        $list->assertOk()->assertJsonCount(0, 'data');
+        $preview->assertOk()->assertJsonPath('meta.cycle_id', null);
+        $move->assertNotFound();
+        $owners->assertOk()->assertJsonCount(1, 'data');
+    })->with(['row-level security' => true, 'the application alone' => false]);
 });
 
 describe('a meter without a bill', function () {

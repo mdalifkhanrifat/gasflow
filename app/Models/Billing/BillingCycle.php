@@ -4,6 +4,7 @@ namespace App\Models\Billing;
 
 use App\Models\Buildings\Building;
 use App\Models\Concerns\HasLifecycle;
+use App\Models\Organizations\Organization;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property int $period_year of its last day, as period_month
  * @property int $period_month
  * @property string $billing_mode one of the streams of BillingSetting
+ * @property int|null $vendor_organization_id who bills in it, when that is a gas vendor
  * @property Carbon $starts_on
  * @property Carbon $ends_on
  * @property Carbon $due_on
@@ -43,19 +45,20 @@ class BillingCycle extends Model
     }
 
     /**
-     * Those in which the gas vendors bill, while they stand.
+     * Those in which the gas vendor bills, while they stand.
      *
      * @param  Builder<static>  $query
      */
     #[Scope]
-    protected function ofVendors(Builder $query): void
+    protected function ofVendor(Builder $query, Organization $vendor): void
     {
-        $query->live()->where('billing_mode', BillingSetting::VENDOR_BILLING)->where('status', '<>', 'cancelled');
+        $query->live()->where('billing_mode', BillingSetting::VENDOR_BILLING)->where('vendor_organization_id', $vendor->id)->where('status', '<>', 'cancelled');
     }
 
     /**
-     * Every vendor cycle, cancelled ones too, with the number and sum of the
-     * invoices the organization may read, void ones apart.
+     * Every vendor cycle the organization may read, cancelled ones too: its
+     * own, or all of them in its own building. With the number and sum of its
+     * invoices, void ones apart.
      *
      * @param  Builder<static>  $query
      */
@@ -64,6 +67,7 @@ class BillingCycle extends Model
     {
         $standing = fn (Builder $invoices) => self::onlyStanding($invoices, $building, $organizationId);
         $query->live()->where('billing_mode', BillingSetting::VENDOR_BILLING)
+            ->when($building->tenant_organization_id !== $organizationId, fn (Builder $cycles) => $cycles->where('vendor_organization_id', $organizationId))
             ->withCount(['invoices' => $standing])->withSum(['invoices' => $standing], 'total');
     }
 

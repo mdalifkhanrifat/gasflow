@@ -187,16 +187,12 @@ describe('automatic split', function () {
         expect($methods)->toBe(['days']);
     });
 
-    it('fall back from a flat reading that goes down to the main meter', function () {
-        // Arrange: the flat's reading at vendor C's arrival was typed as 2 instead of 30
-        $case = supplyCase(flatReadingAtC: 2);
-
-        // Act
-        $charges = augustCharges($case, 'auto');
+    it('never meet a flat reading that goes down: the change is not verified with it', function () {
+        // Act: the flat's reading at vendor C's arrival was typed as 2 instead of 30
+        $case = fn () => supplyCase(flatReadingAtC: 2);
 
         // Assert
-        expect(array_unique(array_column($charges, 'method')))->toBe(['main_meter'])
-            ->and(array_column($charges, 'quantity'))->toBe(['4.500000', '24.750000', '15.750000']);
+        expect($case)->toThrow(QueryException::class, 'does not lie between 4.000000');
     });
 });
 

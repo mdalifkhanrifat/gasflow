@@ -41,7 +41,7 @@ final class MoveBills
     {
         DB::transaction(function () use ($building, $cycle, $vendor, $status, $reason): void {
             DB::select('select lock_billing_timeline(?)', [$building->id]);
-            $locked = $building->billingCycles()->ofVendors()->lockForUpdate()->findOrFail($cycle->id);
+            $locked = $building->billingCycles()->ofVendor($vendor)->lockForUpdate()->findOrFail($cycle->id);
             $this->steps->allow($building, self::CYCLE, $locked->status, $status, $reason);
 
             match ($status) {

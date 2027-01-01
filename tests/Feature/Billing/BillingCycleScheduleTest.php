@@ -38,6 +38,7 @@ function scheduledCycle(int $settingId, string $startsOn, string $endsOn, array 
         'reading_period_id' => $periodId,
         'billing_setting_id' => $settingId,
         'billing_mode' => $setting->billing_mode,
+        'vendor_organization_id' => $setting->billing_mode === 'authorized_meter_billing' ? TestRecords::vendorOf($setting->building_id) : null,
         'period_year' => (int) substr($endsOn, 0, 4),
         'period_month' => (int) substr($endsOn, 5, 2),
         'starts_on' => $startsOn,

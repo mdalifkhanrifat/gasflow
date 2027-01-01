@@ -116,6 +116,18 @@ class Meter extends Model
     }
 
     /**
+     * The last reading up to that day that its use is counted from: not one
+     * taken at a supply change, which only splits the use (meter_use_points()).
+     */
+    public function lastCountedReading(string $day): string
+    {
+        return (string) DB::scalar(
+            'select round(coalesce((select reading from meter_use_points(?) where point_on <= ? order by point_on desc limit 1), ?::numeric), 6)',
+            [$this->id, $day, $this->initial_reading],
+        );
+    }
+
+    /**
      * The first reading known after that day, or null.
      */
     public function nextKnownReading(string $day): ?string

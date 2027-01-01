@@ -751,8 +751,17 @@ final class TestRecords
             'starts_on' => $period->starts_on,
             'ends_on' => $period->ends_on,
             'due_on' => now()->parse($period->ends_on)->addDays(15)->toDateString(),
+            'vendor_organization_id' => $mode === 'authorized_meter_billing' ? self::vendorOf($period->building_id) : null,
             ...$overrides,
         ]);
+    }
+
+    /** The building's first gas vendor (a new one from 2026-01-01 when it has none). */
+    public static function vendorOf(int $buildingId): int
+    {
+        $vendorId = fn () => DB::table('building_vendor_assignments')->where('building_id', $buildingId)->orderBy('id')->value('vendor_organization_id');
+
+        return (int) ($vendorId() ?? [self::vendorAssignment($buildingId, '2026-01-01'), $vendorId()][1]);
     }
 
     /**

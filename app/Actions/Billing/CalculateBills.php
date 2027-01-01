@@ -39,7 +39,7 @@ final class CalculateBills
         return DB::transaction(function () use ($building, $period, $vendor): array {
             DB::select('select lock_billing_timeline(?)', [$building->id]);
             $month = $this->month($building, $period, $vendor);
-            if ($building->billingCycles()->ofVendors()->where('starts_on', '<=', $month->endsOn)->where('ends_on', '>=', $month->startsOn)->exists()) {
+            if ($building->billingCycles()->ofVendor($vendor)->where('starts_on', '<=', $month->endsOn)->where('ends_on', '>=', $month->startsOn)->exists()) {
                 $this->refuse('reading_period_id', 'cycle_exists');
             }
             if ($month->bills === []) {
@@ -49,7 +49,7 @@ final class CalculateBills
             $cycle = new BillingCycle;
             $cycle->forceFill([
                 'building_id' => $building->id, 'reading_period_id' => $period->id, 'billing_setting_id' => $month->settingId,
-                'billing_mode' => BillingSetting::VENDOR_BILLING, 'period_year' => $period->ends_on->year, 'period_month' => $period->ends_on->month,
+                'billing_mode' => BillingSetting::VENDOR_BILLING, 'vendor_organization_id' => $vendor->id, 'period_year' => $period->ends_on->year, 'period_month' => $period->ends_on->month,
                 'starts_on' => $month->startsOn, 'ends_on' => $month->endsOn, 'due_on' => $month->dueOn,
             ])->save();
             $cycle->transitionTo('calculating');
@@ -69,7 +69,7 @@ final class CalculateBills
     {
         return DB::transaction(function () use ($building, $cycle, $vendor): array {
             DB::select('select lock_billing_timeline(?)', [$building->id]);
-            $locked = $building->billingCycles()->ofVendors()->lockForUpdate()->findOrFail($cycle->id);
+            $locked = $building->billingCycles()->ofVendor($vendor)->lockForUpdate()->findOrFail($cycle->id);
             if ($locked->status !== 'review') {
                 $this->refuse('cycle', 'cycle_not_in_review');
             }

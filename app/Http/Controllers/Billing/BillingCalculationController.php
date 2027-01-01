@@ -19,7 +19,7 @@ class BillingCalculationController extends Controller
     {
         $record = Building::allowing('manageBilling', $building);
         $vendor = $tenant->organization() ?? throw new AuthorizationException;
-        $outcome = $bills->again($record, $record->billingCycles()->ofVendors()->findOrFail($cycle), $vendor);
+        $outcome = $bills->again($record, $record->billingCycles()->ofVendor($vendor)->findOrFail($cycle), $vendor);
 
         return (new BillingCycleResource($record->billingCycles()->withBills($record, $vendor->id)->findOrFail($cycle)))
             ->additional(['meta' => ['drafted' => $outcome['drafted'], 'voided' => $outcome['voided']]]);
