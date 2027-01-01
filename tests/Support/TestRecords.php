@@ -1316,21 +1316,33 @@ final class TestRecords
 
     /**
      * A draft installation agreement of the building (a new building when
-     * none is given): 12 000 BDT in 12 parts from 2026-01-01, with a fresh
+     * none is given) by its first gas vendor, with the occupant of a new flat
+     * unless given: 12 000 BDT in 12 parts from 2026-01-01, with a fresh
      * agreement number.
      *
      * @param  array<string, mixed>  $overrides
      */
     public static function installationAgreement(?int $buildingId = null, array $overrides = []): int
     {
+        $buildingId ??= self::building();
+        $flatId = $overrides['flat_id'] ?? self::flat($buildingId);
+        $customerId = $overrides['customer_id'] ?? null;
+        if ($customerId === null || ! isset($overrides['flat_id'])) {
+            $occupancyId = self::occupancy($flatId, '2026-01-01', $customerId === null ? [] : ['customer_id' => $customerId]);
+            $customerId = (int) DB::table('flat_occupancies')->where('id', $occupancyId)->value('customer_id');
+        }
+
         return (int) DB::table('installation_agreements')->insertGetId([
-            'building_id' => $buildingId ?? self::building(),
+            'organization_id' => self::vendorOf($buildingId),
+            'building_id' => $buildingId,
             'agreement_no' => 'IA-'.Str::random(10),
             'description' => 'Gas line installation',
             'principal_amount' => 12000,
             'installment_count' => 12,
             'start_date' => '2026-01-01',
             ...$overrides,
+            'flat_id' => $flatId,
+            'customer_id' => $customerId,
         ]);
     }
 
@@ -1352,6 +1364,44 @@ final class TestRecords
             'amount' => 1000,
             ...$overrides,
         ]);
+    }
+
+    /**
+     * The line that bills the installment, on a draft invoice without gas of
+     * its vendor, flat and customer (October 2026, or the month after the
+     * building's last issued one).
+     *
+     * @param  array<string, mixed>  $line
+     * @param  array<string, mixed>  $invoice
+     */
+    public static function installmentLine(int $installmentId, array $line = [], array $invoice = []): int
+    {
+        $part = DB::table('installation_installments as p')->join('installation_agreements as a', 'a.id', '=', 'p.installation_agreement_id')
+            ->where('p.id', $installmentId)->first(['p.amount', 'a.building_id', 'a.flat_id', 'a.customer_id']);
+        $cycle = DB::table('billing_cycles')->where('building_id', $part->building_id)->orderByDesc('id')->first();
+        $cycleId = match (true) {
+            $cycle === null => self::billingCycle(self::approvedReadingPeriod($part->building_id)),
+            in_array($cycle->status, ['draft', 'calculating', 'review'], true) => $cycle->id,
+            default => self::nextBillingCycle($cycle->id),
+        };
+
+        return (int) DB::table('invoice_lines')->insertGetId([
+            'invoice_id' => self::invoice($cycleId, ['flat_id' => $part->flat_id, 'customer_id' => $part->customer_id, 'consumption' => 0, 'current_reading' => 0, ...$invoice]),
+            'line_type' => 'installation_emi', 'description' => 'Installment', 'quantity' => 1, 'unit_rate' => $part->amount, 'line_total' => $part->amount,
+            ...$line,
+        ]);
+    }
+
+    /** Bills a part of an active agreement on an issued invoice of its own; gives that invoice. */
+    public static function billInstallment(int $installmentId): int
+    {
+        $lineId = self::installmentLine($installmentId);
+        $invoiceId = (int) DB::table('invoice_lines')->where('id', $lineId)->value('invoice_id');
+        DB::table('installation_installments')->where('id', $installmentId)->update(['invoice_line_id' => $lineId]);
+        self::moveInvoice($invoiceId, ['approved', 'issued']);
+        DB::table('installation_installments')->where('id', $installmentId)->update(['status' => 'invoiced']);
+
+        return $invoiceId;
     }
 
     /**

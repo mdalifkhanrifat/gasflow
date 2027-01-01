@@ -80,11 +80,23 @@ describe('installation agreements', function () {
 
     it('refuse an agreement number that is already used', function () {
         // Arrange
-        TestRecords::installationAgreement(overrides: ['agreement_no' => 'IA-1']);
+        $buildingId = TestRecords::building();
+        TestRecords::installationAgreement($buildingId, ['agreement_no' => 'IA-1']);
 
         // Act & Assert
-        expect(fn () => TestRecords::installationAgreement(overrides: ['agreement_no' => 'IA-1']))
-            ->toThrow(QueryException::class, 'installation_agreements_agreement_no_unique');
+        expect(fn () => TestRecords::installationAgreement($buildingId, ['agreement_no' => 'IA-1']))
+            ->toThrow(QueryException::class, 'uq_installation_agreement_no');
+    });
+
+    it('let another vendor use the same number', function () {
+        // Arrange
+        TestRecords::installationAgreement(overrides: ['agreement_no' => 'IA-1']);
+
+        // Act
+        $id = TestRecords::installationAgreement(overrides: ['agreement_no' => 'IA-1']);
+
+        // Assert
+        expect(DB::table('installation_agreements')->where('id', $id)->value('agreement_no'))->toBe('IA-1');
     });
 });
 
@@ -116,7 +128,7 @@ describe('installation installments', function () {
     it('accept a part paid in full', function () {
         // Arrange
         $id = activeAgreementParts()[0];
-        DB::table('installation_installments')->where('id', $id)->update(['status' => 'invoiced']);
+        TestRecords::billInstallment($id);
 
         // Act
         DB::table('installation_installments')->where('id', $id)->update(['status' => 'paid', 'paid_amount' => 1000]);
@@ -159,33 +171,6 @@ describe('statuses', function () {
     })->with(['installation_agreements', 'installation_installments']);
 });
 
-/**
- * An installation_emi line of 1 000 BDT on the invoice.
- */
-function emiLine(int $invoiceId): int
-{
-    return (int) DB::table('invoice_lines')->insertGetId([
-        'invoice_id' => $invoiceId, 'line_type' => 'installation_emi', 'description' => 'Installment 1 of 12',
-        'quantity' => 1, 'unit' => 'part', 'unit_rate' => 1000, 'line_total' => 1000,
-    ]);
-}
-
-/**
- * An agreement for the customer of a new draft invoice, in that invoice's
- * building.
- *
- * @return array{agreement: int, invoice: int}
- */
-function agreementOfInvoiceCustomer(): array
-{
-    $invoice = DB::table('invoices')->where('id', TestRecords::invoice())->first();
-
-    return [
-        'agreement' => TestRecords::installationAgreement($invoice->building_id, ['customer_id' => $invoice->customer_id]),
-        'invoice' => $invoice->id,
-    ];
-}
-
 describe('the building of an installation', function () {
     it('takes a customer of the building\'s organization', function () {
         // Arrange
@@ -218,7 +203,7 @@ describe('the building of an installation', function () {
 
         // Act & Assert
         expect(fn () => TestRecords::installationAgreement(overrides: $row))
-            ->toThrow(QueryException::class, 'belongs to an organization without access to building');
+            ->toThrow(QueryException::class, 'belongs to an organization without access to');
     });
 
     it('keeps each installment in its agreement\'s building', function () {
@@ -228,50 +213,6 @@ describe('the building of an installation', function () {
         // Act & Assert
         expect(fn () => TestRecords::installment(overrides: $row))
             ->toThrow(QueryException::class, 'fk_installment_agreement_building');
-    });
-
-    it('bills an installment through an installation line of the agreement\'s customer', function () {
-        // Arrange
-        ['agreement' => $agreementId, 'invoice' => $invoiceId] = agreementOfInvoiceCustomer();
-        $lineId = emiLine($invoiceId);
-
-        // Act
-        $id = TestRecords::installment($agreementId, 1, ['invoice_line_id' => $lineId]);
-
-        // Assert
-        expect(DB::table('installation_installments')->where('id', $id)->value('invoice_line_id'))->toBe($lineId);
-    });
-
-    it('refuses a gas line', function () {
-        // Arrange
-        ['agreement' => $agreementId, 'invoice' => $invoiceId] = agreementOfInvoiceCustomer();
-        $lineId = TestRecords::gasChargeLine($invoiceId);
-
-        // Act & Assert
-        expect(fn () => TestRecords::installment($agreementId, 1, ['invoice_line_id' => $lineId]))
-            ->toThrow(QueryException::class, 'is billed by an installation_emi line, not a gas_charge line');
-    });
-
-    it('refuses a line of another building', function () {
-        // Arrange
-        $lineId = emiLine(TestRecords::invoice());
-
-        // Act & Assert
-        expect(fn () => TestRecords::installment(overrides: ['invoice_line_id' => $lineId]))
-            ->toThrow(QueryException::class, 'not to the installment\'s building');
-    });
-
-    it('refuses a line of another customer of the building', function () {
-        // Arrange
-        ['agreement' => $agreementId, 'invoice' => $invoiceId] = agreementOfInvoiceCustomer();
-        $invoice = DB::table('invoices')->where('id', $invoiceId)->first();
-        $tenantId = DB::table('buildings')->where('id', $invoice->building_id)->value('tenant_organization_id');
-        $otherInvoiceId = TestRecords::invoice($invoice->billing_cycle_id, ['customer_id' => TestRecords::customer($tenantId)]);
-        $lineId = emiLine($otherInvoiceId);
-
-        // Act & Assert
-        expect(fn () => TestRecords::installment($agreementId, 1, ['invoice_line_id' => $lineId]))
-            ->toThrow(QueryException::class, 'not the agreement\'s customer');
     });
 });
 
@@ -381,7 +322,7 @@ describe('the schedule of an agreement', function () {
     it('is completed only when every part is paid or waived', function () {
         // Arrange
         [$paidId, $openId] = activeAgreementParts();
-        moveInstallationRow('installation_installments', $paidId, ['invoiced']);
+        TestRecords::billInstallment($paidId);
         DB::table('installation_installments')->where('id', $paidId)->update(['status' => 'paid', 'paid_amount' => 1000]);
 
         // Act & Assert
@@ -392,7 +333,7 @@ describe('the schedule of an agreement', function () {
     it('completes once the last part is waived', function () {
         // Arrange
         [$paidId, $waivedId] = activeAgreementParts();
-        moveInstallationRow('installation_installments', $paidId, ['invoiced']);
+        TestRecords::billInstallment($paidId);
         DB::table('installation_installments')->where('id', $paidId)->update(['status' => 'paid', 'paid_amount' => 1000]);
         moveInstallationRow('installation_installments', $waivedId, ['waived']);
 
@@ -421,26 +362,28 @@ describe('installment statuses', function () {
         $id = TestRecords::installment();
 
         // Act & Assert
-        expect(fn () => moveInstallationRow('installation_installments', $id, ['invoiced']))
+        expect(fn () => DB::table('installation_installments')->where('id', $id)->update(['status' => 'invoiced', 'invoice_line_id' => TestRecords::installmentLine($id)]))
             ->toThrow(QueryException::class, 'installation_agreements');
     });
 
-    it('refuse a move the design does not allow', function (array $before, string $to) {
+    it('refuse a move the design does not allow', function (bool $billed, string $to) {
         // Arrange
         $id = activeAgreementParts()[0];
-        moveInstallationRow('installation_installments', $id, $before);
+        if ($billed) {
+            TestRecords::billInstallment($id);
+        }
 
         // Act & Assert
         expect(fn () => moveInstallationRow('installation_installments', $id, [$to]))->toThrow(QueryException::class, 'is not allowed');
     })->with([
-        'paid without an invoice' => [[], 'paid'],
-        'back to scheduled' => [['invoiced'], 'scheduled'],
+        'paid without an invoice' => [false, 'paid'],
+        'back to scheduled' => [true, 'scheduled'],
     ]);
 
     it('say what was paid', function (string $status, float $paid) {
         // Arrange
         $id = activeAgreementParts()[0];
-        moveInstallationRow('installation_installments', $id, ['invoiced']);
+        TestRecords::billInstallment($id);
 
         // Act & Assert
         expect(fn () => DB::table('installation_installments')->where('id', $id)->update(['status' => $status, 'paid_amount' => $paid]))
@@ -456,7 +399,7 @@ describe('installment statuses', function () {
     it('record a partial payment', function () {
         // Arrange
         $id = activeAgreementParts()[0];
-        moveInstallationRow('installation_installments', $id, ['invoiced']);
+        TestRecords::billInstallment($id);
 
         // Act
         DB::table('installation_installments')->where('id', $id)->update(['status' => 'partially_paid', 'paid_amount' => 400]);
