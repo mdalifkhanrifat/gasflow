@@ -39,6 +39,9 @@ use App\Http\Controllers\Identity\ActiveSessionCountController;
 use App\Http\Controllers\Identity\CurrentUserController;
 use App\Http\Controllers\Identity\TwoFactorResetController;
 use App\Http\Controllers\Identity\UserDeviceController;
+use App\Http\Controllers\Installations\InstallationAgreementController;
+use App\Http\Controllers\Installations\InstallationAgreementStatusController;
+use App\Http\Controllers\Installations\InstallmentStatusController;
 use App\Http\Controllers\Lifecycle\HiddenRecordRestoreController;
 use App\Http\Controllers\Lifecycle\RecordHistoryController;
 use App\Http\Controllers\Lifecycle\RecycleBinController;
@@ -308,6 +311,20 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::post('buildings/{building}/invoices/{invoice}/credit-notes', [CreditNoteController::class, 'store'])->name('api.buildings.invoices.credit-notes.store');
         Route::get('buildings/{building}/billing-disputes', [BillingDisputeController::class, 'index'])->name('api.buildings.billing-disputes.index');
         Route::post('buildings/{building}/invoices/{invoice}/disputes', [BillingDisputeController::class, 'store'])->name('api.buildings.invoices.disputes.store');
+        // Installation costs paid in installments on those bills (Phase 8E): read as the invoices; drafted with
+        // billing.manage by the vendor that collects them, moved on with the permission of each step.
+        Route::get('buildings/{building}/installation-agreements', [InstallationAgreementController::class, 'index'])->name('api.buildings.installation-agreements.index');
+        Route::post('buildings/{building}/installation-agreements', [InstallationAgreementController::class, 'store'])->name('api.buildings.installation-agreements.store');
+        Route::whereNumber(['agreement', 'installment'])->group(function (): void {
+            Route::get('buildings/{building}/installation-agreements/{agreement}', [InstallationAgreementController::class, 'show'])
+                ->name('api.buildings.installation-agreements.show');
+            Route::put('buildings/{building}/installation-agreements/{agreement}', [InstallationAgreementController::class, 'update'])
+                ->name('api.buildings.installation-agreements.update');
+            Route::put('buildings/{building}/installation-agreements/{agreement}/status', [InstallationAgreementStatusController::class, 'update'])
+                ->name('api.buildings.installation-agreements.status.update');
+            Route::put('buildings/{building}/installation-agreements/{agreement}/installments/{installment}/status', [InstallmentStatusController::class, 'update'])
+                ->name('api.buildings.installation-agreements.installments.status.update');
+        });
         // What back-dated rates change on them (Phase 8C-3): settled with tariff.retro.
         Route::get('buildings/{building}/price-differences', [PriceDifferenceController::class, 'index'])->name('api.buildings.price-differences.index');
         Route::put('buildings/{building}/price-differences', [PriceDifferenceController::class, 'update'])->name('api.buildings.price-differences.update');

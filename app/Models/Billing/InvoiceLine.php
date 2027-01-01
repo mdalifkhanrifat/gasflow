@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * One line of an invoice (V7.62): gas for some days at one rate, a charge, or
- * what a back-dated rate changed on an earlier bill (V7.65).
+ * what a back-dated rate changed on an earlier bill (V7.65), or an installment
+ * of an installation agreement (V7.68).
  * Reached only through its invoice. Written by CalculateBills.
  *
  * @property int $id

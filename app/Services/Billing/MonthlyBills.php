@@ -19,7 +19,10 @@ use stdClass;
  * (billable_meter_use()), its price (used_charge_segments()) and the
  * charges in force on the last day of each bill. Who left before the cycle's
  * last day pays for their gas, but no fixed charge (owner, 2027-01-01). A
- * price difference that waits for the customer's next bill is on it (V7.65).
+ * price difference that waits for the customer's next bill is on it (V7.65),
+ * and so is every installment of the vendor's active agreements with the
+ * customer in the flat that is due by the bill's last day (V7.68), also when
+ * nothing was used.
  *
  * Meters that get no bill are listed with a reason:
  * - building_meter: of the building itself, in no flat;
@@ -186,6 +189,23 @@ final readonly class MonthlyBills
                                       where l.id = d.adjustment_invoice_line_id and i.status <> 'void')
                    order by d.id, own.last_day desc, own.id desc) o
                 join tariff_versions t on t.id = o.tariff_version_id
+              union all
+              select o.id, o.building_vendor_assignment_id, 4, o.due_date::text || '/' || lpad(o.installment_id::text, 19, '0'), 'installation_emi', o.description, 1, null, o.amount, o.amount,
+                     jsonb_build_object('installment_id', o.installment_id, 'agreement_no', o.agreement_no, 'installment_no', o.installment_no,
+                                        'installment_count', o.installment_count, 'due_on', o.due_date),
+                     null, null, null, null, null, null, null
+                from (
+                  -- As a difference, on the bill that ends last; who left owes the later ones directly.
+                  select distinct on (d.id) own.id, own.building_vendor_assignment_id, d.id as installment_id, d.installment_no, d.due_date, d.amount,
+                         a.agreement_no, a.installment_count, left(a.description, 255) as description
+                    from asked
+                    join installation_agreements a on a.building_id = asked.building_id and a.organization_id = asked.vendor_id and a.status = 'active' and not a.is_deleted
+                    join installation_installments d on d.installation_agreement_id = a.id and d.status = 'scheduled' and not d.is_deleted
+                    join sorted s on s.flat_id = a.flat_id and s.customer_id = a.customer_id
+                    join own on own.id = s.id and own.last_day >= d.due_date
+                   where not exists (select 1 from invoice_lines l join invoices i on i.id = l.invoice_id
+                                      where l.id = d.invoice_line_id and i.status <> 'void')
+                   order by d.id, own.last_day desc, own.id desc) o
             )
             select s.id || '/' || coalesce(own.segment_no, 0) as place, s.reason, s.used, s.meter_number, s.meter_factor::numeric(14,6) as meter_factor, s.measurement_unit,
                    s.flat_id, s.flat_code, s.customer_id, s.full_name, s.meter_assignment_id, s.meter_occupancy_assignment_id, s.meter_reading_id,
