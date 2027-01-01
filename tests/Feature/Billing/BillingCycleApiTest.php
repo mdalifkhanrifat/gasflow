@@ -219,6 +219,22 @@ describe('reading the bills', function () {
         ]]);
     })->with('billing layers');
 
+    it('lists every month of the building, the newest first', function (bool $rowLevelSecurity) {
+        // Arrange
+        draftFebruary($this->world);
+        arrange(function () {
+            $marchId = TestRecords::billingCycle(TestRecords::approvedReadingPeriod($this->world->buildingId, 3));
+            TestRecords::invoice($marchId, ['customer_name_snapshot' => 'Of March']);
+        });
+        $this->world->signIn('organization.admin', $this->world->ownerId, $rowLevelSecurity);
+
+        // Act
+        $response = test()->getJson("{$this->world->url}/invoices");
+
+        // Assert
+        $response->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('data.0.customer', 'Of March')->assertJsonPath('data.0.starts_on', '2026-03-01');
+    })->with('billing layers');
+
     it('hides another vendor\'s invoices', function (bool $rowLevelSecurity) {
         // Arrange
         $cycleId = draftFebruary($this->world);
@@ -232,6 +248,7 @@ describe('reading the bills', function () {
 
         // Act & Assert
         test()->getJson("{$this->world->url}/invoices/{$publicId}")->assertNotFound();
+        test()->getJson("{$this->world->url}/invoices")->assertOk()->assertJsonCount(0, 'data');
         expect(test()->getJson("{$this->url}/{$cycleId}/invoices")->json('data') ?? [])->toBe([]);
     })->with('billing layers');
 

@@ -10,30 +10,36 @@ use App\Models\Billing\Invoice;
 use App\Models\Buildings\Building;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Gate;
 
 /**
- * The invoices of a billing cycle, and one with its lines (billing.view):
- * every vendor's for the building's owner, a vendor's own for itself.
+ * The invoices of a building, newest month first, or of one billing cycle,
+ * and one with its lines (billing.view): every vendor's for the building's
+ * owner, a vendor's own for itself. meta.decides: whether the user voids it.
  */
 class InvoiceController extends Controller
 {
     public function __construct(private readonly TenantContext $tenant) {}
 
-    public function index(InvoiceTableRequest $request, string $building, int $cycle): AnonymousResourceCollection
+    public function index(InvoiceTableRequest $request, string $building, ?int $cycle = null): AnonymousResourceCollection
     {
         $record = Building::allowing('viewBilling', $building);
-        $found = $record->billingCycles()->live()->where('billing_mode', BillingSetting::VENDOR_BILLING)->findOrFail($cycle);
+        $invoices = Invoice::query()->readableIn($record, $this->tenant->organization()?->id)->with('cycle');
+        if ($cycle !== null) {
+            $invoices->where('billing_cycle_id', $record->billingCycles()->live()->where('billing_mode', BillingSetting::VENDOR_BILLING)->findOrFail($cycle)->id);
+        } elseif (! $request->filled('sort')) {
+            $invoices->orderByDesc('billing_cycle_id');
+        }
 
-        return InvoiceResource::collection($request->paginate(
-            $found->invoices()->getQuery()->readableIn($record, $this->tenant->organization()?->id),
-        ));
+        return InvoiceResource::collection($request->paginate($invoices));
     }
 
     public function show(string $building, string $invoice): InvoiceResource
     {
         $record = Building::allowing('viewBilling', $building);
 
-        return new InvoiceResource(Invoice::query()->readableIn($record, $this->tenant->organization()?->id)
-            ->where('public_id', $invoice)->with('lines')->firstOrFail());
+        return (new InvoiceResource(Invoice::query()->readableIn($record, $this->tenant->organization()?->id)
+            ->where('public_id', $invoice)->with(['cycle', 'lines'])->firstOrFail()))
+            ->additional(['meta' => ['decides' => Gate::allows('decideBilling', $record)]]);
     }
 }

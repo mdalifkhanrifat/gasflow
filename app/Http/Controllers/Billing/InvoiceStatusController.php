@@ -24,6 +24,6 @@ class InvoiceStatusController extends Controller
             ->where('gas_vendor_organization_id', $tenant->organization()?->id)->where('public_id', $invoice)->firstOrFail();
         $bills->voidInvoice($record, $found, $request->reason());
 
-        return new InvoiceResource($found->refresh()->load('lines'));
+        return new InvoiceResource($found->refresh()->load(['cycle', 'lines']));
     }
 }

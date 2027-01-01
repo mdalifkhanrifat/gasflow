@@ -283,6 +283,7 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         // by the gas vendor that bills them, moved on with the permission of each move.
         Route::get('buildings/{building}/billing-cycles', [BillingCycleController::class, 'index'])->name('api.buildings.billing-cycles.index');
         Route::post('buildings/{building}/billing-cycles', [BillingCycleController::class, 'store'])->name('api.buildings.billing-cycles.store');
+        Route::get('buildings/{building}/invoices', [InvoiceController::class, 'index'])->name('api.buildings.invoices.index');
         Route::get('buildings/{building}/invoices/{invoice}', [InvoiceController::class, 'show'])->name('api.buildings.invoices.show');
         Route::put('buildings/{building}/invoices/{invoice}/status', [InvoiceStatusController::class, 'update'])->name('api.buildings.invoices.status.update');
         Route::whereNumber(['cycle', 'period'])->group(function (): void {

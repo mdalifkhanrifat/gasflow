@@ -9,6 +9,7 @@ use App\Services\Billing\Bill;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
@@ -28,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property string $customer_name_snapshot
  * @property string $flat_code_snapshot
  * @property string|null $meter_number_snapshot
+ * @property BillingCycle $cycle
  * @property string $unit_snapshot
  * @property string|null $previous_reading
  * @property string|null $current_reading
@@ -64,6 +66,12 @@ class Invoice extends Model
         $query->live()->where('building_id', $building->id)->where('billing_mode', BillingSetting::VENDOR_BILLING)
             ->when($building->tenant_organization_id !== $organizationId,
                 fn (Builder $own) => $own->where('gas_vendor_organization_id', $organizationId));
+    }
+
+    /** @return BelongsTo<BillingCycle, $this> */
+    public function cycle(): BelongsTo
+    {
+        return $this->belongsTo(BillingCycle::class, 'billing_cycle_id');
     }
 
     /** @return HasMany<InvoiceLine, $this> */

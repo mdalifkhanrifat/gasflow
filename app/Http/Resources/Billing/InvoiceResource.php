@@ -7,7 +7,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * An invoice as the API shows it, with its lines when they are loaded.
+ * An invoice as the API shows it, with the days of its cycle, and its lines
+ * when they are loaded.
  *
  * @mixin Invoice
  */
@@ -21,6 +22,8 @@ class InvoiceResource extends JsonResource
         return [
             'id' => $this->public_id,
             'billing_cycle_id' => $this->billing_cycle_id,
+            'starts_on' => $this->cycle->starts_on->toDateString(),
+            'ends_on' => $this->cycle->ends_on->toDateString(),
             'invoice_no' => $this->invoice_no,
             'vendor' => $this->gas_vendor_name_snapshot,
             'customer' => $this->customer_name_snapshot,

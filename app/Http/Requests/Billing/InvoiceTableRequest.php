@@ -5,8 +5,8 @@ namespace App\Http\Requests\Billing;
 use App\Http\Requests\TableRequest;
 
 /**
- * The invoices of a billing cycle (billing.view there, checked by the
- * controller), by flat; found by number, customer, flat or meter.
+ * The invoices of a building or a billing cycle (billing.view there, checked
+ * by the controller), by flat; found by number, customer, flat or meter.
  */
 class InvoiceTableRequest extends TableRequest
 {

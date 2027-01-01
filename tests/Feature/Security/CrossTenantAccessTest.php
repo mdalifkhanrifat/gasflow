@@ -179,6 +179,7 @@ const REVIEWED_API_ROUTES = [
     'PUT api/v1/buildings/{building}/billing-cycles/{cycle}/status' => 'billing.manage and the permission of the move, where bills are written; a cycle of it and the own invoices (BillStepsApiTest)',
     'PUT api/v1/buildings/{building}/invoices/{invoice}/status' => 'billing.manage and invoice.void, by the vendor that billed it (BillStepsApiTest)',
     'GET|HEAD api/v1/buildings/{building}/billing-cycles/{cycle}/invoices' => 'billing.view in that building, by its owner or a vendor of it, which finds its own invoices only (BillingCycleApiTest)',
+    'GET|HEAD api/v1/buildings/{building}/invoices' => 'billing.view in that building, by its owner or a vendor of it, which finds its own invoices only (BillingCycleApiTest)',
     'GET|HEAD api/v1/buildings/{building}/invoices/{invoice}' => 'billing.view in that building, by its owner or the vendor that billed it (BillingCycleApiTest)',
     'GET|HEAD api/v1/buildings/{building}/reading-periods/{period}/bill-preview' => 'billing.manage where bills are written; a period of it (BillPreviewTest)',
     'GET|HEAD api/v1/buildings/{building}/reading-periods' => 'reading.view in that building, owned or granted (ReadingPeriodApiTest)',
