@@ -6,8 +6,8 @@ use App\Models\Billing\BillingCycle;
 use App\Models\Billing\Invoice;
 use App\Models\Buildings\Building;
 use App\Models\Organizations\Organization;
+use App\Services\Billing\BillingSteps;
 use App\Services\Lifecycle\LifecycleWrite;
-use App\Services\Lifecycle\StatusRegistry;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +27,7 @@ final class MoveBills
 
     private const string INVOICE = 'invoices';
 
-    public function __construct(private readonly StatusRegistry $statuses) {}
+    public function __construct(private readonly BillingSteps $steps) {}
 
     /**
      * @throws ValidationException when the cycle may not move there, or the reason is missing
@@ -37,7 +37,7 @@ final class MoveBills
         DB::transaction(function () use ($building, $cycle, $vendor, $status, $reason): void {
             DB::select('select lock_billing_timeline(?)', [$building->id]);
             $locked = $building->billingCycles()->ofVendors()->lockForUpdate()->findOrFail($cycle->id);
-            $this->allow($building, self::CYCLE, $locked->status, $status, $reason);
+            $this->steps->allow($building, self::CYCLE, $locked->status, $status, $reason);
 
             match ($status) {
                 'approved' => $this->approve($building, $locked, $vendor),
@@ -57,7 +57,7 @@ final class MoveBills
         DB::transaction(function () use ($building, $invoice, $reason): void {
             DB::select('select lock_billing_timeline(?)', [$building->id]);
             $locked = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
-            $this->allow($building, self::INVOICE, $locked->status, 'void', $reason);
+            $this->steps->allow($building, self::INVOICE, $locked->status, 'void', $reason);
             $locked->transitionTo('void', $reason);
         });
     }
@@ -66,7 +66,7 @@ final class MoveBills
     {
         Gate::authorize('invoice.approve', $building);
         if ($this->standing($cycle, $vendor)->doesntExist()) {
-            $this->refuse('status', 'cycle_empty');
+            $this->steps->refuse('status', 'cycle_empty');
         }
         $this->standing($cycle, $vendor)->where('status', 'draft')->update(['status' => 'approved']);
     }
@@ -79,7 +79,7 @@ final class MoveBills
         $today = now($building->timezone)->toDateString();
         $dueAt = Carbon::parse(max($cycle->due_on->toDateString(), $today), $building->timezone)->endOfDay()->startOfSecond()->utc();
         if ($this->standing($cycle, $vendor)->where('status', 'approved')->update(['status' => 'issued', 'due_at' => $dueAt]) === 0) {
-            $this->refuse('status', 'cycle_empty');
+            $this->steps->refuse('status', 'cycle_empty');
         }
     }
 
@@ -93,24 +93,5 @@ final class MoveBills
     private function standing(BillingCycle $cycle, Organization $vendor): HasMany
     {
         return $cycle->invoices()->where('gas_vendor_organization_id', $vendor->id)->where('status', '<>', 'void');
-    }
-
-    private function allow(Building $building, string $entity, string $from, string $to, ?string $reason): void
-    {
-        if (! $this->statuses->canTransition($entity, $from, $to)) {
-            $this->refuse('status', 'move_refused');
-        }
-        $permission = $this->statuses->permissionFor($entity, $from, $to);
-        if ($permission !== null) {
-            Gate::authorize($permission, $building);
-        }
-        if ($reason === null && $this->statuses->requiresReason($entity, $from, $to)) {
-            $this->refuse('reason', 'reason_needed');
-        }
-    }
-
-    private function refuse(string $field, string $message): never
-    {
-        throw ValidationException::withMessages([$field => __("billing.{$message}")]);
     }
 }

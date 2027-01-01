@@ -36,9 +36,10 @@ const METERING_TRANSITION_PERMISSIONS = [
 /** Those of gas supply receipts, given in V7.58. */
 const GAS_SUPPLY_TRANSITION_PERMISSIONS = ['gas_supply.verify', 'gas_supply.cancel'];
 
-/** Those of billing given so far (V7.61, V7.62); the rest come with their part of Phase 8. */
+/** Those of billing given so far (V7.61, V7.62, V7.64); the rest come with their part of Phase 8. */
 const BILLING_TRANSITION_PERMISSIONS = [
     'tariff.approve', 'billing_cycle.approve', 'billing_cycle.cancel', 'billing_cycle.lock', 'invoice.approve', 'invoice.issue', 'invoice.void',
+    'credit_note.approve', 'credit_note.void',
 ];
 
 /**

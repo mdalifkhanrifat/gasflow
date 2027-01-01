@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Actions\Billing;
+
+use App\Models\Billing\CreditNote;
+use App\Models\Billing\Invoice;
+use App\Models\Buildings\Building;
+use App\Services\Billing\BillingSteps;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Takes money off an issued invoice (owner, 2027-01-01): a credit note is
+ * written with its reason (billing.manage) and counts once it is approved
+ * (credit_note.approve), never for more than is still due. An approved one is
+ * voided with a reason. The invoice itself stays as it was issued.
+ */
+final class ManageCreditNotes
+{
+    private const array CREDITABLE = ['issued', 'partially_paid', 'paid', 'overdue'];
+
+    public function __construct(private readonly BillingSteps $steps) {}
+
+    /**
+     * @param  numeric-string  $amount
+     *
+     * @throws ValidationException when the invoice is not issued, or less is due
+     */
+    public function raise(Building $building, Invoice $invoice, string $amount, string $reason): CreditNote
+    {
+        return DB::transaction(function () use ($building, $invoice, $amount, $reason): CreditNote {
+            $locked = $this->lock($building, $invoice->id);
+            $this->check($locked, $amount, 'amount');
+
+            $note = new CreditNote;
+            $note->forceFill([
+                'invoice_id' => $locked->id, 'amount' => $amount, 'reason' => $reason,
+                // Its invoice's number is unique, and locked here.
+                'credit_note_no' => $locked->invoice_no.'/C'.($locked->creditNotes()->count() + 1),
+            ])->save();
+
+            return $note->refresh();
+        });
+    }
+
+    /**
+     * @throws ValidationException when it may not move there, or more would be credited than is due
+     */
+    public function move(Building $building, CreditNote $note, string $status, ?string $reason): void
+    {
+        DB::transaction(function () use ($building, $note, $status, $reason): void {
+            $invoice = $this->lock($building, $note->invoice_id);
+            $locked = $invoice->creditNotes()->lockForUpdate()->findOrFail($note->id);
+            $this->steps->allow($building, 'credit_notes', $locked->status, $status, $reason);
+            if ($status === 'approved') {
+                $this->check($invoice, $locked->amount, 'status');
+            }
+            $locked->transitionTo($status, $reason);
+        });
+    }
+
+    private function lock(Building $building, int $invoiceId): Invoice
+    {
+        return Invoice::query()->where('building_id', $building->id)->lockForUpdate()->findOrFail($invoiceId);
+    }
+
+    /** @param  numeric-string  $amount */
+    private function check(Invoice $invoice, string $amount, string $field): void
+    {
+        if (! in_array($invoice->status, self::CREDITABLE, true)) {
+            $this->steps->refuse($field, 'not_issued');
+        }
+        $due = $invoice->balance()['due'];
+        if (bccomp($amount, $due, 2) > 0) {
+            $this->steps->refuse($field, 'credit_above_due', ['due' => $due]);
+        }
+    }
+}

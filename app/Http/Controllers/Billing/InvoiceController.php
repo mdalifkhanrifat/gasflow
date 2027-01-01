@@ -14,8 +14,9 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * The invoices of a building, newest month first, or of one billing cycle,
- * and one with its lines (billing.view): every vendor's for the building's
- * owner, a vendor's own for itself. meta.decides: whether the user voids it.
+ * and one with its lines, credit notes and disputes (billing.view): every
+ * vendor's for the building's owner, a vendor's own for itself. Whether the
+ * user writes the last two is meta.manages, voids and approves meta.decides.
  */
 class InvoiceController extends Controller
 {
@@ -39,7 +40,7 @@ class InvoiceController extends Controller
         $record = Building::allowing('viewBilling', $building);
 
         return (new InvoiceResource(Invoice::query()->readableIn($record, $this->tenant->organization()?->id)
-            ->where('public_id', $invoice)->with(['cycle', 'lines'])->firstOrFail()))
-            ->additional(['meta' => ['decides' => Gate::allows('decideBilling', $record)]]);
+            ->where('public_id', $invoice)->with(['cycle', 'lines', 'creditNotes' => ['author', 'approver'], 'disputes.author'])->firstOrFail()))
+            ->additional(['meta' => ['manages' => Gate::allows('manageBilling', $record), 'decides' => Gate::allows('decideBilling', $record)]]);
     }
 }

@@ -7,8 +7,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * An invoice as the API shows it, with the days of its cycle, and its lines
- * when they are loaded.
+ * An invoice as the API shows it, with the days of its cycle. One alone also
+ * has its lines, credit notes, disputes and what is still due.
  *
  * @mixin Invoice
  */
@@ -19,6 +19,8 @@ class InvoiceResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $balance = $this->relationLoaded('creditNotes') ? $this->balance() : null;
+
         return [
             'id' => $this->public_id,
             'billing_cycle_id' => $this->billing_cycle_id,
@@ -39,6 +41,10 @@ class InvoiceResource extends JsonResource
             'issued_at' => $this->issued_at?->toIso8601String(),
             'due_at' => $this->due_at?->toIso8601String(),
             'lines' => InvoiceLineResource::collection($this->whenLoaded('lines')),
+            'credited' => $this->when($balance !== null, fn () => $balance['credited'] ?? null),
+            'due' => $this->when($balance !== null, fn () => $balance['due'] ?? null),
+            'credit_notes' => CreditNoteResource::collection($this->whenLoaded('creditNotes')),
+            'disputes' => DisputeResource::collection($this->whenLoaded('disputes')),
         ];
     }
 }

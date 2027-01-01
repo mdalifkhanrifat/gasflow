@@ -21,7 +21,7 @@ describe('lifecycle registration', function () {
             ->toBe($expected);
     })->with([
         ['credit_notes', ['billing', 'financial', 'protected', 'forbidden', true, 'pending_approval']],
-        ['billing_disputes', ['billing', 'workflow', 'protected', 'forbidden', false, 'open']],
+        ['billing_disputes', ['billing', 'workflow', 'protected', 'forbidden', true, 'open']],
     ]);
 
     it('can never delete or hide a row', function (string $table, Closure $create) {
@@ -125,7 +125,7 @@ describe('billing disputes', function () {
 
     it('refuse a customer other than the invoice\'s (D46)', function () {
         // Arrange
-        $invoiceId = TestRecords::invoice();
+        $invoiceId = TestRecords::issuedInvoice();
         $tenantId = DB::table('invoices')->join('buildings', 'buildings.id', '=', 'invoices.building_id')
             ->where('invoices.id', $invoiceId)->value('buildings.tenant_organization_id');
         $row = ['customer_id' => TestRecords::customer($tenantId)];
@@ -144,12 +144,12 @@ describe('billing disputes', function () {
             ->toThrow(QueryException::class, 'billing_disputes_dispute_no_unique');
     });
 
-    it('may go from open straight to a final status, as their path is not enforced', function (string $status) {
+    it('may go from open straight to their end, with an answer', function (string $status) {
         // Arrange
         $id = TestRecords::billingDispute();
 
         // Act
-        DB::table('billing_disputes')->where('id', $id)->update(['status' => $status]);
+        DB::table('billing_disputes')->where('id', $id)->update(['status' => $status, 'resolution' => 'The meter was read again.']);
 
         // Assert
         expect(DB::table('billing_disputes')->where('id', $id)->value('status'))->toBe($status);

@@ -914,13 +914,13 @@ final class TestRecords
 
     /**
      * An open dispute of the invoice's customer about the invoice (a new
-     * draft invoice when none is given).
+     * issued invoice when none is given).
      *
      * @param  array<string, mixed>  $overrides
      */
     public static function billingDispute(?int $invoiceId = null, array $overrides = []): int
     {
-        $invoice = DB::table('invoices')->where('id', $invoiceId ?? self::invoice())->first(['id', 'building_id', 'customer_id']);
+        $invoice = DB::table('invoices')->where('id', $invoiceId ?? self::issuedInvoice())->first(['id', 'building_id', 'customer_id']);
 
         return (int) DB::table('billing_disputes')->insertGetId([
             'building_id' => $invoice->building_id,

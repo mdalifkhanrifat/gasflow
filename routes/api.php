@@ -4,8 +4,12 @@ use App\Http\Controllers\Authorization\RoleController;
 use App\Http\Controllers\Billing\BillingCalculationController;
 use App\Http\Controllers\Billing\BillingCycleController;
 use App\Http\Controllers\Billing\BillingCycleStatusController;
+use App\Http\Controllers\Billing\BillingDisputeController;
+use App\Http\Controllers\Billing\BillingDisputeStatusController;
 use App\Http\Controllers\Billing\BillingSettingController;
 use App\Http\Controllers\Billing\BillPreviewController;
+use App\Http\Controllers\Billing\CreditNoteController;
+use App\Http\Controllers\Billing\CreditNoteStatusController;
 use App\Http\Controllers\Billing\InvoiceController;
 use App\Http\Controllers\Billing\InvoiceStatusController;
 use App\Http\Controllers\Buildings\BuildingController;
@@ -286,6 +290,17 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::get('buildings/{building}/invoices', [InvoiceController::class, 'index'])->name('api.buildings.invoices.index');
         Route::get('buildings/{building}/invoices/{invoice}', [InvoiceController::class, 'show'])->name('api.buildings.invoices.show');
         Route::put('buildings/{building}/invoices/{invoice}/status', [InvoiceStatusController::class, 'update'])->name('api.buildings.invoices.status.update');
+        // Corrections of issued invoices (Phase 8C): read as the invoices; written by the vendor that billed them.
+        Route::get('buildings/{building}/credit-notes', [CreditNoteController::class, 'index'])->name('api.buildings.credit-notes.index');
+        Route::post('buildings/{building}/invoices/{invoice}/credit-notes', [CreditNoteController::class, 'store'])->name('api.buildings.invoices.credit-notes.store');
+        Route::get('buildings/{building}/billing-disputes', [BillingDisputeController::class, 'index'])->name('api.buildings.billing-disputes.index');
+        Route::post('buildings/{building}/invoices/{invoice}/disputes', [BillingDisputeController::class, 'store'])->name('api.buildings.invoices.disputes.store');
+        Route::whereNumber(['note', 'dispute'])->group(function (): void {
+            Route::put('buildings/{building}/credit-notes/{note}/status', [CreditNoteStatusController::class, 'update'])
+                ->name('api.buildings.credit-notes.status.update');
+            Route::put('buildings/{building}/billing-disputes/{dispute}/status', [BillingDisputeStatusController::class, 'update'])
+                ->name('api.buildings.billing-disputes.status.update');
+        });
         Route::whereNumber(['cycle', 'period'])->group(function (): void {
             Route::get('buildings/{building}/reading-periods/{period}/bill-preview', [BillPreviewController::class, 'show'])
                 ->name('api.buildings.reading-periods.bill-preview.show');

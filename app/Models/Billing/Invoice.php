@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The bill of one customer for one meter in a billing cycle (V7.62). Names,
@@ -22,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $public_id
  * @property int $billing_cycle_id
+ * @property int $customer_id
  * @property int|null $meter_occupancy_assignment_id whom the meter was billed to
  * @property int $segment_no more than one only when several vendors supplied the days
  * @property string $invoice_no
@@ -68,6 +70,18 @@ class Invoice extends Model
                 fn (Builder $own) => $own->where('gas_vendor_organization_id', $organizationId));
     }
 
+    /**
+     * Those the organization bills in the building: what it may change.
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function billedBy(Builder $query, Building $building, ?int $organizationId): void
+    {
+        $query->live()->where('building_id', $building->id)->where('billing_mode', BillingSetting::VENDOR_BILLING)
+            ->where('gas_vendor_organization_id', $organizationId);
+    }
+
     /** @return BelongsTo<BillingCycle, $this> */
     public function cycle(): BelongsTo
     {
@@ -78,6 +92,31 @@ class Invoice extends Model
     public function lines(): HasMany
     {
         return $this->hasMany(InvoiceLine::class)->where('is_deleted', false)->orderBy('id');
+    }
+
+    /** @return HasMany<CreditNote, $this> */
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(CreditNote::class)->orderBy('id');
+    }
+
+    /** @return HasMany<BillingDispute, $this> */
+    public function disputes(): HasMany
+    {
+        return $this->hasMany(BillingDispute::class)->orderBy('id');
+    }
+
+    /**
+     * What approved credit notes and payments leave of it.
+     *
+     * @return array{credited: numeric-string, due: numeric-string}
+     */
+    public function balance(): array
+    {
+        /** @var object{credited: numeric-string, due: numeric-string} $balance */
+        $balance = DB::selectOne('select credited, due from invoice_balance(?)', [$this->id]);
+
+        return ['credited' => $balance->credited, 'due' => $balance->due];
     }
 
     /** The place it takes in its cycle, as Bill::place(). */
