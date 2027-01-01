@@ -118,6 +118,26 @@ describe('a month\'s bill', function () {
         $response->assertJsonPath('data.bills.0.total', $total);
     })->with(['due on the last day' => ['2026-02-15', '633.33'], 'the next one due later that month' => ['2026-01-20', '633.33']]);
 
+    it('has, after another vendor took over, the parts due by then on the earlier vendor\'s bill only', function (string $vendor, string $total, bool $rowLevelSecurity) {
+        // Arrange: a part is due on 10 February, another vendor supplies from the 15th at 40
+        $flat = $this->world->flat('A-1');
+        ($this->agree)($flat);
+        $nextId = TestRecords::organization();
+        DB::table('tariff_versions')->where('building_id', $this->world->buildingId)->update(['effective_to' => '2026-02-14']);
+        DB::table('building_vendor_assignments')->where('id', $this->world->assignmentId)->update(['valid_to' => '2026-02-14', 'status' => 'ended']);
+        TestRecords::accessGrant($this->world->buildingId, $nextId, ['access_role' => 'gas_vendor']);
+        $rateId = TestRecords::tariffVersion(TestRecords::vendorAssignment($this->world->buildingId, '2026-02-15', ['vendor_organization_id' => $nextId]), '2026-02-15', ['tariff_code' => 'GAS', 'rate' => 40]);
+        DB::table('tariff_versions')->where('id', $rateId)->update(['status' => 'approved']);
+        $periodId = $this->world->february([[$flat, 20]]);
+        $this->world->signIn('organization.admin', $vendor === 'earlier' ? $this->world->vendorId : $nextId, $rowLevelSecurity);
+
+        // Act
+        $response = ($this->preview)($periodId);
+
+        // Assert
+        $response->assertJsonPath('data.bills.0.total', $total);
+    })->with(['the earlier' => ['earlier', '633.33'], 'the next' => ['next', '400.00']])->with('installment layers');
+
     it('leaves a percentage charge on the gas alone', function () {
         // Arrange
         $flat = $this->world->flat('A-1');
