@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Authorization\RoleController;
+use App\Http\Controllers\Billing\BillingSettingController;
 use App\Http\Controllers\Buildings\BuildingController;
 use App\Http\Controllers\Buildings\BuildingStatusController;
 use App\Http\Controllers\Buildings\FlatController;
@@ -75,6 +76,11 @@ use App\Http\Controllers\Subscriptions\SaasInvoiceController;
 use App\Http\Controllers\Subscriptions\SubscriptionController;
 use App\Http\Controllers\Supply\SupplyReceiptController;
 use App\Http\Controllers\Supply\SupplyReceiptStatusController;
+use App\Http\Controllers\Tariffs\ChargeRuleController;
+use App\Http\Controllers\Tariffs\ChargeRuleEndController;
+use App\Http\Controllers\Tariffs\ChargeRuleStatusController;
+use App\Http\Controllers\Tariffs\TariffController;
+use App\Http\Controllers\Tariffs\TariffStatusController;
 use App\Http\Controllers\Tenancy\AccessGrantController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
 use App\Http\Controllers\Tenancy\BuildingMembershipController;
@@ -249,6 +255,22 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
                 ->name('api.buildings.gas-supply-receipts.update');
             Route::put('buildings/{building}/gas-supply-receipts/{receipt}/status', [SupplyReceiptStatusController::class, 'update'])
                 ->name('api.buildings.gas-supply-receipts.status.update');
+        });
+        // What gas costs in a building and how often it is billed (Phase 8A): tariff.view there; drafted with
+        // tariff.manage by the gas vendor that bills it, approved and scheduled with tariff.approve.
+        Route::get('buildings/{building}/tariffs', [TariffController::class, 'index'])->name('api.buildings.tariffs.index');
+        Route::post('buildings/{building}/tariffs', [TariffController::class, 'store'])->name('api.buildings.tariffs.store');
+        Route::get('buildings/{building}/charge-rules', [ChargeRuleController::class, 'index'])->name('api.buildings.charge-rules.index');
+        Route::post('buildings/{building}/charge-rules', [ChargeRuleController::class, 'store'])->name('api.buildings.charge-rules.store');
+        Route::get('buildings/{building}/billing-settings', [BillingSettingController::class, 'index'])->name('api.buildings.billing-settings.index');
+        Route::post('buildings/{building}/billing-settings', [BillingSettingController::class, 'store'])->name('api.buildings.billing-settings.store');
+        Route::whereNumber(['tariff', 'charge', 'setting'])->group(function (): void {
+            Route::put('buildings/{building}/tariffs/{tariff}', [TariffController::class, 'update'])->name('api.buildings.tariffs.update');
+            Route::put('buildings/{building}/tariffs/{tariff}/status', [TariffStatusController::class, 'update'])->name('api.buildings.tariffs.status.update');
+            Route::put('buildings/{building}/charge-rules/{charge}', [ChargeRuleController::class, 'update'])->name('api.buildings.charge-rules.update');
+            Route::put('buildings/{building}/charge-rules/{charge}/status', [ChargeRuleStatusController::class, 'update'])->name('api.buildings.charge-rules.status.update');
+            Route::put('buildings/{building}/charge-rules/{charge}/last-day', [ChargeRuleEndController::class, 'update'])->name('api.buildings.charge-rules.last-day.update');
+            Route::delete('buildings/{building}/billing-settings/{setting}', [BillingSettingController::class, 'destroy'])->name('api.buildings.billing-settings.destroy');
         });
         // The reading periods of a building (D80-7E): reading.view there; written with reading_period.manage, where meters are.
         Route::get('buildings/{building}/reading-periods', [ReadingPeriodController::class, 'index'])->name('api.buildings.reading-periods.index');

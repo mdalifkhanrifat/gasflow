@@ -2,6 +2,7 @@
 
 namespace App\Policies\Buildings;
 
+use App\Models\Billing\BillingSetting;
 use App\Models\Buildings\Building;
 use App\Models\User;
 use App\Services\Authorization\Permissions;
@@ -272,6 +273,39 @@ final class BuildingPolicy
     }
 
     /**
+     * Its gas rates, charges and billing schedule: tariff.view there, for its
+     * owner and the organizations that supply or supplied it (V7.61). The
+     * lists show the owner every vendor's, a vendor only its own.
+     */
+    public function viewTariffs(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && $user->can('tariff.view', $building)
+            && Building::query()->accessibleBy($organization->id)->whereKey($building->id)->exists()
+            && ($building->tenant_organization_id === $organization->id
+                || $building->vendorAssignments()->live()->where('vendor_organization_id', $organization->id)
+                    ->whereIn('status', ['active', 'ended'])->exists());
+    }
+
+    /**
+     * Drafted by the gas vendor that bills it, while its plan has module.billing.
+     */
+    public function manageTariffs(User $user, Building $building): bool
+    {
+        return $this->billsAsVendor($user, $building, 'tariff.manage');
+    }
+
+    /**
+     * Decided there: charges ended, and the billing schedule, which has no draft.
+     */
+    public function decideTariffs(User $user, Building $building): bool
+    {
+        return $this->billsAsVendor($user, $building, 'tariff.approve');
+    }
+
+    /**
      * Its pipeline zones and setup tasks: setup.view there.
      */
     public function viewSetup(User $user, Building $building): bool
@@ -295,6 +329,17 @@ final class BuildingPolicy
             && $user->can('setup.manage', $building)
             && $this->entitlements->allows('module.system_setup', $building)
             && (bool) DB::scalar("select organization_holds_building_access(?, ?, '{building_manager}')", [$organization->id, $building->id]);
+    }
+
+    private function billsAsVendor(User $user, Building $building, string $permission): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && $user->can($permission, $building)
+            && $this->entitlements->allows('module.billing', $building)
+            && Building::query()->accessibleBy($organization->id)->whereKey($building->id)->exists()
+            && (bool) DB::scalar('select organization_collects_billing(?, ?, ?)', [$organization->id, $building->id, BillingSetting::VENDOR_BILLING]);
     }
 
     private function decidesReadings(User $user, Building $building, string $permission): bool

@@ -2,12 +2,15 @@
 
 namespace App\Models\Buildings;
 
+use App\Models\Billing\BillingSetting;
 use App\Models\Concerns\HasLifecycle;
 use App\Models\Concerns\HasPublicId;
 use App\Models\Metering\Meter;
 use App\Models\Metering\ReadingPeriod;
 use App\Models\Organizations\Organization;
 use App\Models\Supply\GasSupplyReceipt;
+use App\Models\Tariffs\ChargeRule;
+use App\Models\Tariffs\TariffVersion;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -98,6 +101,24 @@ class Building extends Model
     public function gasSupplyReceipts(): HasMany
     {
         return $this->hasMany(GasSupplyReceipt::class);
+    }
+
+    /** @return HasMany<TariffVersion, $this> */
+    public function tariffVersions(): HasMany
+    {
+        return $this->hasMany(TariffVersion::class);
+    }
+
+    /** @return HasMany<ChargeRule, $this> */
+    public function chargeRules(): HasMany
+    {
+        return $this->hasMany(ChargeRule::class);
+    }
+
+    /** @return HasMany<BillingSetting, $this> */
+    public function billingSettings(): HasMany
+    {
+        return $this->hasMany(BillingSetting::class);
     }
 
     /**
