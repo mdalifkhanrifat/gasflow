@@ -4,7 +4,7 @@ import { useLocale } from '@/composables/useLocale';
 import type { Building } from '../buildings/buildings';
 
 // The top of the billing pages of a building: which building, and its months,
-// its bills and their corrections as tabs (links, so the URL keeps the view).
+// its bills, their corrections and installments as tabs (links, so the URL keeps the view).
 defineProps<{
     building: string;
     record?: Building;
@@ -13,7 +13,8 @@ defineProps<{
         | 'invoices'
         | 'price_differences'
         | 'credit_notes'
-        | 'objections';
+        | 'objections'
+        | 'installments';
 }>();
 const { t } = useLocale();
 const pages = [
@@ -22,6 +23,7 @@ const pages = [
     ['price_differences', 'building-price-differences'],
     ['credit_notes', 'building-credit-notes'],
     ['objections', 'building-disputes'],
+    ['installments', 'building-installations'],
 ] as const;
 </script>
 

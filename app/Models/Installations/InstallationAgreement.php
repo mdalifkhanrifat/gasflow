@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What a customer pays a gas vendor for the installation in a flat, in equal
@@ -33,7 +34,8 @@ use Illuminate\Support\Carbon;
  * @property string $status draft / active / completed / defaulted / cancelled (status_definitions)
  * @property Carbon|null $approved_at filled in by the database, as approved_by
  * @property Carbon|null $created_at
- * @property string|null $billed_amount with amounts(), as the next two
+ * @property string|null $vendor_name with amounts(), as the next three
+ * @property string|null $billed_amount
  * @property string|null $scheduled_amount
  * @property string|null $waived_amount
  * @property Flat|null $flat
@@ -75,14 +77,16 @@ class InstallationAgreement extends Model
     }
 
     /**
-     * With what is on issued bills, still to be billed and waived.
+     * With its vendor's name and what is on issued bills, still to be billed
+     * and waived.
      *
      * @param  Builder<static>  $query
      */
     #[Scope]
     protected function amounts(Builder $query): void
     {
-        $query->withSum(['installments as billed_amount' => fn (Builder $part) => $part->whereNotIn('status', ['scheduled', 'waived'])], 'amount')
+        $query->addSelect(['installation_agreements.*', DB::raw('(select v.name from gas_vendor_directory() v where v.id = installation_agreements.organization_id) as vendor_name')])
+            ->withSum(['installments as billed_amount' => fn (Builder $part) => $part->whereNotIn('status', ['scheduled', 'waived'])], 'amount')
             ->withSum(['installments as scheduled_amount' => fn (Builder $part) => $part->where('status', 'scheduled')], 'amount')
             ->withSum(['installments as waived_amount' => fn (Builder $part) => $part->where('status', 'waived')], 'amount');
     }

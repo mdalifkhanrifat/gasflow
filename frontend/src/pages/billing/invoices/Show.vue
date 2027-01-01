@@ -15,7 +15,13 @@ import AppShell from '@/layouts/AppShell.vue';
 import ServiceNotice from '@/pages/errors/ServiceNotice.vue';
 import { dayIn } from '../../meters/meters';
 import { usePricedBuilding } from '../../tariffs/tariffs';
-import { amountUsed, dayRange, type Invoice, invoicesUrl } from '../billing';
+import {
+    amountUsed,
+    dayRange,
+    type Invoice,
+    type InvoiceLine,
+    invoicesUrl,
+} from '../billing';
 import Corrections from './Corrections.vue';
 
 // One bill with its lines, as it is printed (billing.view). Whoever decides
@@ -134,6 +140,14 @@ const reading = computed(() =>
           ]
         : [],
 );
+const installmentText = (
+    part: NonNullable<InvoiceLine['installment']>,
+): string =>
+    t('installation.line')
+        .replace('{no}', formatNumber(part.no, locale.value))
+        .replace('{of}', formatNumber(part.of, locale.value))
+        .replace('{day}', formatDate(part.due_on, locale.value, true))
+        .replace('{agreement}', part.agreement_no);
 const columns = computed(() => [
     { label: t('invoice.charge') },
     { label: t('invoice.quantity'), align: 'end' as const },
@@ -300,7 +314,7 @@ async function startVoid(): Promise<void> {
                             :rows="bill.lines ?? []"
                             :row-key="
                                 (line) =>
-                                    `${line.description} ${line.from} ${line.corrects?.invoice_no}`
+                                    `${line.description} ${line.from} ${line.corrects?.invoice_no} ${line.installment?.agreement_no} ${line.installment?.no}`
                             "
                         >
                             <template #default="{ row: line }">
@@ -330,6 +344,13 @@ async function startVoid(): Promise<void> {
                                                         locale,
                                                     ),
                                                 )
+                                        }}</span
+                                    >
+                                    <span
+                                        v-else-if="line.installment"
+                                        class="block text-xs font-normal wrap-anywhere text-ink-muted"
+                                        >{{
+                                            installmentText(line.installment)
                                         }}</span
                                     >
                                 </th>

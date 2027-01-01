@@ -224,7 +224,13 @@ export const navigation = [
                 permission: ['billing.view'],
                 needsOrganization: true,
             },
-            { label: 'navigation.installations', icon: Hammer },
+            {
+                label: 'navigation.installations',
+                icon: Hammer,
+                route: 'installations',
+                permission: ['billing.view'],
+                needsOrganization: true,
+            },
         ],
     },
     {

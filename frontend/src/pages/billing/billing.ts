@@ -43,6 +43,13 @@ export interface InvoiceLine {
     total: string;
     // What a back-dated rate changed on this earlier bill.
     corrects?: { invoice_no: string; starts_on: string; ends_on: string };
+    // A monthly part of an installation agreement.
+    installment?: {
+        agreement_no: string;
+        no: number;
+        of: number;
+        due_on: string;
+    };
 }
 
 export interface Invoice extends Measured {

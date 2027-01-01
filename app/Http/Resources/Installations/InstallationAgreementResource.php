@@ -26,6 +26,7 @@ class InstallationAgreementResource extends JsonResource
             'id' => $this->id,
             'agreement_no' => $this->agreement_no,
             'description' => $this->description,
+            'vendor' => $this->vendor_name,
             'flat' => ['id' => $this->flat_id, 'code' => $this->flat?->code],
             'customer' => $this->customer_name_snapshot,
             'principal_amount' => $this->principal_amount,

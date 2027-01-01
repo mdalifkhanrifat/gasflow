@@ -267,6 +267,21 @@ describe('the list', function () {
         'other vendor' => ['organization.admin', 'other vendor', 0, true],
     ])->with('agreement layers');
 
+    it('names the vendor to the owner', function (bool $rowLevelSecurity) {
+        // Arrange
+        $this->world->signIn('organization.admin', $this->world->vendorId);
+        ($this->agreement)();
+        DB::statement('RESET ROLE');
+        $name = DB::table('organizations')->where('id', $this->world->vendorId)->value('name');
+        $this->world->signIn('organization.admin', $this->world->ownerId, $rowLevelSecurity);
+
+        // Act
+        $response = $this->getJson($this->url);
+
+        // Assert
+        $response->assertOk()->assertJsonPath('data.0.vendor', $name);
+    })->with('agreement layers');
+
     it('finds one by its customer', function (string $search, int $rows) {
         // Arrange
         $this->world->signIn('organization.admin', $this->world->vendorId);

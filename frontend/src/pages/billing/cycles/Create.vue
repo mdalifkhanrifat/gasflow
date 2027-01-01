@@ -104,6 +104,12 @@ const differenceOn = (lines: readonly InvoiceLine[]): number =>
         (sum, line) => sum + (line.corrects ? Number(line.total) : 0),
         0,
     );
+// What its installments add.
+const installmentsOn = (lines: readonly InvoiceLine[]): number =>
+    lines.reduce(
+        (sum, line) => sum + (line.installment ? Number(line.total) : 0),
+        0,
+    );
 const figures = computed(() =>
     preview.value
         ? [
@@ -296,6 +302,20 @@ async function make(): Promise<void> {
                                             '{amount}',
                                             money(
                                                 String(differenceOn(row.lines)),
+                                            ),
+                                        )
+                                    }}</span
+                                >
+                                <span
+                                    v-if="installmentsOn(row.lines)"
+                                    class="block text-xs text-ink-muted"
+                                    >{{
+                                        t('installation.in_bill').replace(
+                                            '{amount}',
+                                            money(
+                                                String(
+                                                    installmentsOn(row.lines),
+                                                ),
                                             ),
                                         )
                                     }}</span

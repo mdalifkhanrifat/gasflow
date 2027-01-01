@@ -1345,7 +1345,10 @@ holds its forms. `credit-notes/` and `disputes/` list them for a building
 `/billing/disputes`), each row opening its bill. `price-differences/` is what
 back-dated rates change on issued bills, applied or waived there;
 `priceDifferences.ts` holds its calls, and `pages/tariffs/Rates.vue` asks the
-same before a rate is approved.
+same before a rate is approved. `installations/` (Phase 8E,
+`/buildings/:building/installation-agreements`, menu `/billing/installations`)
+lists what customers pay in installments; `AgreementSheet.vue` shows one with
+its parts and starts it, `installations.ts` holds the calls and the forms.
 
 `pages/supply/Changes.vue` (Phase 8D, `/buildings/:building/supply-changes`,
 menu `/supply-changes`) lists when a building got other gas; `ChangeSheet.vue`

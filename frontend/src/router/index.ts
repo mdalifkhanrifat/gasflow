@@ -560,6 +560,16 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/installation-agreements',
+            name: 'building-installations',
+            component: () => import('@/pages/billing/installations/Index.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'installations',
+                permission: ['billing.view'],
+            },
+        },
+        {
             // The menu's entries, as for readings.
             path: '/billing/cycles',
             name: 'billing-cycles',
@@ -602,6 +612,22 @@ const router = createRouter({
                 return building.value
                     ? {
                           name: 'building-disputes',
+                          params: { building: building.value.id },
+                          query: to.query,
+                      }
+                    : { name: 'buildings' };
+            },
+        },
+        {
+            path: '/billing/installations',
+            name: 'installations',
+            component: () => import('@/pages/billing/installations/Index.vue'),
+            meta: { permission: ['billing.view'], feature: 'module.billing' },
+            beforeEnter: (to) => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-installations',
                           params: { building: building.value.id },
                           query: to.query,
                       }
