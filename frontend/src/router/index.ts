@@ -274,6 +274,52 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/tariffs',
+            name: 'building-tariffs',
+            component: () => import('@/pages/tariffs/Rates.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'tariffs',
+                permission: ['tariff.view'],
+            },
+        },
+        {
+            path: '/buildings/:building/charges',
+            name: 'building-charges',
+            component: () => import('@/pages/tariffs/Charges.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'tariffs',
+                permission: ['tariff.view'],
+            },
+        },
+        {
+            path: '/buildings/:building/billing-schedule',
+            name: 'building-billing-schedule',
+            component: () => import('@/pages/tariffs/BillingSchedule.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'tariffs',
+                permission: ['tariff.view'],
+            },
+        },
+        {
+            // The menu's entry, as for readings.
+            path: '/tariffs',
+            name: 'tariffs',
+            component: () => import('@/pages/tariffs/Rates.vue'),
+            meta: { permission: ['tariff.view'] },
+            beforeEnter: () => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-tariffs',
+                          params: { building: building.value.id },
+                      }
+                    : { name: 'buildings' };
+            },
+        },
+        {
             path: '/buildings/:building/gas-supply',
             name: 'building-gas-supply',
             component: () => import('@/pages/supply/Index.vue'),

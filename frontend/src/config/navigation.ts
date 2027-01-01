@@ -186,7 +186,13 @@ export const navigation = [
                 permission: ['gas_supply.view'],
                 needsOrganization: true,
             },
-            { label: 'navigation.tariffs', icon: Tag },
+            {
+                label: 'navigation.tariffs',
+                icon: Tag,
+                route: 'tariffs',
+                permission: ['tariff.view'],
+                needsOrganization: true,
+            },
             {
                 label: 'navigation.cycles',
                 icon: CalendarRange,

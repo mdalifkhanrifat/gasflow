@@ -1322,6 +1322,13 @@ enters one (`meta.manages`) and shows what was paid only with
 `meta.shows_costs`; `ReceiptSheet.vue` records and verifies one, and
 `supplyForms.ts` holds the forms.
 
+`/tariffs` and `/buildings/:building/{tariffs,charges,billing-schedule}`
+(`pages/tariffs/`, Phase 8A) keep what a building's gas costs: `Rates.vue` and
+`Charges.vue` share `PriceList.vue` (draft, approve, withdraw),
+`BillingSchedule.vue` lists how often it is billed. `PriceIntro.vue` is the
+tabs on top, `PriceSheet.vue` the details with their buttons, `tariffForms.ts`
+the forms and `tariffs.ts` the types.
+
 A flat's row opens its occupancy (`Occupancy.vue`,
 `/buildings/:building/flats/:flat/occupancy`, Phase 6E): who lived there,
 newest first, with the days it stood empty (`meta.vacancies`) above the list;
