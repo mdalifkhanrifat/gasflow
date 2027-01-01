@@ -1134,7 +1134,7 @@ final class TestRecords
         $id = self::refund($paymentId, ['amount' => $amount]);
         DB::table('refunds')->where('id', $id)->update(['status' => 'approved']);
         DB::table('refunds')->where('id', $id)->update(['status' => 'processing']);
-        DB::table('refunds')->where('id', $id)->update(['status' => 'completed', 'processed_at' => now()]);
+        DB::table('refunds')->where('id', $id)->update(['status' => 'completed', 'processed_at' => now(), 'method' => 'cash']);
 
         return $id;
     }

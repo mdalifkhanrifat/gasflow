@@ -9,7 +9,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * A payment as the API shows it, with what is on bills and what is left as
- * an advance; one alone also has the bills. Load it with names().
+ * an advance; one alone also has the bills and refunds. Load it with names().
  *
  * @mixin Payment
  */
@@ -37,11 +37,12 @@ class PaymentResource extends JsonResource
             'notes' => $this->notes,
             'status' => $this->status,
             'allocated' => $allocated,
-            'unallocated' => $this->status === 'succeeded' ? bcsub($this->amount, $allocated, 2) : '0.00',
+            'unallocated' => $this->status === 'succeeded' ? $this->unallocated_amount : '0.00',
             'allocations' => $this->whenLoaded('allocations', fn () => $this->allocations->map(fn (PaymentAllocation $share): array => [
                 'invoice' => ['id' => $share->invoice->public_id, 'invoice_no' => $share->invoice->invoice_no],
                 'amount' => $share->amount, 'status' => $share->status,
             ])->all()),
+            'refunds' => RefundResource::collection($this->whenLoaded('refunds')),
         ];
     }
 }

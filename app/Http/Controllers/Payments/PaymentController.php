@@ -34,7 +34,7 @@ class PaymentController extends Controller
     public function show(string $building, string $payment, TenantContext $tenant): PaymentResource
     {
         $record = Building::allowing('viewBilling', $building);
-        $found = Payment::query()->readableIn($record, $tenant->organization()?->id)->names()->with(['receiver', 'allocations.invoice'])
+        $found = Payment::query()->readableIn($record, $tenant->organization()?->id)->names()->with(['receiver', 'allocations.invoice', 'refunds' => ['author', 'approver']])
             ->where('public_id', $payment)->firstOrFail();
 
         return (new PaymentResource($found))->additional(['meta' => $this->may($record)]);

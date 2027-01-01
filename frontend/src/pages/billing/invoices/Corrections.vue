@@ -40,11 +40,15 @@ const notes = computed(() => props.invoice.credit_notes ?? []);
 const disputes = computed(() => props.invoice.disputes ?? []);
 const money = (value: string): string =>
     formatMoney(Number(value), locale.value, props.invoice.currency);
+// What other credit notes left of it, paid or not.
+const most = computed(
+    () => Number(props.invoice.due ?? 0) + Number(props.invoice.paid ?? 0),
+);
 const creditable = computed(
     () =>
         props.manages &&
         props.invoice.status !== 'written_off' &&
-        Number(props.invoice.due ?? 0) > 0,
+        most.value > 0,
 );
 const isOpen = (dispute: Dispute): boolean =>
     ['open', 'investigating'].includes(dispute.status);
@@ -111,7 +115,7 @@ const investigate = (dispute: Dispute): Promise<void> =>
                                 t,
                                 building,
                                 invoice.id,
-                                money(invoice.due ?? '0'),
+                                money(String(most)),
                             ),
                         )
                     "

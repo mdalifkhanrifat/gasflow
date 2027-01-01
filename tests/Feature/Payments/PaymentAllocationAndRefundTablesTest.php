@@ -19,7 +19,7 @@ use Tests\Support\TestRecords;
 function moveRefund(int $id, array $statuses): void
 {
     foreach ($statuses as $status) {
-        DB::table('refunds')->where('id', $id)->update(['status' => $status, ...($status === 'completed' ? ['processed_at' => now()] : [])]);
+        DB::table('refunds')->where('id', $id)->update(['status' => $status, ...($status === 'completed' ? ['processed_at' => now(), 'method' => 'cash'] : [])]);
     }
 }
 
@@ -175,13 +175,14 @@ describe('refunds', function () {
             ->toThrow(QueryException::class, 'ck_refunds_amount');
     })->with([0, -100]);
 
-    it('refuse a number that is already used', function () {
+    it('refuse a number that its payment has already', function () {
         // Arrange
-        TestRecords::refund(overrides: ['refund_no' => 'RF-2026-0001']);
+        $paymentId = TestRecords::payment(overrides: ['status' => 'succeeded', 'received_at' => now()]);
+        TestRecords::refund($paymentId, ['refund_no' => 'RF-2026-0001', 'amount' => 1]);
 
         // Act & Assert
-        expect(fn () => TestRecords::refund(overrides: ['refund_no' => 'RF-2026-0001']))
-            ->toThrow(QueryException::class, 'refunds_refund_no_unique');
+        expect(fn () => TestRecords::refund($paymentId, ['refund_no' => 'RF-2026-0001', 'amount' => 1]))
+            ->toThrow(QueryException::class, 'uq_refund_no');
     });
 
     it('cannot be raised as already approved', function () {

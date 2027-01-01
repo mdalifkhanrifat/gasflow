@@ -16,6 +16,9 @@ final class InvoiceSettlement
 {
     public function settle(Invoice $invoice, ?string $reason = null): void
     {
+        if ($invoice->status === 'written_off') {
+            return;
+        }
         ['paid' => $paid, 'due' => $due] = $invoice->balance();
         $status = match (true) {
             // Also when a credit note took it all: nothing is due.

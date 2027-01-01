@@ -549,6 +549,16 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/refunds',
+            name: 'building-refunds',
+            component: () => import('@/pages/billing/refunds/Index.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'payments',
+                permission: ['billing.view'],
+            },
+        },
+        {
             path: '/buildings/:building/customers/:customer/account',
             name: 'building-customer-account',
             component: () => import('@/pages/billing/accounts/Show.vue'),

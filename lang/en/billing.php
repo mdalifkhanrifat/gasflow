@@ -2,18 +2,20 @@
 
 return [
 
+    'advance_not_used' => 'Nothing is left of this payment, or the customer has no bill that is due.',
     'agreement_fixed' => 'Only a draft agreement is changed.',
     'agreement_no_taken' => 'Your organization has an agreement with this number already.',
     'allocated_above_payment' => 'More is put on bills than was received.',
     'answer_needed' => 'Write the answer given to the customer.',
     'bill_not_open' => 'Nothing is due on this bill of the customer.',
+    'bill_written_off' => 'The bill was written off; nothing on it changes any more.',
     'blocker_billing_off' => 'Billing of this building is switched off on those days.',
     'blocker_no_schedule' => 'This building has no billing schedule for those days; set one first.',
     'blocker_not_supplied' => 'Your organization did not supply this building on those days.',
     'blocker_other_days' => 'The reading period and the billing schedule do not have the same days.',
     'blocker_period_not_approved' => 'The readings are not approved yet.',
     'calculated_again' => 'Calculated again',
-    'credit_above_due' => 'Only :due is still due on this invoice.',
+    'credit_above_due' => 'At most :due can be taken off this invoice.',
     'customer_left' => 'The customer no longer lives in this flat on the first due day.',
     'customer_without_bill' => 'Your organization has billed no such customer in this building.',
     'cycle_empty' => 'No bill of this month stands; calculate it again first.',
@@ -32,6 +34,7 @@ return [
     'not_supplying' => 'Your organization no longer supplies this building.',
     'nothing_to_bill' => 'No meter has anything to bill in this period.',
     'payment_above_due' => 'Only :due is still due on this bill.',
+    'payment_has_refund' => 'Money of this payment was asked or given back; reject that refund first.',
     'payment_repeated' => 'The same amount from this customer on the same day is recorded already (:payment). Record it again only if it is another payment.',
     'rate_lowered' => 'The gas rate of those days was lowered',
     'rates_changed' => 'The gas rate changed since these bills were calculated; calculate them again first.',
@@ -40,5 +43,7 @@ return [
     'received_in_future' => 'That day has not come yet.',
     'reference_needed' => 'Give the transaction number of the bank or wallet.',
     'reference_used' => 'This transaction number is on payment :payment already.',
+    'refund_above_advance' => 'Only :left of this payment is neither on a bill nor asked back.',
+    'refund_before_payment' => 'The payment was received after that day.',
 
 ];

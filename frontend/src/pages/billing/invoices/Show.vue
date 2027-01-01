@@ -86,6 +86,7 @@ const taken = computed(() =>
         [
             ['invoice.credited', bill.value?.credited],
             ['account.paid', bill.value?.paid],
+            ['invoice.written_off', bill.value?.written_off],
         ] as const
     ).filter(([, amount]) => Number(amount ?? 0) > 0),
 );
@@ -187,17 +188,20 @@ const columns = computed(() => [
 
 const print = (): void => window.print();
 
-async function startVoid(): Promise<void> {
+async function startEnd(status: 'void' | 'written_off'): Promise<void> {
     reasonForm.value = {
-        label: t('invoice.void'),
-        description: t('invoice.void_hint'),
+        label: t(status === 'void' ? 'invoice.void' : 'invoice.write_off'),
+        description:
+            status === 'void'
+                ? t('invoice.void_hint')
+                : t('invoice.write_off_hint').replace(
+                      '{amount}',
+                      money(bill.value?.due ?? '0'),
+                  ),
         fields: [{ name: 'reason', label: t('meters.reason') }],
         save: async (values) => {
-            const answer = (await writeJson(`${url}/status`, {
-                ...values,
-                status: 'void',
-            })) as { data: Invoice };
-            bill.value = answer.data;
+            await writeJson(`${url}/status`, { ...values, status });
+            await refresh();
         },
     };
     await nextTick();
@@ -263,9 +267,17 @@ async function startVoid(): Promise<void> {
                         v-if="voidable"
                         type="button"
                         class="ui-button"
-                        @click="startVoid"
+                        @click="startEnd('void')"
                     >
                         {{ t('invoice.void') }}
+                    </button>
+                    <button
+                        v-if="decides && issued && Number(bill.due ?? 0) > 0"
+                        type="button"
+                        class="ui-button"
+                        @click="startEnd('written_off')"
+                    >
+                        {{ t('invoice.write_off') }}
                     </button>
                     <button
                         type="button"

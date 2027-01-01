@@ -30,6 +30,7 @@ export interface Payment {
     status: string;
     allocated: string;
     unallocated: string;
+    refunds?: Refund[];
     allocations?: {
         invoice: { id: string; invoice_no: string };
         amount: string;
@@ -37,8 +38,29 @@ export interface Payment {
     }[];
 }
 
+// Money of a payment given back (Phase 9D): asked for, approved, given. In the
+// list of a building it names its payment.
+export interface Refund {
+    id: number;
+    refund_no: string;
+    payment?: { id: string; payment_no: string; customer: string | null };
+    amount: string;
+    reason: string;
+    status: string;
+    created_by: { id: string; name: string } | null;
+    created_at: string;
+    approved_by: { id: string; name: string } | null;
+    approved_at: string | null;
+    method: string | null;
+    reference: string | null;
+    given_at: string | null;
+}
+
 export const paymentsUrl = (building: string): string =>
     `${buildingsUrl}/${building}/payments`;
+
+export const refundsUrl = (building: string): string =>
+    `${buildingsUrl}/${building}/refunds`;
 
 // The names of the payment methods; the code until they are read.
 export function usePaymentMethods() {
@@ -257,6 +279,95 @@ export function reverseForm(
                 { ...values, status: 'reversed' },
             )) as { data: Payment };
             reversed(answer.data);
+        },
+    };
+}
+
+export function refundForm(
+    t: ReturnType<typeof useLocale>['t'],
+    building: string,
+    payment: Payment,
+    left: string,
+): RecordCreateDefinition {
+    return {
+        label: t('refund.ask'),
+        description: t('refund.ask_hint'),
+        fields: [
+            {
+                name: 'amount',
+                label: t('credit.amount'),
+                hint: t('refund.left').replace('{amount}', left),
+                type: 'number',
+                min: 0.01,
+                step: 0.01,
+                defaultValue: payment.unallocated,
+            },
+            { name: 'reason', label: t('meters.reason'), long: 500 },
+        ],
+        save: async (values) => {
+            await writeJson(
+                `${paymentsUrl(building)}/${payment.id}/refunds`,
+                values,
+                'POST',
+            );
+        },
+    };
+}
+
+export function rejectRefundForm(
+    t: ReturnType<typeof useLocale>['t'],
+    building: string,
+    refund: Refund,
+): RecordCreateDefinition {
+    return {
+        label: t('refund.reject'),
+        description: `${refund.refund_no}. ${t('refund.reject_hint')}`,
+        fields: [{ name: 'reason', label: t('meters.reason'), long: 500 }],
+        save: async (values) => {
+            await writeJson(`${refundsUrl(building)}/${refund.id}/status`, {
+                ...values,
+                status: 'rejected',
+            });
+        },
+    };
+}
+
+// How an approved refund was given to the customer.
+export function giveRefundForm(
+    t: ReturnType<typeof useLocale>['t'],
+    building: string,
+    refund: Refund,
+    today: string,
+    methods: readonly { value: string; label: string }[],
+): RecordCreateDefinition {
+    return {
+        label: t('refund.give'),
+        description: `${refund.refund_no}. ${t('refund.give_hint')}`,
+        fields: [
+            {
+                name: 'given_on',
+                label: t('refund.day'),
+                type: 'date',
+                defaultValue: today,
+            },
+            {
+                name: 'method',
+                label: t('payment.method'),
+                defaultValue: 'cash',
+                options: methods,
+            },
+            {
+                name: 'reference',
+                label: t('payment.reference'),
+                hint: t('payment.reference_hint'),
+                optional: true,
+            },
+        ],
+        save: async (values) => {
+            await writeJson(`${refundsUrl(building)}/${refund.id}/status`, {
+                ...values,
+                status: 'completed',
+            });
         },
     };
 }

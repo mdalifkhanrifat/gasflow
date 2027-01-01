@@ -20,6 +20,7 @@ import {
     reverseForm,
     usePaymentMethods,
 } from './payments';
+import Refunds from './Refunds.vue';
 
 // The receipt of one payment, as it is printed (billing.view), with the bills
 // it settled. Whoever decides (meta.decides) takes it back.
@@ -30,6 +31,7 @@ const { methodName } = usePaymentMethods();
 const dialog = useTemplateRef('dialog');
 const form = ref<RecordCreateDefinition>();
 const receipt = ref<Payment>();
+const manages = ref(false);
 const decides = ref(false);
 const state = ref<'loading' | 'error' | 'missing' | 'ready'>('loading');
 const { record } = usePricedBuilding(
@@ -37,14 +39,19 @@ const { record } = usePricedBuilding(
     () => receipt.value?.payment_no ?? t('payment.receipt'),
 );
 
+async function read(): Promise<void> {
+    const answer = (await readJson(
+        `${paymentsUrl(props.building)}/${props.payment}`,
+    )) as { data: Payment; meta: { manages: boolean; decides: boolean } };
+    receipt.value = answer.data;
+    manages.value = answer.meta.manages;
+    decides.value = answer.meta.decides;
+}
+
 async function load(): Promise<void> {
     state.value = 'loading';
     try {
-        const answer = (await readJson(
-            `${paymentsUrl(props.building)}/${props.payment}`,
-        )) as { data: Payment; meta: { decides: boolean } };
-        receipt.value = answer.data;
-        decides.value = answer.meta.decides;
+        await read();
         state.value = 'ready';
     } catch (error) {
         state.value =
@@ -54,6 +61,22 @@ async function load(): Promise<void> {
     }
 }
 void load();
+
+// After its advance moved; the receipt stays on the page meanwhile.
+async function refresh(): Promise<void> {
+    try {
+        await read();
+    } catch {
+        notify(t('module.load_failed'), 'danger');
+    }
+}
+
+// Money asked back is no advance any more, unless it was refused.
+const refunded = computed(() =>
+    (receipt.value?.refunds ?? []).filter(
+        ({ status }) => status !== 'rejected',
+    ),
+);
 
 const money = (value: string): string =>
     formatMoney(Number(value), locale.value, receipt.value?.currency);
@@ -99,7 +122,7 @@ async function startReverse(): Promise<void> {
         t,
         props.building,
         receipt.value,
-        (payment) => (receipt.value = payment),
+        () => void refresh(),
     );
     await nextTick();
     await dialog.value?.open();
@@ -149,7 +172,11 @@ async function startReverse(): Promise<void> {
                         {{ t('account.title') }}
                     </RouterLink>
                     <button
-                        v-if="decides && receipt.status === 'succeeded'"
+                        v-if="
+                            decides &&
+                            receipt.status === 'succeeded' &&
+                            !refunded.length
+                        "
                         type="button"
                         class="ui-button"
                         @click="startReverse"
@@ -254,6 +281,23 @@ async function startReverse(): Promise<void> {
                         <dd class="tabular-nums">{{ money(share.amount) }}</dd>
                     </div>
                     <div
+                        v-for="refund in refunded"
+                        :key="refund.id"
+                        class="flex justify-between gap-3"
+                    >
+                        <dt class="flex min-w-0 flex-wrap items-center gap-2">
+                            {{ t('refund.line') }}
+                            <StatusBadge
+                                entity="refunds"
+                                :value="refund.status"
+                                compact
+                            />
+                        </dt>
+                        <dd class="tabular-nums">
+                            {{ money(refund.amount) }}
+                        </dd>
+                    </div>
+                    <div
                         v-if="Number(receipt.unallocated) > 0"
                         class="flex justify-between gap-3"
                     >
@@ -278,6 +322,14 @@ async function startReverse(): Promise<void> {
                     {{ receipt.notes }}
                 </p>
             </article>
+            <Refunds
+                :building="building"
+                :payment="receipt"
+                :manages="manages"
+                :decides="decides"
+                :timezone="record?.timezone ?? 'Asia/Dhaka'"
+                @changed="refresh"
+            />
         </div>
         <RecordCreateDialog
             v-if="form"

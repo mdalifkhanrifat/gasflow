@@ -479,7 +479,7 @@ describe('invoice amounts', function () {
 
     it('freeze every column of an approved invoice except its status, due date and issue time', function () {
         // Arrange
-        $mayChange = ['id', 'status', 'due_at', 'issued_at', 'is_active', 'is_deleted', 'deleted_at', 'created_at', 'updated_at',
+        $mayChange = ['id', 'status', 'written_off_at', 'due_at', 'issued_at', 'is_active', 'is_deleted', 'deleted_at', 'created_at', 'updated_at',
             'created_by', 'updated_by', 'created_session_id', 'updated_session_id'];
         $columns = DB::table('information_schema.columns')->where('table_name', 'invoices')->pluck('column_name')->all();
 

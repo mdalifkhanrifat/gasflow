@@ -6,12 +6,10 @@ use App\Models\Billing\Invoice;
 use App\Models\Buildings\Building;
 use App\Models\Organizations\Organization;
 use App\Models\Payments\Payment;
-use App\Models\Payments\PaymentAllocation;
 use App\Models\Payments\PaymentMethod;
 use App\Services\Billing\BillingSteps;
 use App\Services\Billing\InvoiceSettlement;
-use Carbon\CarbonInterface;
-use Illuminate\Support\Carbon;
+use App\Services\Payments\PaymentAllocations;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,9 +25,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class ManagePayments
 {
-    private const array OPEN = ['issued', 'partially_paid', 'overdue'];
-
-    public function __construct(private readonly BillingSteps $steps, private readonly InvoiceSettlement $settlement) {}
+    public function __construct(private readonly BillingSteps $steps, private readonly InvoiceSettlement $settlement, private readonly PaymentAllocations $allocations) {}
 
     /**
      * @param  Received  $received  validated by RecordPaymentRequest
@@ -54,12 +50,11 @@ final class ManagePayments
                 'building_id' => $building->id, 'customer_id' => $received['customer_id'], 'payee_organization_id' => $vendor->id, 'billing_mode' => 'authorized_meter_billing',
                 'payment_no' => $this->nextNumber($building, $vendor, $received['received_on']), 'amount' => $received['amount'], 'currency' => $currency,
                 'method' => $received['method'], 'reference' => $received['reference'], 'notes' => $received['notes'],
-                'status' => 'succeeded', 'received_at' => $this->receivedAt($building, $received['received_on']),
+                'status' => 'succeeded', 'received_at' => $building->momentOn($received['received_on']),
             ])->save();
 
-            $open = $bills->whereIn('status', self::OPEN)->where('currency', $currency)->orderBy('due_at')->orderBy('id')->lockForUpdate()->get();
-            foreach ($this->shares($open, $received) as [$invoice, $amount]) {
-                $this->allocate($payment, $invoice, $amount);
+            foreach ($this->shares($this->allocations->openBills($payment), $received) as [$invoice, $amount]) {
+                $this->allocations->put($payment, $invoice, $amount);
             }
 
             return $payment;
@@ -75,8 +70,14 @@ final class ManagePayments
             DB::select('select lock_billing_timeline(?)', [$building->id]);
             $locked = Payment::query()->lockForUpdate()->findOrFail($payment->id);
             $this->steps->allow($building, 'payments', $locked->status, 'reversed', $reason);
+            if ($locked->refunds()->whereNotIn('status', ['rejected', 'failed'])->exists()) {
+                $this->steps->refuse('status', 'payment_has_refund');
+            }
             foreach ($locked->allocations()->where('status', 'active')->get() as $allocation) {
                 $invoice = Invoice::query()->lockForUpdate()->findOrFail($allocation->invoice_id);
+                if ($invoice->status === 'written_off') {
+                    $this->steps->refuse('status', 'bill_written_off');
+                }
                 $allocation->transitionTo('reversed', $reason);
                 $this->settlement->settle($invoice, $reason);
             }
@@ -84,13 +85,19 @@ final class ManagePayments
         });
     }
 
-    private function allocate(Payment $payment, Invoice $invoice, string $amount): void
+    /**
+     * Puts what is left of a payment on the customer's oldest bills.
+     *
+     * @throws ValidationException when nothing is left, or no bill is due
+     */
+    public function useAdvance(Building $building, Payment $payment): void
     {
-        (new PaymentAllocation)->forceFill([
-            'payment_id' => $payment->id, 'invoice_id' => $invoice->id, 'building_id' => $payment->building_id, 'customer_id' => $payment->customer_id,
-            'billing_mode' => $payment->billing_mode, 'amount' => $amount, 'allocated_by' => auth()->id(),
-        ])->save();
-        $this->settlement->settle($invoice);
+        DB::transaction(function () use ($building, $payment): void {
+            DB::select('select lock_billing_timeline(?)', [$building->id]);
+            if (! $this->allocations->putAdvance(Payment::query()->lockForUpdate()->findOrFail($payment->id))) {
+                $this->steps->refuse('payment', 'advance_not_used');
+            }
+        });
     }
 
     /**
@@ -179,12 +186,6 @@ final class ManagePayments
         if (is_string($same)) {
             $this->steps->refuse('repeated', 'payment_repeated', ['payment' => $same]);
         }
-    }
-
-    /** Now for today, noon in the building for an earlier day. */
-    private function receivedAt(Building $building, string $day): CarbonInterface
-    {
-        return $day === now($building->timezone)->toDateString() ? now()->startOfSecond() : Carbon::parse("{$day} 12:00", $building->timezone)->utc();
     }
 
     /** Building and year, such as PT1/R2027/0001; unique within the vendor, all of whose payments it can see. */

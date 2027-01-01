@@ -6,15 +6,16 @@ use App\Models\Billing\CreditNote;
 use App\Models\Billing\Invoice;
 use App\Models\Buildings\Building;
 use App\Models\Payments\Payment;
+use App\Models\Payments\Refund;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
  * What a customer owes in a building and how it came to that: the issued
- * bills, approved credit notes and received payments that the organization
+ * bills, approved credit notes, received payments, refunds given and write-offs that the organization
  * may read there, with the balance after each. Below zero it is an advance.
  *
- * @phpstan-type Move array{kind: 'invoice'|'credit_note'|'payment', at: string, no: string, id: string, vendor: string|null, amount: numeric-string}
+ * @phpstan-type Move array{kind: 'invoice'|'credit_note'|'payment'|'refund'|'write_off', at: string, no: string, id: string, vendor: string|null, amount: numeric-string}
  * @phpstan-type Entry array{kind: string, at: string, no: string, id: string, vendor: string|null, amount: numeric-string, balance: numeric-string}
  */
 final class CustomerAccount
@@ -22,7 +23,7 @@ final class CustomerAccount
     private const array NOT_BILLED = ['draft', 'approved', 'void'];
 
     /**
-     * @return array{customer: array{id: int, name: string, flat: string|null}, currency: string, billed: numeric-string, credited: numeric-string, paid: numeric-string, balance: numeric-string, entries: list<Entry>}|null null when nothing was billed there
+     * @return array{customer: array{id: int, name: string, flat: string|null}, currency: string, billed: numeric-string, credited: numeric-string, paid: numeric-string, refunded: numeric-string, written_off: numeric-string, balance: numeric-string, entries: list<Entry>}|null null when nothing was billed there
      */
     public function of(Building $building, int $customerId, ?int $organizationId): ?array
     {
@@ -32,16 +33,19 @@ final class CustomerAccount
         if ($latest === null) {
             return null;
         }
-        $payments = Payment::query()->readableIn($building, $organizationId)->where('customer_id', $customerId)->where('status', 'succeeded')->names()->get();
+        $payments = Payment::query()->readableIn($building, $organizationId)->where('customer_id', $customerId)->whereIn('status', ['succeeded', 'refunded'])
+            ->with(['refunds' => fn ($refunds) => $refunds->where('status', 'completed')])->names()->get();
 
         /** @var Collection<int, Move> $moves */
         $moves = $bills->map(fn (Invoice $bill): array => $this->move('invoice', $bill->issued_at, $bill->invoice_no, $bill->public_id, $bill->gas_vendor_name_snapshot, $bill->total))
             ->concat($bills->flatMap(fn (Invoice $bill): Collection => $bill->creditNotes->toBase()->map(fn (CreditNote $note): array => $this->move('credit_note', $note->approved_at, $note->credit_note_no, $bill->public_id, $bill->gas_vendor_name_snapshot, bcmul($note->amount, '-1', 2)))))
             ->concat($payments->toBase()->map(fn (Payment $payment): array => $this->move('payment', $payment->received_at, $payment->payment_no, $payment->public_id, $payment->vendor_name, bcmul($payment->amount, '-1', 2))))
+            ->concat($payments->flatMap(fn (Payment $payment): Collection => $payment->refunds->toBase()->map(fn (Refund $refund): array => $this->move('refund', $refund->processed_at, $refund->refund_no, $payment->public_id, $payment->vendor_name, $refund->amount))))
+            ->concat($bills->where('status', 'written_off')->toBase()->map(fn (Invoice $bill): array => $this->move('write_off', $bill->written_off_at, $bill->invoice_no, $bill->public_id, $bill->gas_vendor_name_snapshot, bcmul($bill->balance()['due'], '-1', 2))))
             ->sortBy('at')->values();
 
         $balance = '0.00';
-        $sums = ['invoice' => '0.00', 'credit_note' => '0.00', 'payment' => '0.00'];
+        $sums = ['invoice' => '0.00', 'credit_note' => '0.00', 'payment' => '0.00', 'refund' => '0.00', 'write_off' => '0.00'];
         $entries = [];
         foreach ($moves as $move) {
             $balance = bcadd($balance, $move['amount'], 2);
@@ -53,12 +57,12 @@ final class CustomerAccount
             'customer' => ['id' => $customerId, 'name' => $latest->customer_name_snapshot, 'flat' => $latest->flat_code_snapshot],
             'currency' => $latest->currency,
             'billed' => $sums['invoice'], 'credited' => bcsub('0', $sums['credit_note'], 2), 'paid' => bcsub('0', $sums['payment'], 2),
-            'balance' => $balance, 'entries' => array_reverse($entries),
+            'refunded' => $sums['refund'], 'written_off' => bcsub('0', $sums['write_off'], 2), 'balance' => $balance, 'entries' => array_reverse($entries),
         ];
     }
 
     /**
-     * @param  'invoice'|'credit_note'|'payment'  $kind
+     * @param  'invoice'|'credit_note'|'payment'|'refund'|'write_off'  $kind
      * @param  numeric-string  $amount
      * @return Move
      */

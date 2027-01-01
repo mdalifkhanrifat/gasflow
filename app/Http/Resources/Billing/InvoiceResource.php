@@ -21,6 +21,8 @@ class InvoiceResource extends JsonResource
     {
         $balance = $this->relationLoaded('creditNotes') ? $this->balance() : null;
 
+        $writtenOff = $this->status === 'written_off';
+
         return [
             'id' => $this->public_id,
             'billing_cycle_id' => $this->billing_cycle_id,
@@ -44,7 +46,8 @@ class InvoiceResource extends JsonResource
             'lines' => InvoiceLineResource::collection($this->whenLoaded('lines')),
             'credited' => $this->when($balance !== null, fn () => $balance['credited'] ?? null),
             'paid' => $this->when($balance !== null, fn () => $balance['paid'] ?? null),
-            'due' => $this->when($balance !== null, fn () => $balance['due'] ?? null),
+            'due' => $this->when($balance !== null, fn () => $writtenOff ? '0.00' : ($balance['due'] ?? null)),
+            'written_off' => $this->when($balance !== null && $writtenOff, fn () => $balance['due'] ?? null),
             'credit_notes' => CreditNoteResource::collection($this->whenLoaded('creditNotes')),
             'disputes' => DisputeResource::collection($this->whenLoaded('disputes')),
         ];

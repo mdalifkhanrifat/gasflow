@@ -7,26 +7,28 @@ use App\Models\Billing\Invoice;
 use App\Models\Buildings\Building;
 use App\Services\Billing\BillingSteps;
 use App\Services\Billing\InvoiceSettlement;
+use App\Services\Payments\PaymentAllocations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Takes money off an issued invoice (owner, 2027-01-01): a credit note is
  * written with its reason (billing.manage) and counts once it is approved
- * (credit_note.approve), never for more than is still due. An approved one is
- * voided with a reason. The invoice itself stays as it was
+ * (credit_note.approve), never for more than the invoice has left after
+ * others. What of it was paid already goes back to its payments as an
+ * advance. An approved one is voided with a reason. The invoice itself stays as it was
  * issued; its status follows what is due (InvoiceSettlement).
  */
 final class ManageCreditNotes
 {
     private const array CREDITABLE = ['issued', 'partially_paid', 'paid', 'overdue'];
 
-    public function __construct(private readonly BillingSteps $steps, private readonly InvoiceSettlement $settlement) {}
+    public function __construct(private readonly BillingSteps $steps, private readonly InvoiceSettlement $settlement, private readonly PaymentAllocations $allocations) {}
 
     /**
      * @param  numeric-string  $amount
      *
-     * @throws ValidationException when the invoice is not issued, or less is due
+     * @throws ValidationException when the invoice is not issued, or has less left
      */
     public function raise(Building $building, Invoice $invoice, string $amount, string $reason): CreditNote
     {
@@ -46,7 +48,7 @@ final class ManageCreditNotes
     }
 
     /**
-     * @throws ValidationException when it may not move there, or more would be credited than is due
+     * @throws ValidationException when it may not move there, or more would be credited than it has left
      */
     public function move(Building $building, CreditNote $note, string $status, ?string $reason): void
     {
@@ -56,6 +58,9 @@ final class ManageCreditNotes
             $this->steps->allow($building, 'credit_notes', $locked->status, $status, $reason);
             if ($status === 'approved') {
                 $this->check($invoice, $locked->amount, 'status');
+                $this->allocations->release($invoice, bcsub($locked->amount, $invoice->balance()['due'], 2), $locked->reason);
+            } elseif ($status === 'void' && $invoice->status === 'written_off') {
+                $this->steps->refuse('status', 'bill_written_off');
             }
             $locked->transitionTo($status, $reason);
             $this->settlement->settle($invoice, $reason);
@@ -75,9 +80,10 @@ final class ManageCreditNotes
         if (! in_array($invoice->status, self::CREDITABLE, true)) {
             $this->steps->refuse($field, 'not_issued');
         }
-        $due = $invoice->balance()['due'];
-        if (bccomp($amount, $due, 2) > 0) {
-            $this->steps->refuse($field, 'credit_above_due', ['due' => $due]);
+        ['due' => $due, 'paid' => $paid] = $invoice->balance();
+        $most = bcadd($due, $paid, 2);
+        if (bccomp($amount, $most, 2) > 0) {
+            $this->steps->refuse($field, 'credit_above_due', ['due' => $most]);
         }
     }
 }

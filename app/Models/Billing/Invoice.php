@@ -45,6 +45,7 @@ use Illuminate\Support\Facades\DB;
  * @property string $status draft / approved / issued / partially_paid / paid / overdue / written_off / void (status_definitions)
  * @property Carbon|null $issued_at
  * @property Carbon|null $due_at
+ * @property Carbon|null $written_off_at
  */
 class Invoice extends Model
 {
@@ -53,7 +54,7 @@ class Invoice extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['issued_at' => 'datetime', 'due_at' => 'datetime'];
+        return ['issued_at' => 'datetime', 'due_at' => 'datetime', 'written_off_at' => 'datetime'];
     }
 
     /**

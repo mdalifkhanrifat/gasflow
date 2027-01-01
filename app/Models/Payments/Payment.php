@@ -38,6 +38,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $customer_name with names(), as the next two
  * @property string|null $vendor_name
  * @property numeric-string|null $allocated_amount
+ * @property numeric-string|null $unallocated_amount neither on bills nor asked back
  * @property User|null $receiver null when the reader may not see them
  */
 class Payment extends Model
@@ -86,6 +87,7 @@ class Payment extends Model
         $query->addSelect(['payments.*', DB::raw('(select v.name from gas_vendor_directory() v where v.id = payments.payee_organization_id) as vendor_name')])
             ->addSelect(['customer_name' => Invoice::query()->select('customer_name_snapshot')->whereColumn('customer_id', 'payments.customer_id')
                 ->whereColumn('building_id', 'payments.building_id')->orderByDesc('id')->limit(1)])
+            ->selectRaw('(select b.unallocated from payment_balance(payments.id) b) as unallocated_amount')
             ->withSum(['allocations as allocated_amount' => fn (Builder $allocation) => $allocation->where('status', 'active')], 'amount');
     }
 
@@ -93,6 +95,12 @@ class Payment extends Model
     public function allocations(): HasMany
     {
         return $this->hasMany(PaymentAllocation::class)->where('is_deleted', false)->orderBy('id');
+    }
+
+    /** @return HasMany<Refund, $this> */
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class)->where('is_deleted', false)->orderBy('id');
     }
 
     /** @return BelongsTo<User, $this> */

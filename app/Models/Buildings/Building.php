@@ -13,6 +13,7 @@ use App\Models\Supply\GasSupplyReceipt;
 use App\Models\Supply\SupplyChange;
 use App\Models\Tariffs\ChargeRule;
 use App\Models\Tariffs\TariffVersion;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -157,6 +158,12 @@ class Building extends Model
         }
 
         return $building;
+    }
+
+    /** When something happened here on that day: now for today, noon for an earlier one. */
+    public function momentOn(string $day): CarbonInterface
+    {
+        return $day === now($this->timezone)->toDateString() ? now()->startOfSecond() : Carbon::parse("{$day} 12:00", $this->timezone)->utc();
     }
 
     /**

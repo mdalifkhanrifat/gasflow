@@ -11,6 +11,7 @@ use App\Models\Installations\Installment;
 use App\Models\Organizations\Organization;
 use App\Services\Billing\BillingSteps;
 use App\Services\Lifecycle\LifecycleWrite;
+use App\Services\Payments\PaymentAllocations;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
@@ -22,11 +23,12 @@ use Illuminate\Validation\ValidationException;
  * Takes the bills of a month on, whole cycles at a time: approved, issued,
  * locked, back to review or cancelled; the vendor's invoices go with their
  * cycle. One invoice alone is only voided, before it is issued (owner,
- * 2027-01-01). Each move asks for its permission (status_transitions). The
+ * 2027-01-01); one issued is written off. Each move asks for its permission (status_transitions). The
  * database holds the steps and checks the bills again on approval (V7.62).
  * The price differences on them go along (V7.65): tied to their line on
  * approval, applied on issue; and so do installments (V7.68), which a void
- * bill leaves free for the next one.
+ * bill leaves free for the next one. Advances of the customers settle the
+ * bills once they are issued, the oldest first (Phase 9D).
  */
 final class MoveBills
 {
@@ -34,7 +36,7 @@ final class MoveBills
 
     private const string INVOICE = 'invoices';
 
-    public function __construct(private readonly BillingSteps $steps) {}
+    public function __construct(private readonly BillingSteps $steps, private readonly PaymentAllocations $allocations) {}
 
     /**
      * @throws ValidationException when the cycle may not move there, or the reason is missing
@@ -53,6 +55,9 @@ final class MoveBills
                 default => null,
             };
             $locked->transitionTo($status, $reason);
+            if ($status === 'issued') {
+                $this->allocations->useAdvances($building, $vendor, array_values($this->standing($locked, $vendor)->get(['customer_id'])->map(fn (Invoice $bill): int => $bill->customer_id)->unique()->all()));
+            }
         });
     }
 
@@ -66,6 +71,21 @@ final class MoveBills
             $locked = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
             $this->steps->allow($building, self::INVOICE, $locked->status, 'void', $reason);
             $locked->transitionTo('void', $reason);
+        });
+    }
+
+    /**
+     * Gives up what is still due on an issued invoice; what was paid stays.
+     *
+     * @throws ValidationException when nothing is due, or the reason is missing
+     */
+    public function writeOff(Building $building, Invoice $invoice, ?string $reason): void
+    {
+        DB::transaction(function () use ($building, $invoice, $reason): void {
+            DB::select('select lock_billing_timeline(?)', [$building->id]);
+            $locked = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            $this->steps->allow($building, self::INVOICE, $locked->status, 'written_off', $reason);
+            $locked->transitionTo('written_off', $reason);
         });
     }
 

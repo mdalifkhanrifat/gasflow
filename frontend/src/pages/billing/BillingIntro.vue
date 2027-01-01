@@ -12,6 +12,7 @@ defineProps<{
         | 'cycles'
         | 'invoices'
         | 'payments'
+        | 'refunds'
         | 'price_differences'
         | 'credit_notes'
         | 'objections'
@@ -22,6 +23,7 @@ const pages = [
     ['cycles', 'building-billing-cycles'],
     ['invoices', 'building-invoices'],
     ['payments', 'building-payments'],
+    ['refunds', 'building-refunds'],
     ['price_differences', 'building-price-differences'],
     ['credit_notes', 'building-credit-notes'],
     ['objections', 'building-disputes'],

@@ -25,7 +25,7 @@ export function creditForm(
     t: T,
     building: string,
     invoice: string,
-    due: string,
+    most: string,
 ): RecordCreateDefinition {
     return {
         label: t('credit.add'),
@@ -34,7 +34,7 @@ export function creditForm(
             {
                 name: 'amount',
                 label: t('credit.amount'),
-                hint: t('credit.due').replace('{amount}', due),
+                hint: t('credit.most').replace('{amount}', most),
                 type: 'number',
                 min: 0.01,
                 step: 0.01,

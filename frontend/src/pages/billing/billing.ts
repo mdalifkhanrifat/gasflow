@@ -69,6 +69,7 @@ export interface Invoice extends Measured {
     lines?: InvoiceLine[];
     credited?: string;
     paid?: string;
+    written_off?: string;
     due?: string;
     credit_notes?: CreditNote[];
     disputes?: Dispute[];
