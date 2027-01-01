@@ -68,7 +68,7 @@ const columns = computed<TableColumn<Agreement>[]>(() => [
     },
     {
         key: 'principal_amount',
-        label: t('installation.amount'),
+        label: t('dashboard.amount'),
         value: (row) => Number(row.principal_amount),
         type: 'money',
         sortable: true,
