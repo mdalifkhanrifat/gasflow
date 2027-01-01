@@ -27,6 +27,7 @@ class BillingCycleResource extends JsonResource
             'starts_on' => $this->starts_on->toDateString(),
             'ends_on' => $this->ends_on->toDateString(),
             'due_on' => $this->due_on->toDateString(),
+            'vendor' => $this->vendor_name,
             'status' => $this->status,
             'calculated_at' => $this->generated_at?->toIso8601String(),
             'locked_at' => $this->locked_at?->toIso8601String(),

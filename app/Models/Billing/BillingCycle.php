@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The days of a building billed at once in one stream, closed by a reading
@@ -31,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property string $status draft / calculating / review / approved / issued / locked / cancelled (status_definitions)
  * @property Carbon|null $generated_at last calculated
  * @property Carbon|null $locked_at
+ * @property string|null $vendor_name with withBills()
  * @property int|null $invoices_count with withBills(), as the next one
  * @property string|null $invoices_sum_total
  */
@@ -68,6 +70,7 @@ class BillingCycle extends Model
         $standing = fn (Builder $invoices) => self::onlyStanding($invoices, $building, $organizationId);
         $query->live()->where('billing_mode', BillingSetting::VENDOR_BILLING)
             ->when($building->tenant_organization_id !== $organizationId, fn (Builder $cycles) => $cycles->where('vendor_organization_id', $organizationId))
+            ->addSelect(['billing_cycles.*', DB::raw('(select v.name from gas_vendor_directory() v where v.id = billing_cycles.vendor_organization_id) as vendor_name')])
             ->withCount(['invoices' => $standing])->withSum(['invoices' => $standing], 'total');
     }
 

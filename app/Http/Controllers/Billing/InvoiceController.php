@@ -20,12 +20,10 @@ use Illuminate\Support\Facades\Gate;
  */
 class InvoiceController extends Controller
 {
-    public function __construct(private readonly TenantContext $tenant) {}
-
-    public function index(InvoiceTableRequest $request, string $building, ?int $cycle = null): AnonymousResourceCollection
+    public function index(InvoiceTableRequest $request, TenantContext $tenant, string $building, ?int $cycle = null): AnonymousResourceCollection
     {
         $record = Building::allowing('viewBilling', $building);
-        $invoices = Invoice::query()->readableIn($record, $this->tenant->organization()?->id)->with('cycle');
+        $invoices = Invoice::query()->readableIn($record, $tenant->organization()?->id)->with('cycle');
         if ($cycle !== null) {
             $invoices->where('billing_cycle_id', $record->billingCycles()->live()->where('billing_mode', BillingSetting::VENDOR_BILLING)->findOrFail($cycle)->id);
         } elseif (! $request->filled('sort')) {
@@ -35,11 +33,11 @@ class InvoiceController extends Controller
         return InvoiceResource::collection($request->paginate($invoices));
     }
 
-    public function show(string $building, string $invoice): InvoiceResource
+    public function show(TenantContext $tenant, string $building, string $invoice): InvoiceResource
     {
         $record = Building::allowing('viewBilling', $building);
 
-        return (new InvoiceResource(Invoice::query()->readableIn($record, $this->tenant->organization()?->id)
+        return (new InvoiceResource(Invoice::query()->readableIn($record, $tenant->organization()?->id)
             ->where('public_id', $invoice)->with(['cycle', 'lines', 'creditNotes' => ['author', 'approver'], 'disputes.author'])->firstOrFail()))
             ->additional(['meta' => ['manages' => Gate::allows('manageBilling', $record), 'decides' => Gate::allows('decideBilling', $record)]]);
     }

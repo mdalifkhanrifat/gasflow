@@ -321,6 +321,20 @@ describe('the bill that takes a difference', function () {
     });
 });
 
+it('waits for no next bill of a vendor that has left', function () {
+    // Arrange
+    repricedFebruary($this->world);
+    DB::statement('RESET ROLE');
+    setDatabaseContext(['user_id' => '', 'organization_id' => '']);
+    DB::table('building_vendor_assignments')->where('id', $this->world->assignmentId)->update(['valid_to' => '2026-02-28', 'status' => 'ended']);
+
+    // Act
+    $response = listed($this->world);
+
+    // Assert
+    $response->assertJsonPath('data.0.outcome', 'tenant_left');
+});
+
 it('never puts a difference on the bill of the next tenant', function () {
     // Arrange
     $flat = repricedFebruary($this->world);

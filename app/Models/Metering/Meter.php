@@ -138,6 +138,24 @@ class Meter extends Model
     }
 
     /**
+     * Why a reading at the start of that day cannot be right beside those
+     * known around it, or null when it can.
+     */
+    public function misfit(string $day, string $reading): ?string
+    {
+        $before = $this->lastKnownReading($day);
+        $after = $this->nextKnownReading($day);
+
+        $odd = match (true) {
+            $this->consumption($before, $reading) === null => __('metering.handover_reading_below', ['reading' => (string) (float) $before]),
+            $after !== null && $this->consumption($reading, $after) === null => __('metering.reading_above_next', ['reading' => (string) (float) $after]),
+            default => null,
+        };
+
+        return is_string($odd) ? $odd : null;
+    }
+
+    /**
      * What it measured from one reading to the next, or null when it went
      * down without starting again at 0 (meter_consumption()).
      */

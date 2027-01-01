@@ -10,6 +10,7 @@ use App\Models\Metering\Meter;
 use App\Models\Metering\ReadingPeriod;
 use App\Models\Organizations\Organization;
 use App\Models\Supply\GasSupplyReceipt;
+use App\Models\Supply\SupplyChange;
 use App\Models\Tariffs\ChargeRule;
 use App\Models\Tariffs\TariffVersion;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -102,6 +103,12 @@ class Building extends Model
     public function gasSupplyReceipts(): HasMany
     {
         return $this->hasMany(GasSupplyReceipt::class);
+    }
+
+    /** @return HasMany<SupplyChange, $this> */
+    public function supplyChanges(): HasMany
+    {
+        return $this->hasMany(SupplyChange::class);
     }
 
     /** @return HasMany<TariffVersion, $this> */

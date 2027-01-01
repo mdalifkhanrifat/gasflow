@@ -86,6 +86,8 @@ use App\Http\Controllers\Subscriptions\PlatformSubscriptionRenewalController;
 use App\Http\Controllers\Subscriptions\PlatformSubscriptionStatusController;
 use App\Http\Controllers\Subscriptions\SaasInvoiceController;
 use App\Http\Controllers\Subscriptions\SubscriptionController;
+use App\Http\Controllers\Supply\SupplyChangeController;
+use App\Http\Controllers\Supply\SupplyChangeStatusController;
 use App\Http\Controllers\Supply\SupplyReceiptController;
 use App\Http\Controllers\Supply\SupplyReceiptStatusController;
 use App\Http\Controllers\Tariffs\ChargeRuleController;
@@ -269,6 +271,12 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
             Route::put('buildings/{building}/gas-supply-receipts/{receipt}/status', [SupplyReceiptStatusController::class, 'update'])
                 ->name('api.buildings.gas-supply-receipts.status.update');
         });
+        // When a building got other gas (Phase 8D): gas_supply.view there; recorded with gas_supply.record by the
+        // building's own organization, verified and cancelled with supply_change.verify.
+        Route::get('buildings/{building}/supply-changes', [SupplyChangeController::class, 'index'])->name('api.buildings.supply-changes.index');
+        Route::post('buildings/{building}/supply-changes', [SupplyChangeController::class, 'store'])->name('api.buildings.supply-changes.store');
+        Route::put('buildings/{building}/supply-changes/{change}/status', [SupplyChangeStatusController::class, 'update'])
+            ->whereNumber('change')->name('api.buildings.supply-changes.status.update');
         // What gas costs in a building and how often it is billed (Phase 8A): tariff.view there; drafted with
         // tariff.manage by the gas vendor that bills it, approved and scheduled with tariff.approve.
         Route::get('buildings/{building}/tariffs', [TariffController::class, 'index'])->name('api.buildings.tariffs.index');

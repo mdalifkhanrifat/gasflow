@@ -257,6 +257,22 @@ final class BuildingPolicy
     }
 
     /**
+     * When the building got other gas: recorded by its own organization, never
+     * a grantee, while its plan has module.billing (V7.66).
+     */
+    public function recordSupplyChanges(User $user, Building $building): bool
+    {
+        return $building->tenant_organization_id === $this->tenant->organization()?->id
+            && $user->can('gas_supply.record', $building)
+            && $this->entitlements->allows('module.billing', $building);
+    }
+
+    public function decideSupplyChanges(User $user, Building $building): bool
+    {
+        return $this->recordSupplyChanges($user, $building) && $user->can('supply_change.verify', $building);
+    }
+
+    /**
      * Written by a vendor of the building, while its plan has
      * module.gas_supply (V7.58).
      */
