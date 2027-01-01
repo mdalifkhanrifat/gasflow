@@ -34,6 +34,69 @@ final class BillingWorld
         $this->url = '/api/v1/buildings/'.DB::table('buildings')->where('id', $this->buildingId)->value('public_id');
     }
 
+    /** Bills the building monthly, at 30 BDT per m3 from 2026-01-01; gives the rate. */
+    public function startBilling(): int
+    {
+        TestRecords::billingSetting($this->buildingId);
+
+        return TestRecords::approvedTariffVersion($this->assignmentId, 'GAS');
+    }
+
+    /**
+     * A meter in a new flat since 2026-01-01, its occupant billed by it since
+     * that day or the given one (false: nobody lives there).
+     *
+     * @return array{flat: int, meter: int, placement: int, handover: int|null}
+     */
+    public function flat(string $code, string|false $occupiedFrom = '2026-01-01', ?string $until = null, float $closing = 0): array
+    {
+        $flatId = TestRecords::flat($this->buildingId, ['code' => $code]);
+        $meterId = TestRecords::meter($this->buildingId, ['meter_number' => "M-{$code}"]);
+        $placementId = TestRecords::meterAssignment($meterId, $flatId, '2026-01-01');
+        $ended = $until === null ? [] : ['valid_to' => $until];
+        $handoverId = $occupiedFrom === false ? null : TestRecords::meterOccupancyAssignment($placementId,
+            TestRecords::occupancy($flatId, $occupiedFrom, [
+                'customer_id' => TestRecords::customer($this->ownerId, ['full_name' => "Occupant of {$code}"]), ...$ended,
+            ]), $occupiedFrom, [...$ended, ...($until === null ? [] : ['closing_reading' => $closing])]);
+
+        return ['flat' => $flatId, 'meter' => $meterId, 'placement' => $placementId, 'handover' => $handoverId];
+    }
+
+    /**
+     * The approved reading period of February 2026 with the last reading of
+     * each meter, of a flat() and from a first one (0 when none is given).
+     *
+     * @param  list<array{array{meter: int, placement: int, handover: int|null}, float, 2?: float}>  $readings
+     */
+    public function february(array $readings): int
+    {
+        $periodId = TestRecords::readingPeriod($this->buildingId, 2);
+        foreach ($readings as $reading) {
+            [$flat, $to] = $reading;
+            $from = $reading[2] ?? 0;
+            TestRecords::approvedMeterReading($periodId, $flat['meter'], [
+                'meter_assignment_id' => $flat['placement'], 'meter_occupancy_assignment_id' => $flat['handover'],
+                'previous_reading' => $from, 'current_reading' => $to, 'consumption' => $to - $from, 'reading_taken_at' => '2026-02-28 12:00:00+06',
+            ]);
+        }
+        foreach (['collecting', 'review', 'approved'] as $status) {
+            DB::table('reading_periods')->where('id', $periodId)->update(['status' => $status]);
+        }
+
+        return $periodId;
+    }
+
+    /** An active charge of the vendor from 2026-01-01. */
+    public function charge(string $code, string $calculation, float $amount): int
+    {
+        $id = TestRecords::chargeRule($this->buildingId, '2026-01-01', [
+            'organization_id' => $this->vendorId, 'billing_mode' => 'authorized_meter_billing', 'charge_code' => $code, 'name' => $code, 'calculation_type' => $calculation, 'amount' => $amount,
+        ]);
+        DB::table('building_charge_rules')->where('id', $id)->update(['status' => 'active']);
+
+        return $id;
+    }
+
     /** A member of the organization with the role there (none: a plain member); a building role in this building. */
     public function member(?string $role, int $organizationId): User
     {

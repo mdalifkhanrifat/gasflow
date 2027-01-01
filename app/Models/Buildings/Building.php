@@ -2,6 +2,7 @@
 
 namespace App\Models\Buildings;
 
+use App\Models\Billing\BillingCycle;
 use App\Models\Billing\BillingSetting;
 use App\Models\Concerns\HasLifecycle;
 use App\Models\Concerns\HasPublicId;
@@ -113,6 +114,12 @@ class Building extends Model
     public function chargeRules(): HasMany
     {
         return $this->hasMany(ChargeRule::class);
+    }
+
+    /** @return HasMany<BillingCycle, $this> */
+    public function billingCycles(): HasMany
+    {
+        return $this->hasMany(BillingCycle::class);
     }
 
     /** @return HasMany<BillingSetting, $this> */

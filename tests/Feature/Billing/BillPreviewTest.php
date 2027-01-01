@@ -1,0 +1,270 @@
+<?php
+
+/**
+ * What a month would bill, before anything is written (Phase 8B-2).
+ */
+
+use Illuminate\Support\Facades\DB;
+use Tests\Support\BillingWorld;
+use Tests\Support\TestLicense;
+use Tests\Support\TestRecords;
+
+beforeEach(function () {
+    TestLicense::install($this->app, ['features' => []]);
+    $this->world = new BillingWorld;
+});
+
+dataset('preview layers', ['under row-level security' => [true], 'by the application alone' => [false]]);
+
+/** Asks for the preview as the vendor's building manager. */
+function previewOf(BillingWorld $world, int $periodId, bool $rowLevelSecurity = true)
+{
+    $world->signIn('building.manager', $world->vendorId, $rowLevelSecurity);
+
+    return test()->getJson("{$world->url}/reading-periods/{$periodId}/bill-preview");
+}
+
+describe('a bill in the preview', function () {
+    it('is the use of the meter at the rate, with the names', function (bool $rowLevelSecurity) {
+        // Arrange
+        $this->world->startBilling();
+        $periodId = $this->world->february([[$this->world->flat('A-1'), 20]]);
+
+        // Act
+        $response = previewOf($this->world, $periodId, $rowLevelSecurity);
+
+        // Assert
+        $response->assertOk()->assertExactJson([
+            'data' => [
+                'blocker' => null, 'starts_on' => '2026-02-01', 'ends_on' => '2026-02-28', 'due_on' => '2026-03-15', 'total' => '600.00',
+                'bills' => [[
+                    'flat' => 'A-1', 'customer' => 'Occupant of A-1', 'meter_number' => 'M-A-1', 'unit' => 'm3',
+                    'previous_reading' => '0.000000', 'current_reading' => '20.000000', 'consumption' => '20.000000', 'total' => '600.00',
+                    'lines' => [[
+                        'type' => 'gas_charge', 'description' => DB::table('tariff_versions')->where('building_id', $this->world->buildingId)->value('name'),
+                        'from' => '2026-02-01', 'to' => '2026-02-28', 'split_method' => 'single_rate',
+                        'quantity' => '20.000000', 'unit' => 'm3', 'rate' => '30.000000', 'total' => '600.00',
+                    ]],
+                ]],
+                'unbilled' => [],
+            ],
+            'meta' => ['cycle_id' => null],
+        ]);
+    })->with('preview layers');
+
+    it('has a line for each charge', function () {
+        // Arrange
+        $this->world->startBilling();
+        $this->world->charge('METER', 'per_unit', 1.5);
+        $this->world->charge('OFFICE', 'percentage', 2.5);
+        $this->world->charge('SERVICE', 'fixed_per_invoice', 100);
+        $periodId = $this->world->february([[$this->world->flat('A-1'), 20]]);
+
+        // Act
+        $bill = previewOf($this->world, $periodId)->json('data.bills.0');
+
+        // Assert
+        expect(array_column($bill['lines'], 'total', 'description'))->toMatchArray(['METER' => '30.00', 'OFFICE' => '15.00', 'SERVICE' => '100.00'])
+            ->and($bill['total'])->toBe('745.00');
+    });
+
+    it('asks who left only for their gas, and who is there on the last day for the monthly charge', function () {
+        // Arrange
+        $this->world->startBilling();
+        $this->world->charge('SERVICE', 'fixed_per_invoice', 100);
+        $left = $this->world->flat('A-1', '2026-01-01', '2026-02-10', 12);
+        $came = TestRecords::meterOccupancyAssignment($left['placement'], TestRecords::occupancy($left['flat'], '2026-02-11', [
+            'customer_id' => TestRecords::customer($this->world->ownerId, ['full_name' => 'Who came']),
+        ]), '2026-02-11', ['opening_reading' => 12]);
+        $periodId = $this->world->february([[[...$left, 'handover' => $came], 30, 12]]);
+
+        // Act
+        $bills = previewOf($this->world, $periodId)->json('data.bills');
+
+        // Assert
+        expect(array_map(fn (array $bill): array => [$bill['customer'], $bill['consumption'], $bill['total']], $bills))
+            ->toBe([['Occupant of A-1', '12.000000', '360.00'], ['Who came', '18.000000', '640.00']]);
+    });
+
+    it('has a line for each rate of the month', function () {
+        // Arrange
+        $first = $this->world->startBilling();
+        DB::table('tariff_versions')->where('id', $first)->update(['effective_to' => '2026-02-14']);
+        $second = TestRecords::tariffVersion($this->world->assignmentId, '2026-02-15', ['tariff_code' => 'GAS', 'version_no' => 2, 'rate' => 40]);
+        DB::table('tariff_versions')->where('id', $second)->update(['status' => 'approved']);
+        $periodId = $this->world->february([[$this->world->flat('A-1'), 20]]);
+
+        // Act
+        $lines = previewOf($this->world, $periodId)->json('data.bills.0.lines');
+
+        // Assert
+        expect(array_map(fn (array $line): array => [$line['from'], $line['quantity'], $line['rate'], $line['total']], $lines))
+            ->toBe([['2026-02-01', '10.000000', '30.000000', '300.00'], ['2026-02-15', '10.000000', '40.000000', '400.00']]);
+    });
+});
+
+describe('a month supplied by two vendors', function () {
+    beforeEach(function () {
+        // The first supplies until the 14th at 30, the next from the 15th at 40.
+        $this->world->startBilling();
+        DB::table('tariff_versions')->where('building_id', $this->world->buildingId)->update(['effective_to' => '2026-02-14']);
+        DB::table('building_vendor_assignments')->where('id', $this->world->assignmentId)->update(['valid_to' => '2026-02-14', 'status' => 'ended']);
+        $this->nextId = TestRecords::organization();
+        TestRecords::accessGrant($this->world->buildingId, $this->nextId, ['access_role' => 'gas_vendor']);
+        $assignmentId = TestRecords::vendorAssignment($this->world->buildingId, '2026-02-15', ['vendor_organization_id' => $this->nextId]);
+        $rateId = TestRecords::tariffVersion($assignmentId, '2026-02-15', ['tariff_code' => 'GAS', 'rate' => 40]);
+        DB::table('tariff_versions')->where('id', $rateId)->update(['status' => 'approved']);
+        $this->periodId = $this->world->february([[$this->world->flat('A-1'), 20]]);
+    });
+
+    it('bills each vendor\'s own days', function (string $organization, string $total) {
+        // Arrange
+        $this->world->signIn('organization.admin', $organization === 'first' ? $this->world->vendorId : $this->nextId);
+
+        // Act
+        $response = test()->getJson("{$this->world->url}/reading-periods/{$this->periodId}/bill-preview");
+
+        // Assert
+        $response->assertOk()->assertJsonPath('data.bills.0.consumption', '10.000000')->assertJsonPath('data.total', $total);
+    })->with([['first', '300.00'], ['next', '400.00']]);
+
+    it('lets both draft their part in the same cycle', function () {
+        // Arrange
+        $this->world->signIn('organization.admin', $this->world->vendorId);
+        $cycleId = test()->postJson("{$this->world->url}/billing-cycles", ['reading_period_id' => $this->periodId])->assertCreated()->json('data.id');
+        $this->world->signIn('organization.admin', $this->nextId);
+
+        // Act
+        $response = test()->putJson("{$this->world->url}/billing-cycles/{$cycleId}/calculation");
+
+        // Assert
+        $response->assertOk()->assertJson(['data' => ['invoices' => 1, 'total' => '400.00'], 'meta' => ['drafted' => 1, 'voided' => 0]]);
+    });
+});
+
+describe('a meter without a bill', function () {
+    it('is listed with the reason', function (Closure $arrange, array $expected) {
+        // Arrange
+        $periodId = $arrange($this->world);
+
+        // Act
+        $response = previewOf($this->world, $periodId);
+
+        // Assert
+        $response->assertOk()->assertJsonPath('data.bills', [])->assertJsonPath('data.unbilled', [$expected]);
+    })->with([
+        'an empty flat' => [function (BillingWorld $world): int {
+            $world->startBilling();
+
+            return $world->february([[$world->flat('A-1', false), 5]]);
+        }, ['meter_number' => 'M-A-1', 'flat' => 'A-1', 'reason' => 'empty_flat', 'consumption' => '5.000000']],
+        'an occupant without a handover' => [function (BillingWorld $world): int {
+            $world->startBilling();
+            $flat = $world->flat('A-1', false);
+            TestRecords::occupancy($flat['flat'], '2026-01-01');
+
+            return $world->february([[$flat, 5]]);
+        }, ['meter_number' => 'M-A-1', 'flat' => 'A-1', 'reason' => 'not_linked', 'consumption' => '5.000000']],
+        'a meter of the building' => [function (BillingWorld $world): int {
+            $world->startBilling();
+            $meterId = TestRecords::meter($world->buildingId, ['meter_number' => 'MAIN', 'meter_type' => 'main']);
+
+            return $world->february([[['meter' => $meterId, 'placement' => TestRecords::meterAssignment($meterId, null, '2026-01-01'), 'handover' => null], 90]]);
+        }, ['meter_number' => 'MAIN', 'flat' => null, 'reason' => 'building_meter', 'consumption' => '90.000000']],
+        'a meter that was not read' => [function (BillingWorld $world): int {
+            $world->startBilling();
+            $world->flat('A-1');
+
+            return $world->february([]);
+        }, ['meter_number' => 'M-A-1', 'flat' => 'A-1', 'reason' => 'not_read', 'consumption' => null]],
+        'days without a rate' => [function (BillingWorld $world): int {
+            TestRecords::billingSetting($world->buildingId);
+
+            return $world->february([[$world->flat('A-1'), 20]]);
+        }, ['meter_number' => 'M-A-1', 'flat' => 'A-1', 'reason' => 'no_rate', 'consumption' => '20.000000']],
+        'no use and no charge' => [function (BillingWorld $world): int {
+            $world->startBilling();
+
+            return $world->february([[$world->flat('A-1'), 0]]);
+        }, ['meter_number' => 'M-A-1', 'flat' => 'A-1', 'reason' => 'nothing_used', 'consumption' => '0.000000']],
+    ]);
+});
+
+describe('a month that cannot be billed', function () {
+    it('says what is in the way', function (Closure $arrange, string $blocker) {
+        // Arrange
+        $periodId = $arrange($this->world);
+
+        // Act
+        $response = previewOf($this->world, $periodId);
+
+        // Assert
+        $response->assertOk()->assertJsonPath('data.blocker', $blocker)->assertJsonPath('data.bills', []);
+    })->with([
+        'readings not approved' => [fn (BillingWorld $world) => TestRecords::readingPeriod($world->buildingId, 2), 'period_not_approved'],
+        'no schedule' => [fn (BillingWorld $world) => $world->february([]), 'no_schedule'],
+        'billing switched off' => [function (BillingWorld $world): int {
+            TestRecords::billingSetting($world->buildingId, '2026-01-01', ['frequency' => 'off']);
+
+            return $world->february([]);
+        }, 'billing_off'],
+        'a schedule with other days' => [function (BillingWorld $world): int {
+            TestRecords::billingSetting($world->buildingId, '2026-01-01', ['cycle_start_day' => 10]);
+
+            return $world->february([]);
+        }, 'other_days'],
+    ]);
+});
+
+describe('asking for the preview', function () {
+    it('writes nothing', function () {
+        // Arrange
+        $this->world->startBilling();
+        $periodId = $this->world->february([[$this->world->flat('A-1'), 20]]);
+
+        // Act
+        previewOf($this->world, $periodId)->assertOk();
+
+        // Assert
+        expect(DB::table('billing_cycles')->count() + DB::table('invoices')->count())->toBe(0);
+    });
+
+    it('is not found for who may not bill the building', function (string $role, string $organization, bool $rowLevelSecurity) {
+        // Arrange
+        $periodId = $this->world->february([]);
+        $this->world->signIn($role, $this->world->{$organization}, $rowLevelSecurity);
+
+        // Act & Assert
+        test()->getJson("{$this->world->url}/reading-periods/{$periodId}/bill-preview")->assertNotFound();
+    })->with([['organization.vendor_staff', 'vendorId'], ['organization.admin', 'ownerId']])->with('preview layers');
+});
+
+describe('the names a vendor bills', function () {
+    it('are given only to who bills the building', function (string $role, string $organization, int $names) {
+        // Arrange
+        $this->world->flat('A-1');
+        $this->world->writeAs($role, $this->world->{$organization});
+
+        // Act
+        $found = DB::select("select * from billed_customers(?, '2026-02-01', '2026-02-28')", [$this->world->buildingId]);
+
+        // Assert
+        expect($found)->toHaveCount($names);
+    })->with([
+        'the vendor\'s manager' => ['building.manager', 'vendorId', 1],
+        'the vendor\'s staff' => ['organization.vendor_staff', 'vendorId', 0],
+        'an organization that does not supply it' => ['organization.admin', 'ownerId', 0],
+    ]);
+
+    it('are only those of the days it supplied', function () {
+        // Arrange
+        $this->world->flat('A-1', '2026-01-01', '2026-01-20');
+        $this->world->writeAs('building.manager', $this->world->vendorId);
+
+        // Act
+        $found = DB::select("select * from billed_customers(?, '2026-02-01', '2026-02-28')", [$this->world->buildingId]);
+
+        // Assert
+        expect($found)->toBe([]);
+    });
+});

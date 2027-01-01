@@ -279,14 +279,7 @@ final class BuildingPolicy
      */
     public function viewTariffs(User $user, Building $building): bool
     {
-        $organization = $this->tenant->organization();
-
-        return $organization !== null
-            && $user->can('tariff.view', $building)
-            && Building::query()->accessibleBy($organization->id)->whereKey($building->id)->exists()
-            && ($building->tenant_organization_id === $organization->id
-                || $building->vendorAssignments()->live()->where('vendor_organization_id', $organization->id)
-                    ->whereIn('status', ['active', 'ended'])->exists());
+        return $this->readsPrices($user, $building, 'tariff.view');
     }
 
     /**
@@ -303,6 +296,30 @@ final class BuildingPolicy
     public function decideTariffs(User $user, Building $building): bool
     {
         return $this->billsAsVendor($user, $building, 'tariff.approve');
+    }
+
+    /**
+     * Its billing cycles and invoices: billing.view there, seen as its rates
+     * (V7.62).
+     */
+    public function viewBilling(User $user, Building $building): bool
+    {
+        return $this->readsPrices($user, $building, 'billing.view');
+    }
+
+    /**
+     * Previewed and drafted by a gas vendor of the building, while its plan has
+     * module.billing; a former one still bills the days it supplied.
+     */
+    public function manageBilling(User $user, Building $building): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && $user->can('billing.manage', $building)
+            && $this->entitlements->allows('module.billing', $building)
+            && Building::query()->accessibleBy($organization->id)->whereKey($building->id)->exists()
+            && $this->suppliesOrSupplied($organization->id, $building);
     }
 
     /**
@@ -329,6 +346,22 @@ final class BuildingPolicy
             && $user->can('setup.manage', $building)
             && $this->entitlements->allows('module.system_setup', $building)
             && (bool) DB::scalar("select organization_holds_building_access(?, ?, '{building_manager}')", [$organization->id, $building->id]);
+    }
+
+    private function readsPrices(User $user, Building $building, string $permission): bool
+    {
+        $organization = $this->tenant->organization();
+
+        return $organization !== null
+            && $user->can($permission, $building)
+            && Building::query()->accessibleBy($organization->id)->whereKey($building->id)->exists()
+            && ($building->tenant_organization_id === $organization->id || $this->suppliesOrSupplied($organization->id, $building));
+    }
+
+    private function suppliesOrSupplied(int $organizationId, Building $building): bool
+    {
+        return $building->vendorAssignments()->live()->where('vendor_organization_id', $organizationId)
+            ->whereIn('status', ['active', 'ended'])->exists();
     }
 
     private function billsAsVendor(User $user, Building $building, string $permission): bool
