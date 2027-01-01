@@ -70,13 +70,27 @@ final class BillingWorld
      */
     public function february(array $readings): int
     {
-        $periodId = TestRecords::readingPeriod($this->buildingId, 2);
+        return $this->month(2, $readings);
+    }
+
+    /**
+     * As february(), of another month of 2026.
+     *
+     * @param  list<array{array{meter: int, placement: int, handover: int|null}, float, 2?: float}>  $readings
+     */
+    public function month(int $month, array $readings): int
+    {
+        // Arranged as gasflow_test by nobody, also after an earlier request of the test.
+        DB::statement('RESET ROLE');
+        setDatabaseContext(['user_id' => '', 'organization_id' => '']);
+        $periodId = TestRecords::readingPeriod($this->buildingId, $month);
+        $lastDay = DB::table('reading_periods')->where('id', $periodId)->value('ends_on');
         foreach ($readings as $reading) {
             [$flat, $to] = $reading;
             $from = $reading[2] ?? 0;
             TestRecords::approvedMeterReading($periodId, $flat['meter'], [
                 'meter_assignment_id' => $flat['placement'], 'meter_occupancy_assignment_id' => $flat['handover'],
-                'previous_reading' => $from, 'current_reading' => $to, 'consumption' => $to - $from, 'reading_taken_at' => '2026-02-28 12:00:00+06',
+                'previous_reading' => $from, 'current_reading' => $to, 'consumption' => $to - $from, 'reading_taken_at' => "{$lastDay} 12:00:00+06",
             ]);
         }
         foreach (['collecting', 'review', 'approved'] as $status) {

@@ -7,7 +7,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * A line of an invoice, written or only previewed.
+ * A line of an invoice, written or only previewed. One that bills what a
+ * back-dated rate changed also names the bill it corrects.
  *
  * @mixin InvoiceLine
  */
@@ -27,6 +28,8 @@ class InvoiceLineResource extends JsonResource
      */
     public static function shown(array $line): array
     {
+        $corrects = $line['line_type'] === 'retro_adjustment' ? json_decode((string) $line['calculation_snapshot'], true) : null;
+
         return [
             'type' => $line['line_type'],
             'description' => $line['description'],
@@ -37,6 +40,7 @@ class InvoiceLineResource extends JsonResource
             'unit' => $line['unit'],
             'rate' => $line['unit_rate'],
             'total' => $line['line_total'],
+            ...(is_array($corrects) ? ['corrects' => ['invoice_no' => $corrects['invoice_no'], 'starts_on' => $corrects['from'], 'ends_on' => $corrects['to']]] : []),
         ];
     }
 }

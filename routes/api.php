@@ -12,6 +12,8 @@ use App\Http\Controllers\Billing\CreditNoteController;
 use App\Http\Controllers\Billing\CreditNoteStatusController;
 use App\Http\Controllers\Billing\InvoiceController;
 use App\Http\Controllers\Billing\InvoiceStatusController;
+use App\Http\Controllers\Billing\PriceDifferenceController;
+use App\Http\Controllers\Billing\PriceDifferenceStatusController;
 use App\Http\Controllers\Buildings\BuildingController;
 use App\Http\Controllers\Buildings\BuildingStatusController;
 use App\Http\Controllers\Buildings\FlatController;
@@ -90,6 +92,7 @@ use App\Http\Controllers\Tariffs\ChargeRuleController;
 use App\Http\Controllers\Tariffs\ChargeRuleEndController;
 use App\Http\Controllers\Tariffs\ChargeRuleStatusController;
 use App\Http\Controllers\Tariffs\TariffController;
+use App\Http\Controllers\Tariffs\TariffEffectController;
 use App\Http\Controllers\Tariffs\TariffStatusController;
 use App\Http\Controllers\Tenancy\AccessGrantController;
 use App\Http\Controllers\Tenancy\BuildingContextController;
@@ -277,6 +280,8 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::whereNumber(['tariff', 'charge', 'setting'])->group(function (): void {
             Route::put('buildings/{building}/tariffs/{tariff}', [TariffController::class, 'update'])->name('api.buildings.tariffs.update');
             Route::put('buildings/{building}/tariffs/{tariff}/status', [TariffStatusController::class, 'update'])->name('api.buildings.tariffs.status.update');
+            Route::get('buildings/{building}/tariffs/{tariff}/price-differences', [TariffEffectController::class, 'show'])
+                ->name('api.buildings.tariffs.price-differences.show');
             Route::put('buildings/{building}/charge-rules/{charge}', [ChargeRuleController::class, 'update'])->name('api.buildings.charge-rules.update');
             Route::put('buildings/{building}/charge-rules/{charge}/status', [ChargeRuleStatusController::class, 'update'])->name('api.buildings.charge-rules.status.update');
             Route::put('buildings/{building}/charge-rules/{charge}/last-day', [ChargeRuleEndController::class, 'update'])->name('api.buildings.charge-rules.last-day.update');
@@ -295,7 +300,12 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::post('buildings/{building}/invoices/{invoice}/credit-notes', [CreditNoteController::class, 'store'])->name('api.buildings.invoices.credit-notes.store');
         Route::get('buildings/{building}/billing-disputes', [BillingDisputeController::class, 'index'])->name('api.buildings.billing-disputes.index');
         Route::post('buildings/{building}/invoices/{invoice}/disputes', [BillingDisputeController::class, 'store'])->name('api.buildings.invoices.disputes.store');
-        Route::whereNumber(['note', 'dispute'])->group(function (): void {
+        // What back-dated rates change on them (Phase 8C-3): settled with tariff.retro.
+        Route::get('buildings/{building}/price-differences', [PriceDifferenceController::class, 'index'])->name('api.buildings.price-differences.index');
+        Route::put('buildings/{building}/price-differences', [PriceDifferenceController::class, 'update'])->name('api.buildings.price-differences.update');
+        Route::whereNumber(['note', 'dispute', 'difference'])->group(function (): void {
+            Route::put('buildings/{building}/price-differences/{difference}/status', [PriceDifferenceStatusController::class, 'update'])
+                ->name('api.buildings.price-differences.status.update');
             Route::put('buildings/{building}/credit-notes/{note}/status', [CreditNoteStatusController::class, 'update'])
                 ->name('api.buildings.credit-notes.status.update');
             Route::put('buildings/{building}/billing-disputes/{dispute}/status', [BillingDisputeStatusController::class, 'update'])

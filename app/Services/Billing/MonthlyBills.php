@@ -18,7 +18,8 @@ use stdClass;
  * the same functions that check an invoice later: the use
  * (billable_meter_use()), its price (metered_charge_segments()) and the
  * charges in force on the last day of each bill. Who left before the cycle's
- * last day pays for their gas, but no fixed charge (owner, 2027-01-01).
+ * last day pays for their gas, but no fixed charge (owner, 2027-01-01). A
+ * price difference that waits for the customer's next bill is on it (V7.65).
  *
  * Meters that get no bill are listed with a reason:
  * - building_meter: of the building itself, in no flat;
@@ -148,12 +149,12 @@ final readonly class MonthlyBills
             ), lines as (
               select p.id, p.building_vendor_assignment_id, 1 as part, p.segment_from::text as sort, 'gas_charge' as line_type, t.name as description,
                      p.quantity, p.unit::text as unit, p.rate as unit_rate, p.amount as line_total, '{}'::jsonb as calculation_snapshot,
-                     p.tariff_version_id, t.tariff_code, t.version_no, p.segment_from, p.segment_to, p.split_method
+                     p.tariff_version_id, t.tariff_code, t.version_no, p.segment_from, p.segment_to, p.split_method, null::bigint as adjusts_invoice_line_id
                 from priced p join tariff_versions t on t.id = p.tariff_version_id
               union all
               select o.id, o.building_vendor_assignment_id, 2, r.charge_code, 'service_charge', r.name, x.quantity, x.unit, x.unit_rate, round(x.quantity * x.unit_rate, 2),
                      jsonb_build_object('charge_rule_id', r.id, 'charge_code', r.charge_code, 'calculation_type', r.calculation_type, 'amount', r.amount::text),
-                     null, null, null, null, null, null
+                     null, null, null, null, null, null, null
                 from asked
                 join own o on true
                 join sorted s on s.id = o.id
@@ -165,12 +166,31 @@ final readonly class MonthlyBills
                          case when r.calculation_type = 'per_unit' then s.measurement_unit::text end as unit,
                          case when r.calculation_type = 'percentage' then round(o.gas * r.amount / 100, 2) else r.amount end as unit_rate) x
                where round(x.quantity * x.unit_rate, 2) <> 0
+              union all
+              select o.id, o.building_vendor_assignment_id, 3, o.pending_id::text, 'retro_adjustment', t.name, 1, null, o.amount, o.amount,
+                     jsonb_build_object('retro_adjustment_id', o.pending_id, 'invoice_no', o.invoice_no, 'from', o.segment_from, 'to', o.segment_to,
+                                        'gas', o.difference::text, 'charges', o.charge_difference::text),
+                     o.tariff_version_id, null, null, null, null, null, o.original_invoice_line_id
+                from (
+                  -- On one bill of the same customer in the flat, the one that ends last.
+                  select distinct on (d.id) own.id, own.building_vendor_assignment_id, d.id as pending_id, d.difference + d.charge_difference as amount, d.difference,
+                         d.charge_difference, d.segment_from, d.segment_to, d.tariff_version_id, d.original_invoice_line_id, billed.invoice_no
+                    from asked
+                    join tariff_retro_adjustments d on d.building_id = asked.building_id and d.status = 'pending'
+                    join invoice_lines corrected on corrected.id = d.original_invoice_line_id
+                    join invoices billed on billed.id = corrected.invoice_id and billed.billing_mode = asked.billing_mode
+                    join sorted s on s.flat_id = billed.flat_id and s.customer_id = billed.customer_id
+                    join own on own.id = s.id and own.building_vendor_assignment_id = billed.building_vendor_assignment_id
+                   where not exists (select 1 from invoice_lines l join invoices i on i.id = l.invoice_id
+                                      where l.id = d.adjustment_invoice_line_id and i.status <> 'void')
+                   order by d.id, own.last_day desc, own.id desc) o
+                join tariff_versions t on t.id = o.tariff_version_id
             )
             select s.id || '/' || coalesce(own.segment_no, 0) as place, s.reason, s.used, s.meter_number, s.meter_factor::numeric(14,6) as meter_factor, s.measurement_unit,
                    s.flat_id, s.flat_code, s.customer_id, s.full_name, s.meter_assignment_id, s.meter_occupancy_assignment_id, s.meter_reading_id,
                    s.previous_reading, s.current_reading, own.building_vendor_assignment_id, own.segment_no::int as segment_no, own.quantity::numeric(20,6) as consumption,
                    l.line_type, l.description, l.quantity::numeric(20,6) as quantity, l.unit, l.unit_rate::numeric(16,6) as unit_rate, l.line_total::numeric(14,2) as line_total,
-                   l.calculation_snapshot::text as calculation_snapshot, l.tariff_version_id, l.tariff_code, l.version_no, l.segment_from, l.segment_to, l.split_method,
+                   l.calculation_snapshot::text as calculation_snapshot, l.tariff_version_id, l.tariff_code, l.version_no, l.segment_from, l.segment_to, l.split_method, l.adjusts_invoice_line_id,
                    (sum(l.line_total) over (partition by s.id, own.segment_no))::numeric(14,2) as total, (sum(l.line_total) over ())::numeric(14,2) as total_of_all
               from sorted s
               left join own on own.id = s.id
@@ -211,7 +231,7 @@ final readonly class MonthlyBills
             'line_type' => $row->line_type, 'description' => $row->description, 'quantity' => $row->quantity, 'unit' => $row->unit,
             'unit_rate' => $row->unit_rate, 'line_total' => $row->line_total, 'calculation_snapshot' => $row->calculation_snapshot,
             'tariff_version_id' => $row->tariff_version_id, 'segment_from' => $row->segment_from, 'segment_to' => $row->segment_to,
-            'split_method' => $row->split_method,
+            'split_method' => $row->split_method, 'adjusts_invoice_line_id' => $row->adjusts_invoice_line_id,
         ];
     }
 

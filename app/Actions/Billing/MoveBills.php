@@ -4,10 +4,13 @@ namespace App\Actions\Billing;
 
 use App\Models\Billing\BillingCycle;
 use App\Models\Billing\Invoice;
+use App\Models\Billing\InvoiceLine;
+use App\Models\Billing\PriceAdjustment;
 use App\Models\Buildings\Building;
 use App\Models\Organizations\Organization;
 use App\Services\Billing\BillingSteps;
 use App\Services\Lifecycle\LifecycleWrite;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +23,8 @@ use Illuminate\Validation\ValidationException;
  * cycle. One invoice alone is only voided, before it is issued (owner,
  * 2027-01-01). Each move asks for its permission (status_transitions). The
  * database holds the steps and checks the bills again on approval (V7.62).
+ * The price differences on them go along (V7.65): tied to their line on
+ * approval, applied on issue.
  */
 final class MoveBills
 {
@@ -73,6 +78,7 @@ final class MoveBills
         if ((clone $drafts)->whereRaw('not invoice_rates_stand(id)')->exists()) {
             $this->steps->refuse('status', 'rates_changed');
         }
+        $this->tieDifferences($cycle, $vendor);
         $drafts->update(['status' => 'approved']);
     }
 
@@ -86,6 +92,31 @@ final class MoveBills
         if ($this->standing($cycle, $vendor)->where('status', 'approved')->update(['status' => 'issued', 'due_at' => $dueAt]) === 0) {
             $this->steps->refuse('status', 'cycle_empty');
         }
+        PriceAdjustment::query()->where('status', 'pending')->whereIn('adjustment_invoice_line_id', $this->differenceLines($cycle, $vendor, 'issued')->select('id'))
+            ->update(['status' => 'applied']);
+    }
+
+    /**
+     * Each line that bills a price difference names the one it was made for;
+     * that may be waived since, or on another month's bill.
+     */
+    private function tieDifferences(BillingCycle $cycle, Organization $vendor): void
+    {
+        foreach ($this->differenceLines($cycle, $vendor, 'draft')->get(['id', 'line_total', 'calculation_snapshot']) as $line) {
+            $difference = PriceAdjustment::query()->where('status', 'pending')->lockForUpdate()->find($line->retroAdjustmentId());
+            if ($difference === null || InvoiceLine::query()->whereKey($difference->adjustment_invoice_line_id)
+                ->whereHas('invoice', fn (Builder $invoice) => $invoice->where('status', '<>', 'void'))->exists()) {
+                $this->steps->refuse('status', 'differences_changed_since');
+            }
+            $difference->forceFill(['adjustment_invoice_line_id' => $line->id])->save();
+        }
+    }
+
+    /** @return Builder<InvoiceLine> */
+    private function differenceLines(BillingCycle $cycle, Organization $vendor, string $status): Builder
+    {
+        return InvoiceLine::query()->live()->where('line_type', 'retro_adjustment')
+            ->whereIn('invoice_id', $this->standing($cycle, $vendor)->where('status', $status)->select('id'));
     }
 
     private function voidAll(Building $building, BillingCycle $cycle, Organization $vendor, ?string $reason): void
