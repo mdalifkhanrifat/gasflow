@@ -25,7 +25,7 @@ const PAGE_PERMISSIONS = [
     'building.view', 'building.create', 'building.update', 'flat.view', 'flat.manage', 'customer.view', 'customer.manage',
     'occupancy.view', 'occupancy.manage', 'ownership.view', 'ownership.manage', 'setup.view', 'setup.manage',
     'meter.view', 'meter.manage', 'reading.view', 'reading.submit', 'reading_period.manage', 'reconciliation.view',
-    'gas_supply.view', 'gas_supply.record', 'tariff.view', 'tariff.manage', 'billing.view', 'billing.manage', 'payment.record',
+    'gas_supply.view', 'gas_supply.record', 'tariff.view', 'tariff.manage', 'billing.view', 'billing.manage', 'payment.record', 'ledger.close',
 ];
 
 /** Transition codes (V7.26) that Phase 7 gives to roles (D83); the others wait for their phase. */
@@ -71,7 +71,7 @@ describe('permission catalogue', function () {
         $seeded = DB::table('permissions')->orderBy('code')->pluck('code')->all();
 
         // Assert
-        expect($seeded)->toHaveCount(80)->toBe($expected);
+        expect($seeded)->toHaveCount(81)->toBe($expected);
     });
 
     it('describes every permission', function () {
@@ -164,7 +164,7 @@ describe('the role matrix (D62-3)', function () {
             'meter.view', 'meter.manage', 'reading.view', 'reading.submit', 'reading_period.manage', 'reconciliation.view',
             'meter_reading.approve', 'meter_reading.revise', 'reading_period.approve', 'reading_period.lock', 'reading_period.cancel',
             'reconciliation.review', 'gas_supply.view', 'gas_supply.record', 'gas_supply.verify', 'gas_supply.cancel', 'supply_change.verify',
-            'tariff.view', 'tariff.manage', 'billing.view', 'billing.manage', 'payment.record', ...BILLING_TRANSITION_PERMISSIONS, ...PAYMENT_TRANSITION_PERMISSIONS,
+            'tariff.view', 'tariff.manage', 'billing.view', 'billing.manage', 'payment.record', 'ledger.close', ...BILLING_TRANSITION_PERMISSIONS, ...PAYMENT_TRANSITION_PERMISSIONS,
         ]],
         'gas vendor staff' => ['organization.vendor_staff', [
             'organization.view', 'membership.view', 'role.view', 'building_access.view', 'building_membership.view',
@@ -189,7 +189,7 @@ describe('the role matrix (D62-3)', function () {
         $organizationWrites = ['organization.update', 'membership.invite', 'membership.update',
             'building_access.grant', 'building_access.revoke', 'building_membership.assign',
             'building.create', 'building.update', 'flat.manage', 'customer.manage', 'occupancy.manage', 'ownership.manage', 'setup.manage',
-            'meter.manage', 'reading.submit', 'reading_period.manage', 'gas_supply.record', 'tariff.manage', 'billing.manage', 'payment.record', ...METERING_TRANSITION_PERMISSIONS, ...GAS_SUPPLY_TRANSITION_PERMISSIONS, ...BILLING_TRANSITION_PERMISSIONS];
+            'meter.manage', 'reading.submit', 'reading_period.manage', 'gas_supply.record', 'tariff.manage', 'billing.manage', 'payment.record', 'ledger.close', ...METERING_TRANSITION_PERMISSIONS, ...GAS_SUPPLY_TRANSITION_PERMISSIONS, ...BILLING_TRANSITION_PERMISSIONS];
 
         // Act
         $held = permissionsOfRole('platform.super_admin');

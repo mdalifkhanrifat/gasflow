@@ -44,6 +44,7 @@ final class RowLevelSecurity
         'integration_outbox' => 'integration_outbox_org_scope',
         'invoice_lines' => 'invoice_lines_scope',
         'invoices' => 'tenant_scope_invoices',
+        'ledger_closings' => 'ledger_closings_org_scope',
         'meter_assignments' => 'meter_assignments_scope',
         'meter_events' => 'meter_events_scope',
         'meter_occupancy_assignments' => 'meter_occupancy_assignments_scope',

@@ -118,6 +118,7 @@ final class TenantWorld
 
         // Ledger.
         TestRecords::postedEntry($organizationId);
+        DB::table('ledger_closings')->insert(['organization_id' => $organizationId, 'month' => '2026-01-01']);
 
         // Notifications, audit and integrations.
         DB::table('notification_templates')->insert([
