@@ -4,10 +4,7 @@ import StatusBadge from '@/components/app/StatusBadge.vue';
 import DataTable from '@/components/app/tables/DataTable.vue';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate, formatMoney } from '@/lib/format';
-import {
-    invoiceTotal,
-    previewInvoices,
-} from '@/pages/billing/invoices/previewInvoices';
+import { sampleInvoices } from './sampleInvoices';
 
 const { locale, t } = useLocale();
 const columns = computed(() => [
@@ -17,26 +14,18 @@ const columns = computed(() => [
     { label: t('dashboard.due') },
     { label: t('dashboard.status') },
 ]);
-const rows = computed(() => previewInvoices.value.slice(0, 3));
 </script>
 
 <template>
     <DataTable
         :label="t('dashboard.recent')"
         :columns="columns"
-        :rows="rows"
+        :rows="sampleInvoices"
         :row-key="(row) => row.number"
     >
         <template #default="{ row }">
             <th scope="row" class="text-start font-semibold whitespace-nowrap">
-                <RouterLink
-                    :to="{
-                        name: 'customer-invoice',
-                        params: { number: row.number },
-                    }"
-                    class="ui-record-link"
-                    >{{ row.number }}</RouterLink
-                >
+                {{ row.number }}
             </th>
             <td class="whitespace-nowrap">
                 {{ row.customer
@@ -45,7 +34,7 @@ const rows = computed(() => previewInvoices.value.slice(0, 3));
                 }}</span>
             </td>
             <td class="text-end whitespace-nowrap tabular-nums">
-                {{ formatMoney(invoiceTotal(row), locale) }}
+                {{ formatMoney(row.total, locale) }}
             </td>
             <td class="whitespace-nowrap">
                 {{ formatDate(row.due, locale) }}

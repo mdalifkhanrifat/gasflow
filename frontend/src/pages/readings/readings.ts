@@ -17,7 +17,10 @@ export interface ReadingPeriod {
 }
 
 // "Dec 2026 (1 Dec 2026 – 31 Dec 2026)": its month and its days.
-export function periodName(period: ReadingPeriod, locale: Locale): string {
+export function periodName(
+    period: Pick<ReadingPeriod, 'year' | 'month' | 'starts_on' | 'ends_on'>,
+    locale: Locale,
+): string {
     const month = `${period.year}-${String(period.month).padStart(2, '0')}`;
     const [first, last] = [period.starts_on, period.ends_on].map((day) =>
         formatDate(day, locale, true),

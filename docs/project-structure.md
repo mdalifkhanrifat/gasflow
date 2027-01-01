@@ -1329,6 +1329,15 @@ enters one (`meta.manages`) and shows what was paid only with
 tabs on top, `PriceSheet.vue` the details with their buttons, `tariffForms.ts`
 the forms and `tariffs.ts` the types.
 
+`/billing/cycles`, `/billing/invoices` and
+`/buildings/:building/{billing-cycles,invoices}` (`pages/billing/`, Phase 8B)
+make a building's bills: `cycles/Create.vue` shows what a reading period would
+be billed and makes the bills, `cycles/Show.vue` is one month with its steps
+(`meta.manages` calculates, `meta.decides` approves, issues, locks, sends back
+and cancels), `invoices/Show.vue` is one bill as it is printed
+(`.invoice-sheet`). `UnbilledMeters.vue` names the meters without a bill and
+why, `BillingIntro.vue` is the tabs on top and `billing.ts` holds the types.
+
 A flat's row opens its occupancy (`Occupancy.vue`,
 `/buildings/:building/flats/:flat/occupancy`, Phase 6E): who lived there,
 newest first, with the days it stood empty (`meta.vacancies`) above the list;

@@ -452,25 +452,87 @@ const router = createRouter({
             },
         },
         {
+            // The months a building is billed for (Phase 8B).
+            path: '/buildings/:building/billing-cycles',
+            name: 'building-billing-cycles',
+            component: () => import('@/pages/billing/cycles/Index.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'billing-cycles',
+                permission: ['billing.view'],
+            },
+        },
+        {
+            path: '/buildings/:building/billing-cycles/new',
+            name: 'building-bill-month',
+            component: () => import('@/pages/billing/cycles/Create.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'billing-cycles',
+                permission: ['billing.manage'],
+            },
+        },
+        {
+            path: '/buildings/:building/billing-cycles/:cycle',
+            name: 'building-billing-cycle',
+            component: () => import('@/pages/billing/cycles/Show.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'billing-cycles',
+                permission: ['billing.view'],
+            },
+        },
+        {
+            path: '/buildings/:building/invoices',
+            name: 'building-invoices',
+            component: () => import('@/pages/billing/invoices/Index.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'customer-invoices',
+                permission: ['billing.view'],
+            },
+        },
+        {
+            path: '/buildings/:building/invoices/:invoice',
+            name: 'building-invoice',
+            component: () => import('@/pages/billing/invoices/Show.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'customer-invoices',
+                permission: ['billing.view'],
+            },
+        },
+        {
+            // The menu's entries, as for readings.
             path: '/billing/cycles',
             name: 'billing-cycles',
             component: () => import('@/pages/billing/cycles/Index.vue'),
-            meta: { feature: 'module.billing' },
+            meta: { permission: ['billing.view'], feature: 'module.billing' },
+            beforeEnter: (to) => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-billing-cycles',
+                          params: { building: building.value.id },
+                          query: to.query,
+                      }
+                    : { name: 'buildings' };
+            },
         },
         {
             path: '/billing/invoices',
             name: 'customer-invoices',
             component: () => import('@/pages/billing/invoices/Index.vue'),
-            meta: { feature: 'module.billing' },
-        },
-        {
-            path: '/billing/invoices/:number',
-            name: 'customer-invoice',
-            component: () => import('@/pages/billing/invoices/Show.vue'),
-            props: true,
-            meta: {
-                navigationRoute: 'customer-invoices',
-                feature: 'module.billing',
+            meta: { permission: ['billing.view'], feature: 'module.billing' },
+            beforeEnter: (to) => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-invoices',
+                          params: { building: building.value.id },
+                          query: to.query,
+                      }
+                    : { name: 'buildings' };
             },
         },
         {

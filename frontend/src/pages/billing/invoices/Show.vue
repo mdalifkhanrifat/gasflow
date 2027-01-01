@@ -1,30 +1,116 @@
 <script setup lang="ts">
-import { ArrowLeft } from '@lucide/vue';
-import { computed, nextTick, useTemplateRef, watchEffect } from 'vue';
+import { ArrowLeft, Printer } from '@lucide/vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
+import { ApiError, readJson, writeJson } from '@/api/client';
+import StatePanel from '@/components/app/feedback/StatePanel.vue';
+import RecordCreateDialog, {
+    type RecordCreateDefinition,
+} from '@/components/app/modules/RecordCreateDialog.vue';
 import StatusBadge from '@/components/app/StatusBadge.vue';
-import DetailLayout from '@/components/app/detail/DetailLayout.vue';
-import RecordTimeline, {
-    type TimelineEntry,
-} from '@/components/app/detail/RecordTimeline.vue';
 import DataTable from '@/components/app/tables/DataTable.vue';
 import { useLocale } from '@/composables/useLocale';
-import { useStatusCatalogue } from '@/composables/useStatusCatalogue';
+import { useToast } from '@/composables/useToast';
+import { formatDate, formatMoney, formatNumber } from '@/lib/format';
 import AppShell from '@/layouts/AppShell.vue';
 import ServiceNotice from '@/pages/errors/ServiceNotice.vue';
-import {
-    formatDate,
-    formatMoney,
-    formatMonth,
-    formatNumber,
-} from '@/lib/format';
-import { invoiceTotal, lineAmount, previewInvoices } from './previewInvoices';
+import { dayIn } from '../../meters/meters';
+import { usePricedBuilding } from '../../tariffs/tariffs';
+import { amountUsed, dayRange, type Invoice, invoicesUrl } from '../billing';
 
-const props = defineProps<{ number: string }>();
-const { locale, t } = useLocale();
-const invoice = computed(() =>
-    previewInvoices.value.find((record) => record.number === props.number),
+// One bill with its lines, as it is printed (billing.view). Whoever decides
+// (meta.decides) voids it until it is issued.
+const props = defineProps<{ building: string; invoice: string }>();
+const { t, locale } = useLocale();
+const { notify } = useToast();
+const reasonDialog = useTemplateRef('reasonDialog');
+const reasonForm = ref<RecordCreateDefinition>();
+const url = `${invoicesUrl(props.building)}/${props.invoice}`;
+const bill = ref<Invoice>();
+const decides = ref(false);
+const state = ref<'loading' | 'error' | 'missing' | 'ready'>('loading');
+const { record } = usePricedBuilding(
+    props.building,
+    () => bill.value?.invoice_no ?? t('invoice.title'),
 );
-const total = computed(() => (invoice.value ? invoiceTotal(invoice.value) : 0));
+
+async function load(): Promise<void> {
+    state.value = 'loading';
+    try {
+        const answer = (await readJson(url)) as {
+            data: Invoice;
+            meta: { decides: boolean };
+        };
+        bill.value = answer.data;
+        decides.value = answer.meta.decides;
+        state.value = 'ready';
+    } catch (error) {
+        state.value =
+            error instanceof ApiError && error.status === 404
+                ? 'missing'
+                : 'error';
+    }
+}
+void load();
+
+const voidable = computed(
+    () =>
+        decides.value &&
+        ['draft', 'approved'].includes(bill.value?.status ?? ''),
+);
+const money = (value: string): string =>
+    formatMoney(Number(value), locale.value, bill.value?.currency);
+// A moment as its day at the building.
+const day = (moment: string | null): string =>
+    moment
+        ? formatDate(
+              dayIn(record.value?.timezone ?? 'Asia/Dhaka', moment),
+              locale.value,
+              true,
+          )
+        : '–';
+
+const dates = computed(() =>
+    bill.value
+        ? [
+              [
+                  t('module.period'),
+                  dayRange(
+                      bill.value.starts_on,
+                      bill.value.ends_on,
+                      locale.value,
+                  ),
+              ],
+              [t('invoice.issue_date'), day(bill.value.issued_at)],
+              [t('dashboard.due'), day(bill.value.due_at)],
+          ]
+        : [],
+);
+const reading = computed(() =>
+    bill.value
+        ? [
+              [t('meters.number'), bill.value.meter_number ?? '–'],
+              ...(
+                  [
+                      ['readings.previous', bill.value.previous_reading],
+                      ['readings.current', bill.value.current_reading],
+                  ] as const
+              ).map(([label, value]) => [
+                  t(label),
+                  value === null
+                      ? '–'
+                      : formatNumber(Number(value), locale.value),
+              ]),
+              [
+                  t('invoice.used'),
+                  amountUsed(
+                      bill.value.consumption,
+                      bill.value.unit,
+                      locale.value,
+                  ),
+              ],
+          ]
+        : [],
+);
 const columns = computed(() => [
     { label: t('invoice.charge') },
     { label: t('invoice.quantity'), align: 'end' as const },
@@ -32,302 +118,228 @@ const columns = computed(() => [
     { label: t('dashboard.amount'), align: 'end' as const },
 ]);
 
-watchEffect(() => {
-    if (invoice.value) {
-        document.title = invoice.value.number + ' - GasFlow';
-    }
-});
+const print = (): void => window.print();
 
-const { statusLabel } = useStatusCatalogue();
-const detail = useTemplateRef('detail');
-const tabs = computed(() => [
-    { key: 'invoice', label: t('invoice.tab_invoice') },
-    { key: 'history', label: t('invoice.tab_history') },
-]);
-// Built only from dates the invoice has; Phase 5 adds the change logs.
-const history = computed<TimelineEntry[]>(() => {
-    const record = invoice.value;
-    if (!record) {
-        return [];
-    }
-    const entries: TimelineEntry[] = [];
-    if (record.issuedOn) {
-        entries.push({
-            key: 'issued',
-            at: record.issuedOn,
-            title: t('invoice.history_issued'),
-        });
-    }
-    entries.push({
-        key: 'due',
-        at: record.due,
-        title: t('invoice.history_due'),
-        detail: t('invoice.history_status').replace(
-            '{status}',
-            statusLabel('invoices', record.status),
-        ),
-    });
-    return entries;
-});
-
-// Printing always prints the invoice, whichever tab is open.
-async function printInvoice(): Promise<void> {
-    await detail.value?.show('invoice');
+async function startVoid(): Promise<void> {
+    reasonForm.value = {
+        label: t('invoice.void'),
+        description: t('invoice.void_hint'),
+        fields: [{ name: 'reason', label: t('meters.reason') }],
+        save: async (values) => {
+            const answer = (await writeJson(`${url}/status`, {
+                ...values,
+                status: 'void',
+            })) as { data: Invoice };
+            bill.value = answer.data;
+        },
+    };
     await nextTick();
-    window.print();
+    await reasonDialog.value?.open();
 }
 </script>
 
 <template>
-    <AppShell v-if="invoice" :page-label="t('dashboard.invoice')">
-        <DetailLayout ref="detail" :label="t('invoice.sections')" :tabs="tabs">
-            <template #actions>
+    <ServiceNotice
+        v-if="state === 'missing'"
+        mode="missing"
+        :heading="t('invoice.not_found')"
+        :description="t('invoice.not_found_description')"
+        :return-to="{ name: 'building-invoices', params: { building } }"
+    />
+    <AppShell v-else :page-label="t('invoice.title')">
+        <StatePanel
+            v-if="state === 'loading'"
+            state="loading"
+            :title="t('module.loading')"
+        />
+        <StatePanel
+            v-else-if="!bill"
+            state="error"
+            :title="t('module.load_failed')"
+        >
+            <button type="button" class="ui-button" @click="load">
+                {{ t('module.retry') }}
+            </button>
+        </StatePanel>
+        <div v-else class="grid min-w-0 gap-4">
+            <div class="flex flex-wrap items-center gap-2 print:hidden">
                 <RouterLink
-                    :to="{ name: 'customer-invoices' }"
+                    :to="{
+                        name: 'building-billing-cycle',
+                        params: { building, cycle: bill.billing_cycle_id },
+                    }"
                     class="ui-button"
                 >
                     <ArrowLeft />
                     {{ t('invoice.back') }}
                 </RouterLink>
-                <button
-                    type="button"
-                    class="ui-button ui-button-primary"
-                    @click="printInvoice"
-                >
-                    {{ t('invoice.print') }}
-                </button>
-            </template>
-
-            <template #invoice>
-                <article
-                    class="invoice-sheet min-w-0 rounded-panel border border-line bg-surface text-ink shadow-panel print:rounded-none print:shadow-none"
-                >
-                    <header
-                        class="flex flex-wrap items-start justify-between gap-5 border-b border-line p-4 sm:p-6 print:p-4"
+                <div class="ms-auto flex flex-wrap gap-2">
+                    <button
+                        v-if="voidable"
+                        type="button"
+                        class="ui-button"
+                        @click="startVoid"
                     >
-                        <div class="min-w-0">
-                            <p
-                                class="text-page-eyebrow font-bold tracking-wide text-ink-muted uppercase"
-                            >
-                                {{ t('invoice.demo') }}
-                            </p>
-                            <h1 class="mt-1 text-page-title font-bold text-ink">
-                                {{ t('dashboard.invoice') }}
-                            </h1>
-                            <div class="mt-2 flex flex-wrap items-center gap-2">
-                                <p
-                                    class="text-field-output font-semibold text-ink"
-                                >
-                                    {{ invoice.number }}
-                                </p>
-                                <StatusBadge
-                                    entity="invoices"
-                                    :value="invoice.status"
-                                />
-                            </div>
-                        </div>
-                        <div class="flex min-w-0 items-start gap-3">
-                            <span
-                                aria-hidden="true"
-                                class="grid size-10 shrink-0 place-items-center rounded-control bg-primary-soft text-xs font-bold text-primary"
-                                >{{ invoice.issuer.initials }}</span
-                            >
-                            <div class="min-w-0">
-                                <p
-                                    class="text-field-output font-semibold text-ink"
-                                >
-                                    {{ invoice.issuer.name }}
-                                </p>
-                                <address
-                                    class="mt-1 text-xs wrap-anywhere text-ink-muted not-italic"
-                                >
-                                    {{ invoice.issuer.address }}<br />
-                                    {{ invoice.issuer.email }}
-                                </address>
-                            </div>
-                        </div>
-                    </header>
-
-                    <div
-                        class="grid gap-4 p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-3 print:grid-cols-3 print:p-4"
+                        {{ t('invoice.void') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="ui-button ui-button-primary"
+                        @click="print"
                     >
-                        <div class="text-xs text-ink-muted">
-                            <h2 class="text-field-label font-medium">
-                                {{ t('invoice.bill_to') }}
-                            </h2>
+                        <Printer />
+                        {{ t('invoice.print') }}
+                    </button>
+                </div>
+            </div>
+
+            <article
+                class="invoice-sheet min-w-0 rounded-panel border border-line bg-surface text-ink shadow-panel print:rounded-none print:border-0 print:shadow-none"
+            >
+                <header
+                    class="flex flex-wrap items-start justify-between gap-5 border-b border-line p-4 sm:p-6 print:p-4"
+                >
+                    <div class="min-w-0">
+                        <h1 class="text-page-title font-bold text-ink">
+                            {{ t('invoice.title') }}
+                        </h1>
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
                             <p
-                                class="mt-1 text-field-output font-semibold text-ink"
+                                class="text-field-output font-semibold wrap-anywhere text-ink"
                             >
-                                {{ invoice.customer }}
+                                {{ bill.invoice_no }}
                             </p>
-                            <p class="mt-1">
-                                {{ invoice.building }} · {{ t('module.flat') }}
-                                {{ invoice.flat }}
-                            </p>
-                        </div>
-                        <dl class="grid content-start gap-2 text-xs">
-                            <div class="grid grid-cols-[1fr_auto] gap-2">
-                                <dt class="text-ink-muted">
-                                    {{ t('module.period') }}
-                                </dt>
-                                <dd class="font-medium text-ink">
-                                    {{
-                                        invoice.period
-                                            ? formatMonth(
-                                                  invoice.period,
-                                                  locale,
-                                              )
-                                            : t('module.october_period')
-                                    }}
-                                </dd>
-                            </div>
-                            <div class="grid grid-cols-[1fr_auto] gap-2">
-                                <dt class="text-ink-muted">
-                                    {{ t('invoice.issue_date') }}
-                                </dt>
-                                <dd class="font-medium text-ink">
-                                    {{
-                                        invoice.issuedOn
-                                            ? formatDate(
-                                                  invoice.issuedOn,
-                                                  locale,
-                                                  true,
-                                              )
-                                            : '—'
-                                    }}
-                                </dd>
-                            </div>
-                            <div class="grid grid-cols-[1fr_auto] gap-2">
-                                <dt class="text-ink-muted">
-                                    {{ t('dashboard.due') }}
-                                </dt>
-                                <dd class="font-medium text-ink">
-                                    {{ formatDate(invoice.due, locale, true) }}
-                                </dd>
-                            </div>
-                        </dl>
-                        <div
-                            class="rounded-control border border-line bg-surface-muted p-3 sm:col-span-2 lg:col-span-1 print:col-span-1"
-                        >
-                            <p
-                                class="text-field-label font-medium text-ink-muted"
-                            >
-                                {{ t('invoice.balance') }}
-                            </p>
-                            <p
-                                class="mt-1 text-lg font-bold text-ink tabular-nums"
-                            >
-                                {{ formatMoney(total - invoice.paid, locale) }}
-                            </p>
+                            <StatusBadge
+                                entity="invoices"
+                                :value="bill.status"
+                            />
                         </div>
                     </div>
-
-                    <section class="min-w-0 px-4 sm:px-6 print:px-4">
-                        <h2
-                            class="mb-2 text-field-output font-semibold text-ink"
+                    <div v-if="bill.vendor" class="min-w-0 text-xs">
+                        <p class="text-ink-muted">{{ t('invoice.from') }}</p>
+                        <p
+                            class="mt-1 text-field-output font-semibold wrap-anywhere text-ink"
                         >
-                            {{ t('invoice.charges') }}
+                            {{ bill.vendor }}
+                        </p>
+                    </div>
+                </header>
+
+                <div
+                    class="grid gap-4 p-4 text-xs sm:grid-cols-2 sm:p-6 lg:grid-cols-3 print:grid-cols-3 print:p-4"
+                >
+                    <div class="text-ink-muted">
+                        <h2 class="text-field-label font-medium">
+                            {{ t('invoice.bill_to') }}
                         </h2>
-                        <div
-                            class="overflow-hidden rounded-panel border border-line max-[30rem]:[--table-padding-inline:0.3125rem]"
+                        <p
+                            class="mt-1 text-field-output font-semibold wrap-anywhere text-ink"
                         >
-                            <DataTable
-                                :label="t('invoice.charges')"
-                                :columns="columns"
-                                :rows="invoice.lines"
-                                :row-key="(line) => line.charge"
-                            >
-                                <template #default="{ row: line }">
-                                    <th
-                                        scope="row"
-                                        class="text-start font-medium"
-                                    >
-                                        {{ t(line.charge) }}
-                                    </th>
-                                    <td
-                                        class="text-end whitespace-nowrap tabular-nums"
-                                    >
-                                        {{
-                                            formatNumber(line.quantity, locale)
-                                        }}
-                                        <span
-                                            v-if="
-                                                line.charge ===
-                                                'invoice.gas_usage'
-                                            "
-                                            >m³</span
-                                        >
-                                    </td>
-                                    <td
-                                        class="text-end whitespace-nowrap tabular-nums"
-                                    >
-                                        {{ formatMoney(line.rate, locale) }}
-                                    </td>
-                                    <td
-                                        class="text-end font-semibold whitespace-nowrap tabular-nums"
-                                    >
-                                        {{
-                                            formatMoney(
-                                                lineAmount(line),
-                                                locale,
-                                            )
-                                        }}
-                                    </td>
-                                </template>
-                            </DataTable>
-                        </div>
-                    </section>
-
-                    <footer
-                        class="flex justify-end p-4 sm:p-6 print:break-inside-avoid print:p-4"
+                            {{ bill.customer }}
+                        </p>
+                        <p class="mt-1">
+                            <template v-if="record"
+                                >{{ record.name }} ·
+                            </template>
+                            {{ t('module.flat') }} {{ bill.flat ?? '–' }}
+                        </p>
+                    </div>
+                    <dl
+                        v-for="(facts, index) in [dates, reading]"
+                        :key="index"
+                        class="grid content-start gap-2"
                     >
-                        <dl
-                            class="grid w-full max-w-xs gap-2.5 text-field-label"
+                        <div
+                            v-for="[label, value] in facts"
+                            :key="label"
+                            class="flex justify-between gap-3"
                         >
-                            <div class="flex justify-between gap-2">
-                                <dt class="text-ink-muted">
-                                    {{ t('invoice.total') }}
-                                </dt>
-                                <dd class="font-medium tabular-nums">
-                                    {{ formatMoney(total, locale) }}
-                                </dd>
-                            </div>
-                            <div class="flex justify-between gap-2">
-                                <dt class="text-ink-muted">
-                                    {{ t('invoice.payment') }}
-                                </dt>
-                                <dd class="font-medium tabular-nums">
-                                    {{ formatMoney(invoice.paid, locale) }}
-                                </dd>
-                            </div>
-                            <div
-                                class="flex justify-between gap-2 border-t border-line pt-2.5 text-field-output font-semibold"
+                            <dt class="text-ink-muted">{{ label }}</dt>
+                            <dd
+                                class="text-end font-medium wrap-anywhere text-ink tabular-nums"
                             >
-                                <dt>{{ t('invoice.balance') }}</dt>
-                                <dd class="tabular-nums">
+                                {{ value }}
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
+
+                <section class="min-w-0 px-4 sm:px-6 print:px-4">
+                    <h2 class="mb-2 text-field-output font-semibold text-ink">
+                        {{ t('invoice.charges') }}
+                    </h2>
+                    <div
+                        class="overflow-hidden rounded-panel border border-line max-[30rem]:[--table-padding-inline:0.3125rem]"
+                    >
+                        <DataTable
+                            :label="t('invoice.charges')"
+                            :columns="columns"
+                            :rows="bill.lines ?? []"
+                            :row-key="
+                                (line) => `${line.description} ${line.from}`
+                            "
+                        >
+                            <template #default="{ row: line }">
+                                <th scope="row" class="text-start font-medium">
+                                    {{ line.description }}
+                                    <span
+                                        v-if="line.from && line.to"
+                                        class="block text-xs font-normal text-ink-muted"
+                                        >{{
+                                            dayRange(line.from, line.to, locale)
+                                        }}</span
+                                    >
+                                </th>
+                                <td
+                                    class="text-end whitespace-nowrap tabular-nums"
+                                >
                                     {{
-                                        formatMoney(
-                                            total - invoice.paid,
+                                        amountUsed(
+                                            line.quantity,
+                                            line.unit === 'm3' ? 'm3' : null,
                                             locale,
                                         )
                                     }}
-                                </dd>
-                            </div>
-                        </dl>
-                    </footer>
-                </article>
-            </template>
+                                </td>
+                                <td
+                                    class="text-end whitespace-nowrap tabular-nums"
+                                >
+                                    {{
+                                        formatNumber(
+                                            Number(line.rate),
+                                            locale,
+                                            4,
+                                        )
+                                    }}
+                                </td>
+                                <td
+                                    class="text-end font-semibold whitespace-nowrap tabular-nums"
+                                >
+                                    {{ money(line.total) }}
+                                </td>
+                            </template>
+                        </DataTable>
+                    </div>
+                </section>
 
-            <template #history>
-                <RecordTimeline :entries="history" />
-            </template>
-        </DetailLayout>
+                <footer
+                    class="flex justify-end p-4 sm:p-6 print:break-inside-avoid print:p-4"
+                >
+                    <dl
+                        class="flex w-full max-w-xs justify-between gap-2 border-t border-line pt-2.5 text-field-output font-semibold"
+                    >
+                        <dt>{{ t('invoice.total') }}</dt>
+                        <dd class="tabular-nums">{{ money(bill.total) }}</dd>
+                    </dl>
+                </footer>
+            </article>
+        </div>
+        <RecordCreateDialog
+            v-if="reasonForm"
+            ref="reasonDialog"
+            title-id="invoice-void-title"
+            :definition="reasonForm"
+            @created="notify(t('module.saved'))"
+        />
     </AppShell>
-    <ServiceNotice
-        v-else
-        mode="missing"
-        :heading="t('invoice.not_found')"
-        :description="t('invoice.not_found_description')"
-        :return-to="{ name: 'customer-invoices' }"
-    />
 </template>

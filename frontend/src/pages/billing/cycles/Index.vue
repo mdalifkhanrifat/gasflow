@@ -1,200 +1,98 @@
-<script lang="ts">
-import { createPreviewRecords } from '@/lib/createPreviewRecords';
-
-interface BillingCycle {
-    id: string;
-    building: string;
-    period: string;
-    mode: 'cycle.internal' | 'cycle.authorized';
-    received: number;
-    expected: number;
-    reconciliation:
-        | 'cycle.pending_review'
-        | 'cycle.accepted'
-        | 'cycle.exception';
-    // billing_cycles statuses in status_definitions.
-    status: 'draft' | 'review' | 'approved';
-}
-
-let nextCycleId = 0;
-const {
-    rows: cycles,
-    add: addCycle,
-    update: updateRecord,
-    remove: removeRecord,
-} = createPreviewRecords<BillingCycle>(
-    [
-        {
-            id: 'lake-view',
-            building: 'Lake View Tower',
-            period: '2026-10',
-            mode: 'cycle.internal',
-            received: 48,
-            expected: 48,
-            reconciliation: 'cycle.pending_review',
-            status: 'review',
-        },
-        {
-            id: 'green-residency',
-            building: 'Green Residency',
-            period: '2026-10',
-            mode: 'cycle.authorized',
-            received: 36,
-            expected: 36,
-            reconciliation: 'cycle.accepted',
-            status: 'approved',
-        },
-        {
-            id: 'sunrise-heights',
-            building: 'Sunrise Heights',
-            period: '2026-10',
-            mode: 'cycle.internal',
-            received: 58,
-            expected: 60,
-            reconciliation: 'cycle.exception',
-            status: 'draft',
-        },
-    ],
-    (record) => record.id,
-);
-</script>
-
 <script setup lang="ts">
-import { computed, watchEffect } from 'vue';
+import { Plus } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import ModuleListing from '@/components/app/modules/ModuleListing.vue';
-import {
-    type TableColumn,
-    usePreviewTableSource,
-} from '@/components/app/tables/columns';
-import type { RecordCreateDefinition } from '@/components/app/modules/RecordCreateDialog.vue';
+import type { TableColumn } from '@/components/app/tables/columns';
 import { useLocale } from '@/composables/useLocale';
-import { formatNumber } from '@/lib/format';
+import { serverTableSource } from '@/lib/tableQuery';
+import { periodName } from '../../readings/readings';
+import { usePricedBuilding } from '../../tariffs/tariffs';
+import { type BillingCycle, cyclesUrl } from '../billing';
+import BillingIntro from '../BillingIntro.vue';
 
-const { locale, t } = useLocale();
-watchEffect(() => {
-    document.title = t('navigation.cycles') + ' - GasFlow';
-});
+// The months a building was billed for, newest first (billing.view).
+const props = defineProps<{ building: string }>();
+const { t, locale } = useLocale();
+const title = computed(() => t('navigation.cycles'));
+const { record } = usePricedBuilding(props.building, title);
+const manages = ref(false);
 
-const previewActions = {
-    editColumn: 'building',
-    onEdit: (key: string, value: string) =>
-        updateRecord(key, { building: value }),
-    onRemove: removeRecord,
-};
-
-const createRecord = computed<RecordCreateDefinition>(() => ({
-    label: t('module.add_cycle'),
-    fields: [
-        { name: 'building', label: t('topbar.building') },
-        {
-            name: 'period',
-            label: t('cycle.reading_period'),
-            type: 'month',
-            defaultValue: '2026-10',
-        },
-        {
-            name: 'mode',
-            label: t('cycle.mode'),
-            defaultValue: 'cycle.internal',
-            options: [
-                { value: 'cycle.internal', label: t('cycle.internal') },
-                { value: 'cycle.authorized', label: t('cycle.authorized') },
-            ],
-        },
-    ],
-    save: ({ building, period, mode }) => {
-        if (
-            cycles.value.some(
-                (record) =>
-                    record.period === period &&
-                    record.building.toLocaleLowerCase() ===
-                        building.toLocaleLowerCase(),
-            )
-        ) {
-            return { period: t('module.existing_cycle') };
-        }
-        addCycle({
-            id: 'preview-cycle-' + ++nextCycleId,
-            building,
-            period,
-            mode:
-                mode === 'cycle.authorized'
-                    ? 'cycle.authorized'
-                    : 'cycle.internal',
-            received: 0,
-            expected: 0,
-            reconciliation: 'cycle.pending_review',
-            status: 'draft',
-        });
+const source = serverTableSource(
+    cyclesUrl(props.building),
+    (item) => item as BillingCycle,
+    (meta) => {
+        manages.value = meta.manages === true;
     },
-}));
+);
 
 const columns = computed<TableColumn<BillingCycle>[]>(() => [
     {
-        key: 'number',
-        label: t('cycle.number'),
-        value: (cycle) => 'BC-' + cycle.period,
+        key: 'starts_on',
+        label: t('module.period'),
+        value: (row) => periodName(row, locale.value),
         sortable: true,
     },
     {
-        key: 'building',
-        label: t('topbar.building'),
-        value: (cycle) => cycle.building,
-        sortable: true,
+        key: 'invoices',
+        label: t('cycle.bills'),
+        value: (row) => row.invoices,
+        type: 'number',
     },
     {
-        key: 'period',
-        label: t('cycle.reading_period'),
-        value: (cycle) => cycle.period,
-        type: 'month',
-        sortable: true,
+        key: 'total',
+        label: t('invoice.total'),
+        value: (row) => Number(row.total),
+        type: 'money',
     },
     {
-        key: 'mode',
-        label: t('cycle.mode'),
-        value: (cycle) => t(cycle.mode),
-        sortable: true,
-    },
-    {
-        key: 'readings',
-        label: t('cycle.readings'),
-        value: (cycle) =>
-            formatNumber(cycle.received, locale.value) +
-            ' / ' +
-            formatNumber(cycle.expected, locale.value),
-        sortValue: (cycle) => cycle.received,
-        sortable: true,
-    },
-    {
-        key: 'reconciliation',
-        label: t('dashboard.reconciliation'),
-        value: (cycle) => t(cycle.reconciliation),
-        sortable: true,
+        key: 'due_on',
+        label: t('dashboard.due'),
+        value: (row) => row.due_on,
+        type: 'date',
+        includeYear: true,
     },
     {
         key: 'status',
         label: t('module.status'),
-        value: (cycle) => cycle.status,
+        value: (row) => row.status,
         type: 'status',
         statusEntity: 'billing_cycles',
         sortable: true,
     },
 ]);
-const source = usePreviewTableSource(
-    () => cycles.value,
-    () => columns.value,
-);
 </script>
 
 <template>
     <ModuleListing
         export-filename="billing-cycles.csv"
-        :title="t('navigation.cycles')"
+        :title="title"
         :columns="columns"
         :source="source"
-        :row-key="(cycle) => cycle.id"
-        :row-label="(cycle) => cycle.building"
-        :preview-actions="previewActions"
-        :create-record="createRecord"
-    />
+        :row-key="(row) => String(row.id)"
+        :row-link="
+            (row) => ({
+                name: 'building-billing-cycle',
+                params: { building, cycle: row.id },
+            })
+        "
+    >
+        <template #intro>
+            <BillingIntro
+                :building="building"
+                :record="record"
+                current="cycles"
+            />
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <p class="text-sm text-ink-muted">{{ t('cycle.intro') }}</p>
+                <RouterLink
+                    v-if="manages"
+                    :to="{ name: 'building-bill-month', params: { building } }"
+                    class="ui-button ui-button-primary"
+                >
+                    <Plus />
+                    {{ t('cycle.start') }}
+                </RouterLink>
+            </div>
+        </template>
+    </ModuleListing>
 </template>

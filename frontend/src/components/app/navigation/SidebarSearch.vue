@@ -25,15 +25,10 @@ const searchableNavigation = computed(() =>
 const query = ref('');
 const focused = ref(false);
 const term = computed(() => query.value.trim().replace(/\s+/g, ' '));
-const recordRoute = computed(() => {
-    if (/^bc-/i.test(term.value)) {
-        return 'billing-cycles';
-    }
-    if (/^(?:inv-|[0-9]{4}$)/i.test(term.value)) {
-        return 'customer-invoices';
-    }
-    return undefined;
-});
+// A bill's number ends in its month and place there: …/202610/0001.
+const recordRoute = computed(() =>
+    /\/\d{6}\/\d+$/.test(term.value) ? 'customer-invoices' : undefined,
+);
 const normalize = (value: string) => value.normalize().toLocaleLowerCase();
 const matches = computed(() => {
     if (recordRoute.value) {
