@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft, Printer } from '@lucide/vue';
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
+import { useRouter } from 'vue-router';
 import { ApiError, readJson, writeJson } from '@/api/client';
 import StatePanel from '@/components/app/feedback/StatePanel.vue';
 import RecordCreateDialog, {
@@ -15,6 +16,7 @@ import AppShell from '@/layouts/AppShell.vue';
 import ServiceNotice from '@/pages/errors/ServiceNotice.vue';
 import { dayIn } from '../../meters/meters';
 import { usePricedBuilding } from '../../tariffs/tariffs';
+import { usePaymentForm } from '../payments/payments';
 import {
     amountUsed,
     dayRange,
@@ -26,18 +28,21 @@ import Corrections from './Corrections.vue';
 
 // One bill with its lines, as it is printed (billing.view). Whoever decides
 // (meta.decides) voids it until it is issued; an issued one is corrected
-// below the sheet.
+// below the sheet, and its payments are recorded here (meta.records).
 const props = defineProps<{ building: string; invoice: string }>();
 const { t, locale } = useLocale();
 const { notify } = useToast();
+const router = useRouter();
+const paymentDialog = useTemplateRef('paymentDialog');
 const reasonDialog = useTemplateRef('reasonDialog');
 const reasonForm = ref<RecordCreateDefinition>();
 const url = `${invoicesUrl(props.building)}/${props.invoice}`;
 const bill = ref<Invoice>();
 const manages = ref(false);
+const records = ref(false);
 const decides = ref(false);
 const state = ref<'loading' | 'error' | 'missing' | 'ready'>('loading');
-const { record } = usePricedBuilding(
+const { record, today } = usePricedBuilding(
     props.building,
     () => bill.value?.invoice_no ?? t('invoice.title'),
 );
@@ -45,11 +50,12 @@ const { record } = usePricedBuilding(
 async function read(): Promise<void> {
     const answer = (await readJson(url)) as {
         data: Invoice;
-        meta: { manages: boolean; decides: boolean };
+        meta: { manages: boolean; decides: boolean; records: boolean };
     };
     bill.value = answer.data;
     manages.value = answer.meta.manages;
     decides.value = answer.meta.decides;
+    records.value = answer.meta.records;
 }
 
 async function load(): Promise<void> {
@@ -75,12 +81,36 @@ async function refresh(): Promise<void> {
     }
 }
 
-const corrected = computed(() => Number(bill.value?.credited ?? 0) > 0);
+const taken = computed(() =>
+    (
+        [
+            ['invoice.credited', bill.value?.credited],
+            ['account.paid', bill.value?.paid],
+        ] as const
+    ).filter(([, amount]) => Number(amount ?? 0) > 0),
+);
 const issued = computed(
     () =>
         bill.value !== undefined &&
         !['draft', 'approved', 'void'].includes(bill.value.status),
 );
+const payable = computed(
+    () => records.value && issued.value && Number(bill.value?.due ?? 0) > 0,
+);
+const { form: paymentForm, reset } = usePaymentForm({
+    building: props.building,
+    today,
+    bill: () => bill.value,
+    received: (payment) =>
+        void router.push({
+            name: 'building-payment',
+            params: { building: props.building, payment: payment.id },
+        }),
+});
+async function startPayment(): Promise<void> {
+    reset();
+    await paymentDialog.value?.open();
+}
 const voidable = computed(
     () =>
         decides.value &&
@@ -211,6 +241,24 @@ async function startVoid(): Promise<void> {
                     {{ t('invoice.back') }}
                 </RouterLink>
                 <div class="ms-auto flex flex-wrap gap-2">
+                    <RouterLink
+                        v-if="issued"
+                        :to="{
+                            name: 'building-customer-account',
+                            params: { building, customer: bill.customer_id },
+                        }"
+                        class="ui-button"
+                    >
+                        {{ t('account.title') }}
+                    </RouterLink>
+                    <button
+                        v-if="payable"
+                        type="button"
+                        class="ui-button"
+                        @click="startPayment"
+                    >
+                        {{ t('payment.add') }}
+                    </button>
                     <button
                         v-if="voidable"
                         type="button"
@@ -398,13 +446,15 @@ async function startVoid(): Promise<void> {
                                 {{ money(bill.total) }}
                             </dd>
                         </div>
-                        <template v-if="corrected">
+                        <template v-if="taken.length">
                             <div
+                                v-for="[label, amount] in taken"
+                                :key="label"
                                 class="flex justify-between gap-2 font-medium text-ink-muted"
                             >
-                                <dt>{{ t('invoice.credited') }}</dt>
+                                <dt>{{ t(label) }}</dt>
                                 <dd class="tabular-nums">
-                                    −{{ money(bill.credited ?? '0') }}
+                                    −{{ money(amount ?? '0') }}
                                 </dd>
                             </div>
                             <div
@@ -428,6 +478,13 @@ async function startVoid(): Promise<void> {
                 @changed="refresh"
             />
         </div>
+        <RecordCreateDialog
+            v-if="payable"
+            ref="paymentDialog"
+            title-id="invoice-payment-title"
+            :definition="paymentForm"
+            @created="notify(t('module.saved'))"
+        />
         <RecordCreateDialog
             v-if="reasonForm"
             ref="reasonDialog"

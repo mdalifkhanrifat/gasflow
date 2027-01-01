@@ -55,6 +55,7 @@ export interface InvoiceLine {
 export interface Invoice extends Measured {
     id: string;
     billing_cycle_id: number;
+    customer_id: number;
     starts_on: string;
     ends_on: string;
     invoice_no: string;
@@ -63,10 +64,11 @@ export interface Invoice extends Measured {
     status: string;
     issued_at: string | null;
     due_at: string | null;
-    // Only one bill alone has these: what credit notes took off and what is
-    // still due.
+    // Only one bill alone has these: what credit notes took off, what was
+    // paid and what is still due.
     lines?: InvoiceLine[];
     credited?: string;
+    paid?: string;
     due?: string;
     credit_notes?: CreditNote[];
     disputes?: Dispute[];

@@ -70,6 +70,7 @@ use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryBuildingController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryController;
 use App\Http\Controllers\Organizations\OrganizationSettingsController;
+use App\Http\Controllers\Payments\CustomerAccountController;
 use App\Http\Controllers\Payments\PaymentController;
 use App\Http\Controllers\Payments\PaymentMethodController;
 use App\Http\Controllers\Payments\PaymentStatusController;
@@ -315,6 +316,7 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::post('buildings/{building}/payments', [PaymentController::class, 'store'])->name('api.buildings.payments.store');
         Route::get('buildings/{building}/payments/{payment}', [PaymentController::class, 'show'])->name('api.buildings.payments.show');
         Route::put('buildings/{building}/payments/{payment}/status', [PaymentStatusController::class, 'update'])->name('api.buildings.payments.status.update');
+        Route::get('buildings/{building}/customers/{customer}/account', [CustomerAccountController::class, 'show'])->whereNumber('customer')->name('api.buildings.customers.account.show');
         Route::get('buildings/{building}/billing-disputes', [BillingDisputeController::class, 'index'])->name('api.buildings.billing-disputes.index');
         Route::post('buildings/{building}/invoices/{invoice}/disputes', [BillingDisputeController::class, 'store'])->name('api.buildings.invoices.disputes.store');
         // Installation costs paid in installments on those bills (Phase 8E): read as the invoices; drafted with

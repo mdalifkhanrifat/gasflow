@@ -41,7 +41,7 @@ use Illuminate\Support\Facades\DB;
  * @property string $tax_total
  * @property string $discount_total
  * @property string $credit_total
- * @property string $total
+ * @property numeric-string $total
  * @property string $status draft / approved / issued / partially_paid / paid / overdue / written_off / void (status_definitions)
  * @property Carbon|null $issued_at
  * @property Carbon|null $due_at

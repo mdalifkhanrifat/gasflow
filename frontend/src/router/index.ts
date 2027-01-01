@@ -529,6 +529,36 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/payments',
+            name: 'building-payments',
+            component: () => import('@/pages/billing/payments/Index.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'payments',
+                permission: ['billing.view'],
+            },
+        },
+        {
+            path: '/buildings/:building/payments/:payment',
+            name: 'building-payment',
+            component: () => import('@/pages/billing/payments/Show.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'payments',
+                permission: ['billing.view'],
+            },
+        },
+        {
+            path: '/buildings/:building/customers/:customer/account',
+            name: 'building-customer-account',
+            component: () => import('@/pages/billing/accounts/Show.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'payments',
+                permission: ['billing.view'],
+            },
+        },
+        {
             path: '/buildings/:building/price-differences',
             name: 'building-price-differences',
             component: () =>
@@ -596,6 +626,22 @@ const router = createRouter({
                 return building.value
                     ? {
                           name: 'building-invoices',
+                          params: { building: building.value.id },
+                          query: to.query,
+                      }
+                    : { name: 'buildings' };
+            },
+        },
+        {
+            path: '/billing/payments',
+            name: 'payments',
+            component: () => import('@/pages/billing/payments/Index.vue'),
+            meta: { permission: ['billing.view'], feature: 'module.billing' },
+            beforeEnter: (to) => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-payments',
                           params: { building: building.value.id },
                           query: to.query,
                       }

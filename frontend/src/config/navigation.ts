@@ -215,7 +215,13 @@ export const navigation = [
                 permission: ['billing.view'],
                 needsOrganization: true,
             },
-            { label: 'navigation.payments', icon: CreditCard },
+            {
+                label: 'navigation.payments',
+                icon: CreditCard,
+                route: 'payments',
+                permission: ['billing.view'],
+                needsOrganization: true,
+            },
             { label: 'navigation.ledger', icon: BookOpen },
             {
                 label: 'navigation.disputes',

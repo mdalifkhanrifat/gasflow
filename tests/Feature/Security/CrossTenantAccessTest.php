@@ -185,6 +185,7 @@ const REVIEWED_API_ROUTES = [
     'GET|HEAD api/v1/buildings/{building}/credit-notes' => 'billing.view in that building, by its owner or a vendor of it, which finds those on its own invoices only (BillCorrectionApiTest)',
     'POST api/v1/buildings/{building}/invoices/{invoice}/credit-notes' => 'billing.manage, by the vendor that billed it (BillCorrectionApiTest)',
     'PUT api/v1/buildings/{building}/credit-notes/{note}/status' => 'billing.manage and the permission of the move, on an own invoice (BillCorrectionApiTest)',
+    'GET|HEAD api/v1/buildings/{building}/customers/{customer}/account' => 'billing.view in that building, by its owner or a vendor of it, which finds what it billed only (CustomerAccountApiTest)',
     'GET|HEAD api/v1/buildings/{building}/payments' => 'billing.view in that building, by its owner or a vendor of it, which finds its own only (PaymentApiTest)',
     'POST api/v1/buildings/{building}/payments' => 'payment.record, by the vendor that billed the customer (PaymentApiTest)',
     'GET|HEAD api/v1/buildings/{building}/payments/{payment}' => 'billing.view in that building; one of those it lists (PaymentApiTest)',

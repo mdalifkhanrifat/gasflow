@@ -39,6 +39,6 @@ class InvoiceController extends Controller
 
         return (new InvoiceResource(Invoice::query()->readableIn($record, $tenant->organization()?->id)
             ->where('public_id', $invoice)->with(['cycle', 'lines', 'creditNotes' => ['author', 'approver'], 'disputes.author'])->firstOrFail()))
-            ->additional(['meta' => ['manages' => Gate::allows('manageBilling', $record), 'decides' => Gate::allows('decideBilling', $record)]]);
+            ->additional(['meta' => ['manages' => Gate::allows('manageBilling', $record), 'decides' => Gate::allows('decideBilling', $record), 'records' => Gate::allows('recordPayments', $record)]]);
     }
 }
