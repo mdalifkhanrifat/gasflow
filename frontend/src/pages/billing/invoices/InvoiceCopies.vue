@@ -122,6 +122,10 @@ const facts = computed(() => [
     margin: 8mm;
 }
 
+.invoice-copies + .invoice-copies {
+    break-before: page;
+}
+
 .invoice-copies {
     page: invoice-copies;
     font-size: 8pt;

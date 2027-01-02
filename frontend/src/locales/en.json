@@ -262,7 +262,7 @@
     "service.back": "Back Page",
     "invoice.back": "Back to the month’s bills",
     "invoice.print": "Print / Save PDF",
-    "invoice.print_copies": "Print 3 copies",
+    "invoice.print_copies": "Print 3 copies (A4)",
     "invoice.copy_owner": "Owner's copy",
     "invoice.copy_customer": "Customer's copy",
     "invoice.copy_collector": "Collector's copy",
@@ -1484,5 +1484,14 @@
     "my_bills.rate_days": "Days",
     "my_bills.since": "Since {day}",
     "my_bills.changed": "The rate has changed {times} time(s) since your first bill.",
-    "my_bills.not_changed": "The rate has not changed since your first bill."
+    "my_bills.not_changed": "The rate has not changed since your first bill.",
+    "print_month.title": "Print all bills, 3 copies",
+    "print_month.paper": "Paper",
+    "print_month.a4": "A4 (210 × 297 mm), portrait",
+    "print_month.pages": "Pages needed",
+    "print_month.count": "{count} page(s), one a bill",
+    "print_month.hint": "Each page has three copies of one bill: the owner's, the customer's and the collector's. A copy is about 210 × 99 mm, with a line to cut along. Set the printer to A4 paper and 100% scale.",
+    "print_month.long": "{count} bill(s) have many lines and may need a second page.",
+    "print_month.none": "No bill of this month is issued.",
+    "print_month.not_found": "The month was not found"
 }

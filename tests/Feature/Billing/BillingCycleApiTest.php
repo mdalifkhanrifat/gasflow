@@ -219,6 +219,17 @@ describe('reading the bills', function () {
         ]]);
     })->with('billing layers');
 
+    it('gives each bill of a month with its lines to print', function (bool $rowLevelSecurity) {
+        // Arrange
+        $cycleId = draftFebruary($this->world, $rowLevelSecurity);
+
+        // Act
+        $response = test()->getJson("{$this->url}/{$cycleId}/invoices?include=lines");
+
+        // Assert
+        $response->assertOk()->assertJsonPath('data.*.lines.0.total', ['600.00', '300.00'])->assertJsonPath('data.*.due', ['600.00', '300.00']);
+    })->with('billing layers');
+
     it('lists every month of the building, the newest first', function (bool $rowLevelSecurity) {
         // Arrange
         draftFebruary($this->world);

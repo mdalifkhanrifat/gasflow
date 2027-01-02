@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Printer } from '@lucide/vue';
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { ApiValidationError, readJson, writeJson } from '@/api/client';
 import StatCard from '@/components/app/dashboard/StatCard.vue';
@@ -253,6 +254,17 @@ async function takeBack(status: Undo): Promise<void> {
                     />
                 </dl>
                 <p v-if="hint" class="text-sm text-ink">{{ hint }}</p>
+                <RouterLink
+                    v-if="['issued', 'locked'].includes(shown.status)"
+                    :to="{
+                        name: 'building-billing-cycle-print',
+                        params: { building, cycle },
+                    }"
+                    class="ui-button justify-self-start"
+                >
+                    <Printer />
+                    {{ t('print_month.title') }}
+                </RouterLink>
                 <div
                     v-if="steps.length || undo"
                     class="flex flex-wrap items-center gap-2"

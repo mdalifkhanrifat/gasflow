@@ -531,6 +531,16 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/billing-cycles/:cycle/print',
+            name: 'building-billing-cycle-print',
+            component: () => import('@/pages/billing/cycles/Print.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'billing-cycles',
+                permission: ['billing.view'],
+            },
+        },
+        {
             path: '/buildings/:building/billing-cycles/:cycle',
             name: 'building-billing-cycle',
             component: () => import('@/pages/billing/cycles/Show.vue'),

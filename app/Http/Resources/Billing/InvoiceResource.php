@@ -7,8 +7,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * An invoice as the API shows it, with the days of its cycle. One alone also
- * has its lines, credit notes, disputes, what was paid and what is still due.
+ * An invoice as the API shows it, with the days of its cycle. One alone, or
+ * listed with its lines, also has its lines, credit notes, disputes, what was paid and what is still due.
  *
  * @mixin Invoice
  */

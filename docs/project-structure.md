@@ -1360,7 +1360,8 @@ number and their mobile number (`POST guest/bills`, `Actions/Portal/FindCustomer
 and `CustomerBills.vue` shows their bills, payments and rates.
 
 An issued bill also prints three times on one A4 page, for the owner, the
-customer and the collector: `invoices/InvoiceCopies.vue` (on paper only). What
+customer and the collector: `invoices/InvoiceCopies.vue` (on paper only);
+`cycles/Print.vue` prints every issued bill of a month so, one page a bill. What
 the sheet and the copies say comes from `invoices/invoiceText.ts`.
 
 The messages to customers (Phase 10C-2): `pages/billing/messages/Index.vue`

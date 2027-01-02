@@ -262,7 +262,7 @@
     "service.back": "আগের পেজে ফিরুন",
     "invoice.back": "মাসের বিলে ফিরুন",
     "invoice.print": "প্রিন্ট / PDF সেভ",
-    "invoice.print_copies": "৩ কপি প্রিন্ট",
+    "invoice.print_copies": "৩ কপি প্রিন্ট (A4)",
     "invoice.copy_owner": "মালিকপক্ষের কপি",
     "invoice.copy_customer": "গ্রাহকের কপি",
     "invoice.copy_collector": "দায়িত্বপ্রাপ্ত ব্যক্তির কপি",
@@ -1484,5 +1484,14 @@
     "my_bills.rate_days": "কবে থেকে কবে",
     "my_bills.since": "{day} থেকে এখনো",
     "my_bills.changed": "আপনার প্রথম বিলের পর থেকে দর {times} বার বদলেছে।",
-    "my_bills.not_changed": "আপনার প্রথম বিলের পর থেকে দর বদলায়নি।"
+    "my_bills.not_changed": "আপনার প্রথম বিলের পর থেকে দর বদলায়নি।",
+    "print_month.title": "সব বিল ৩ কপি প্রিন্ট",
+    "print_month.paper": "কাগজ",
+    "print_month.a4": "A4 (210 × 297 মিমি), খাড়া",
+    "print_month.pages": "কত পাতা লাগবে",
+    "print_month.count": "{count}টা পাতা, প্রতি বিলে একটা",
+    "print_month.hint": "প্রতি পাতায় একটা বিলের তিন কপি: মালিকপক্ষ, গ্রাহক আর দায়িত্বপ্রাপ্ত ব্যক্তির। প্রতি কপি প্রায় 210 × 99 মিমি, কাটার দাগ দেওয়া। প্রিন্টারে কাগজ A4 আর scale 100% রাখুন।",
+    "print_month.long": "{count}টা বিলে লাইন বেশি, তাই দ্বিতীয় পাতা লাগতে পারে।",
+    "print_month.none": "এই মাসে ইস্যু করা কোনো বিল নেই।",
+    "print_month.not_found": "মাসটা পাওয়া যায়নি"
 }

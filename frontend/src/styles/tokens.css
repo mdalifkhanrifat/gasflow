@@ -379,7 +379,7 @@
 
 /* Stable light colors and text sizes for invoice printouts. */
 @media print {
-    :root:has(.invoice-sheet) {
+    :root:has(.invoice-sheet, .invoice-copies) {
         color-scheme: light;
         --background: white;
         --surface: white;
