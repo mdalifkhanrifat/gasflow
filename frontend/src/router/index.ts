@@ -569,6 +569,20 @@ const router = createRouter({
             },
         },
         {
+            // The books of the organization, month by month (Phase 9G).
+            path: '/ledger',
+            name: 'ledger',
+            component: () => import('@/pages/ledger/Index.vue'),
+            meta: { permission: ['ledger.close'] },
+        },
+        {
+            path: '/ledger/:month/:account',
+            name: 'ledger-account',
+            component: () => import('@/pages/ledger/Account.vue'),
+            props: true,
+            meta: { navigationRoute: 'ledger', permission: ['ledger.close'] },
+        },
+        {
             path: '/buildings/:building/price-differences',
             name: 'building-price-differences',
             component: () =>

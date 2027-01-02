@@ -86,7 +86,8 @@ export function readTablePage<Row>(
     };
 }
 
-// Rows from a list endpoint built on TableRequest; meta gets what the
+// Rows from a list endpoint built on TableRequest, whose path may have a query
+// of its own (?month=2026-02); meta gets what the
 // endpoint adds to the page's numbers, such as whether the user writes there.
 export function serverTableSource<Row>(
     path: string,
@@ -96,7 +97,7 @@ export function serverTableSource<Row>(
     return {
         load: async (query) => {
             const payload = await readJson(
-                `${path}?${toSearchParams(query).toString()}`,
+                `${path}${path.includes('?') ? '&' : '?'}${toSearchParams(query).toString()}`,
             );
             const page = readTablePage(payload, mapRow);
             if (isRecord(payload) && isRecord(payload.meta)) {

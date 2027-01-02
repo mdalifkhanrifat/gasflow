@@ -222,7 +222,13 @@ export const navigation = [
                 permission: ['billing.view'],
                 needsOrganization: true,
             },
-            { label: 'navigation.ledger', icon: BookOpen },
+            {
+                label: 'navigation.ledger',
+                icon: BookOpen,
+                route: 'ledger',
+                permission: ['ledger.close'],
+                needsOrganization: true,
+            },
             {
                 label: 'navigation.disputes',
                 icon: Flag,

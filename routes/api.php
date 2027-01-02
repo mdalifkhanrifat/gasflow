@@ -42,6 +42,9 @@ use App\Http\Controllers\Identity\UserDeviceController;
 use App\Http\Controllers\Installations\InstallationAgreementController;
 use App\Http\Controllers\Installations\InstallationAgreementStatusController;
 use App\Http\Controllers\Installations\InstallmentStatusController;
+use App\Http\Controllers\Ledger\LedgerClosingController;
+use App\Http\Controllers\Ledger\LedgerEntryController;
+use App\Http\Controllers\Ledger\TrialBalanceController;
 use App\Http\Controllers\Lifecycle\HiddenRecordRestoreController;
 use App\Http\Controllers\Lifecycle\RecordHistoryController;
 use App\Http\Controllers\Lifecycle\RecycleBinController;
@@ -432,6 +435,10 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::put('customers/{customer}/status', [CustomerStatusController::class, 'update'])->name('api.customers.status.update');
 
         Route::get('tenancy/context', [TenantContextController::class, 'show'])->name('api.tenancy.context.show');
+        // The books of the request's organization (Phase 9G): read and closed month by month with ledger.close.
+        Route::get('ledger/trial-balance', [TrialBalanceController::class, 'show'])->name('api.ledger.trial-balance.show');
+        Route::get('ledger/accounts/{account}/entries', [LedgerEntryController::class, 'index'])->name('api.ledger.accounts.entries.index');
+        Route::post('ledger/closings', [LedgerClosingController::class, 'store'])->name('api.ledger.closings.store');
         // The Settings page (D73-7): the organization's defaults and the security rules.
         Route::get('tenancy/settings', [OrganizationSettingsController::class, 'show'])->name('api.tenancy.settings.show');
         Route::put('tenancy/settings', [OrganizationSettingsController::class, 'update'])->name('api.tenancy.settings.update');
