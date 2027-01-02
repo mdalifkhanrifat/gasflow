@@ -16,6 +16,7 @@ use App\Services\Identity\RowLevelSecurityUserProvider;
 use App\Services\Lifecycle\DatabaseContext;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Cache\RateLimiting\Unlimited;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
@@ -75,13 +76,22 @@ class FortifyServiceProvider extends ServiceProvider
         ));
 
         // Five codes a minute per pending sign-in (the user from the password step).
-        RateLimiter::for('two-factor', fn (Request $request) => Limit::perMinute(5)
-            ->by('two-factor:'.$request->session()->get('login.id', $request->ip()))
-            ->response(fn (Request $request, array $headers) => response()->json(
-                ['message' => trans('auth.throttle', ['seconds' => $headers['Retry-After'] ?? 60])],
-                429,
-                $headers,
-            )));
+        RateLimiter::for('two-factor', fn (Request $request) => self::answering(Limit::perMinute(5)
+            ->by('two-factor:'.$request->session()->get('login.id', $request->ip()))));
+
+        // What one address may try, whatever email it names (an office shares
+        // one), and how often a signed-in user's current password may be guessed.
+        // Fortify itself limits the sign-in per email and address.
+        RateLimiter::for('auth', function (Request $request): Limit {
+            $limit = match ($request->route()?->getName()) {
+                'login.store' => Limit::perMinute(30)->by('login:'.$request->ip()),
+                'password.email', 'password.update' => Limit::perMinute(10)->by('reset:'.$request->ip()),
+                'user-password.update' => Limit::perMinute(6)->by('password:'.($request->user()?->getAuthIdentifier() ?? $request->ip())),
+                default => Limit::none(),
+            };
+
+            return $limit instanceof Unlimited ? $limit : self::answering($limit);
+        });
 
         Fortify::authenticateUsing($this->authenticate(...));
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
@@ -91,6 +101,15 @@ class FortifyServiceProvider extends ServiceProvider
         // never on the Host header of the request that asked for it.
         ResetPassword::createUrlUsing(fn (User $user, string $token): string => rtrim((string) config('app.url'), '/')
             .'/reset-password/'.$token.'?'.http_build_query(['email' => $user->email]));
+    }
+
+    private static function answering(Limit $limit): Limit
+    {
+        return $limit->response(fn (Request $request, array $headers) => response()->json(
+            ['message' => trans('auth.throttle', ['seconds' => $headers['Retry-After'] ?? 60])],
+            429,
+            $headers,
+        ));
     }
 
     /**

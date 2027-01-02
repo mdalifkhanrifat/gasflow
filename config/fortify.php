@@ -13,7 +13,7 @@ return [
 
     'guard' => 'web',
 
-    'middleware' => ['web'],
+    'middleware' => ['web', 'throttle:auth'],
 
     'auth_middleware' => 'auth',
 

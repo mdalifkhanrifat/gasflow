@@ -6,6 +6,7 @@ use App\Actions\Identity\UseRecoveryCode;
 use App\Models\Concerns\HasLifecycle;
 use App\Models\Concerns\HasPublicId;
 use Database\Factories\UserFactory;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -88,6 +89,17 @@ class User extends Authenticatable implements HasLocalePreference
     public function replaceRecoveryCode($code): void
     {
         app(UseRecoveryCode::class)->handle($this, $code);
+    }
+
+    /**
+     * The forgotten password email goes out after the answer: the time it takes
+     * would tell which emails have an account.
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        defer(fn () => $this->notify(new ResetPassword($token)));
     }
 
     /**

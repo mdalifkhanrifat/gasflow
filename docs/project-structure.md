@@ -1642,3 +1642,14 @@ tests/
 | event           | what happened, past tense         | `InvoiceIssued`                                    |
 | artisan command | `<area>:<verb>`, class `…Command` | `audit:geoip-update`, `UpdateGeoIpDatabaseCommand` |
 | migration       | Laravel default                   | `create_invoices_table`                            |
+
+## Security rules to keep (Phase 11F, V7.88)
+
+- The CSP (`docker/nginx/snippets/security-headers.conf`) runs only the app's own
+  script files: no inline script, no script or font from another site.
+- The `auth` rate limit (`FortifyServiceProvider`) counts tries per address,
+  whatever email is named, and guesses of the current password.
+- A message whose sending would tell that an account exists goes out after the
+  answer (`User::sendPasswordResetNotification`).
+- A shared catalogue is written only with `platform.catalogue.manage`
+  (`LifecycleSchema::requirePermission`).

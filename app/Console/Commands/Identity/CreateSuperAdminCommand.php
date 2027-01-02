@@ -3,6 +3,7 @@
 namespace App\Console\Commands\Identity;
 
 use App\Actions\Identity\CreateFirstSuperAdmin;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Password;
 use RuntimeException;
@@ -44,7 +45,7 @@ class CreateSuperAdminCommand extends Command
             return self::FAILURE;
         }
 
-        $user->sendPasswordResetNotification(Password::broker()->createToken($user));
+        $user->notify(new ResetPassword(Password::broker()->createToken($user)));
         $this->components->info("{$email} is the platform super admin; a password link was sent to them.");
 
         return self::SUCCESS;
