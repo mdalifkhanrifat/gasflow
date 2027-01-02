@@ -72,6 +72,18 @@ class TariffVersion extends Model
             fn (Builder $own) => $own->where('vendor_organization_id', $organizationId));
     }
 
+    /**
+     * Those that priced any of the days (Y-m-d).
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function pricedBetween(Builder $query, string $from, string $to): void
+    {
+        $query->whereIn('status', self::PRICING)->where('effective_from', '<=', $to)
+            ->where(fn (Builder $end) => $end->whereNull('effective_to')->orWhere('effective_to', '>=', $from));
+    }
+
     /** @return BelongsTo<User, $this> */
     public function approver(): BelongsTo
     {

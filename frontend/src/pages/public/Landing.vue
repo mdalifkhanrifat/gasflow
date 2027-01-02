@@ -70,6 +70,11 @@ const operations = [
                                 class="ui-button"
                                 >{{ t('public.open_preview') }}</RouterLink
                             >
+                            <RouterLink
+                                :to="{ name: 'customer-bills' }"
+                                class="ui-button"
+                                >{{ t('my_bills.title') }}</RouterLink
+                            >
                         </div>
                     </div>
                     <DashboardPanel

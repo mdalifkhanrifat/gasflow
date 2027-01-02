@@ -1355,6 +1355,10 @@ same before a rate is approved. `installations/` (Phase 8E,
 lists what customers pay in installments; `AgreementSheet.vue` shows one with
 its parts and starts it, `installations.ts` holds the calls and the forms.
 
+`pages/public/MyBills.vue` (`/my-bills`, V7.84) asks a customer for the meter
+number and their mobile number (`POST guest/bills`, `Actions/Portal/FindCustomerBills`)
+and `CustomerBills.vue` shows their bills, payments and rates.
+
 An issued bill also prints three times on one A4 page, for the owner, the
 customer and the collector: `invoices/InvoiceCopies.vue` (on paper only). What
 the sheet and the copies say comes from `invoices/invoiceText.ts`.

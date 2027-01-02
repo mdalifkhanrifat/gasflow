@@ -87,6 +87,12 @@ const router = createRouter({
             meta: { public: true },
         },
         {
+            path: '/my-bills',
+            name: 'customer-bills',
+            component: () => import('@/pages/public/MyBills.vue'),
+            meta: { public: true },
+        },
+        {
             path: '/two-factor/setup',
             name: 'two-factor-setup',
             component: () => import('@/pages/auth/TwoFactorSetup.vue'),

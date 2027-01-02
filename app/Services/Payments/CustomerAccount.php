@@ -21,16 +21,18 @@ use Illuminate\Support\Collection;
  */
 final class CustomerAccount
 {
-    private const array NOT_BILLED = ['draft', 'approved', 'void'];
+    /** Statuses of a bill the customer does not owe. */
+    public const array NOT_BILLED = ['draft', 'approved', 'void'];
 
     /**
+     * @param  bool  $collected  only what the organization itself collects, also for the building's owner
      * @return array{customer: array{id: int, name: string, flat: string|null}, currency: string, billed: numeric-string, credited: numeric-string, paid: numeric-string, refunded: numeric-string, installments: numeric-string, written_off: numeric-string, balance: numeric-string, entries: list<Entry>}|null null when nothing was billed or paid there
      */
-    public function of(Building $building, int $customerId, ?int $organizationId): ?array
+    public function of(Building $building, int $customerId, ?int $organizationId, bool $collected = false): ?array
     {
-        $bills = Invoice::query()->readableIn($building, $organizationId)->where('customer_id', $customerId)->whereNotIn('status', self::NOT_BILLED)
+        $bills = Invoice::query()->{$collected ? 'billedBy' : 'readableIn'}($building, $organizationId)->where('customer_id', $customerId)->whereNotIn('status', self::NOT_BILLED)
             ->with(['creditNotes' => fn ($notes) => $notes->whereIn('status', ['approved', 'applied'])->where('is_deleted', false)])->orderBy('id')->get();
-        $payments = Payment::query()->readableIn($building, $organizationId)->where('customer_id', $customerId)->whereIn('status', ['succeeded', 'refunded'])
+        $payments = Payment::query()->{$collected ? 'collectedBy' : 'readableIn'}($building, $organizationId)->where('customer_id', $customerId)->whereIn('status', ['succeeded', 'refunded'])
             ->with(['refunds' => fn ($refunds) => $refunds->where('status', 'completed'),
                 'allocations' => fn ($shares) => $shares->where('status', 'active')->whereNotNull('installation_installment_id')->with('installment.agreement')])->names()->get();
         $latest = $bills->last();

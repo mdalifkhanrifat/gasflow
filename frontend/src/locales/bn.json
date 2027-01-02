@@ -1470,5 +1470,19 @@
     "gateway.secret.username": "Username",
     "gateway.secret.password": "Password",
     "gateway.kept": "আগেরটা রাখা আছে, দেখানো হয় না। বদলাতে চাইলে তবেই লিখুন।",
-    "gateway.use": "অনলাইন payment-এ এই account ব্যবহার করুন"
+    "gateway.use": "অনলাইন payment-এ এই account ব্যবহার করুন",
+    "my_bills.title": "নিজের বিল দেখুন",
+    "my_bills.customer": "আপনি গ্যাসের গ্রাহক?",
+    "my_bills.hint": "বিলে বা মিটারে লেখা মিটার নম্বর আর গ্যাস সরবরাহকারীর কাছে দেওয়া মোবাইল নম্বর, দুটোই লাগবে।",
+    "my_bills.phone": "মোবাইল নম্বর",
+    "my_bills.show": "বিল দেখুন",
+    "my_bills.too_many": "অনেকবার ভুল হয়েছে। ১৫ মিনিট পরে আবার চেষ্টা করুন।",
+    "my_bills.leave": "শেষ, বন্ধ করুন",
+    "my_bills.all": "সব বিল",
+    "my_bills.account": "বিল ও জমার হিসাব",
+    "my_bills.rates": "গ্যাসের দর",
+    "my_bills.rate_days": "কবে থেকে কবে",
+    "my_bills.since": "{day} থেকে এখনো",
+    "my_bills.changed": "আপনার প্রথম বিলের পর থেকে দর {times} বার বদলেছে।",
+    "my_bills.not_changed": "আপনার প্রথম বিলের পর থেকে দর বদলায়নি।"
 }

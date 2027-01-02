@@ -1470,5 +1470,19 @@
     "gateway.secret.username": "Username",
     "gateway.secret.password": "Password",
     "gateway.kept": "Saved and never shown. Write one only to change it.",
-    "gateway.use": "Use this account for online payments"
+    "gateway.use": "Use this account for online payments",
+    "my_bills.title": "See my bills",
+    "my_bills.customer": "Are you a gas customer?",
+    "my_bills.hint": "Both are needed: the meter number on your bill or meter, and the mobile number your gas supplier has.",
+    "my_bills.phone": "Mobile number",
+    "my_bills.show": "Show my bills",
+    "my_bills.too_many": "Too many wrong tries. Try again in 15 minutes.",
+    "my_bills.leave": "Done, close",
+    "my_bills.all": "All bills",
+    "my_bills.account": "Bills and payments",
+    "my_bills.rates": "Gas rate",
+    "my_bills.rate_days": "Days",
+    "my_bills.since": "Since {day}",
+    "my_bills.changed": "The rate has changed {times} time(s) since your first bill.",
+    "my_bills.not_changed": "The rate has not changed since your first bill."
 }

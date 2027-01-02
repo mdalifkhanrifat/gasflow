@@ -46,16 +46,11 @@ class SaveCustomerRequest extends FormRequest
         return ['phone.regex' => __('customers.phone_format')];
     }
 
-    /**
-     * A mobile number however it is written, +880 1712-345678 or ০১৭১২৩৪৫৬৭৮,
-     * is kept as 01712345678.
-     */
     protected function prepareForValidation(): void
     {
         $phone = $this->input('phone');
         if (is_string($phone)) {
-            $digits = str_replace([...mb_str_split('০১২৩৪৫৬৭৮৯'), ' ', '-'], [...range('0', '9'), '', ''], $phone);
-            $this->merge(['phone' => preg_replace('/^(\+|00)?88(?=01)/', '', $digits)]);
+            $this->merge(['phone' => Customer::mobileNumber($phone)]);
         }
     }
 }

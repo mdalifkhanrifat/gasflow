@@ -37,6 +37,17 @@ class Customer extends Model
     use HasLifecycle, HasPublicId, SoftDeletes;
 
     /**
+     * A mobile number however it is written, +880 1712-345678 or ০১৭১২৩৪৫৬৭৮,
+     * as it is kept: 01712345678.
+     */
+    public static function mobileNumber(string $written): string
+    {
+        $digits = str_replace([...mb_str_split('০১২৩৪৫৬৭৮৯'), ' ', '-'], [...range('0', '9'), '', ''], $written);
+
+        return (string) preg_replace('/^(\+|00)?88(?=01)/', '', $digits);
+    }
+
+    /**
      * The context organization's customer, or a 404.
      */
     public static function inContext(string $publicId, TenantContext $tenant): self

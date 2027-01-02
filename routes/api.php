@@ -83,6 +83,7 @@ use App\Http\Controllers\Payments\PaymentMethodController;
 use App\Http\Controllers\Payments\PaymentStatusController;
 use App\Http\Controllers\Payments\RefundController;
 use App\Http\Controllers\Payments\RefundStatusController;
+use App\Http\Controllers\Portal\CustomerBillsController;
 use App\Http\Controllers\Portal\GuestInvoiceController;
 use App\Http\Controllers\Portal\GuestLinkController;
 use App\Http\Controllers\Reconciliation\ReconciliationController;
@@ -139,6 +140,8 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
 
     // The bill of a link, for whoever has it (Phase 10A).
     Route::get('guest/invoice', [GuestInvoiceController::class, 'show'])->middleware('throttle:30,1')->name('api.guest.invoice.show');
+    // A customer's own bills, by the meter number and their mobile number (V7.84).
+    Route::post('guest/bills', [CustomerBillsController::class, 'store'])->middleware('throttle:20,1')->name('api.guest.bills.store');
 
     Route::middleware('auth')->group(function (): void {
         Route::get('me', [CurrentUserController::class, 'show'])->name('api.me.show');

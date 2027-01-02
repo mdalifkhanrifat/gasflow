@@ -300,6 +300,14 @@ function startOver(): void {
                         >{{ t('public.setup_link') }}</RouterLink
                     >
                 </p>
+                <p class="mt-2 text-xs text-ink-muted">
+                    {{ t('my_bills.customer') }}
+                    <RouterLink
+                        :to="{ name: 'customer-bills' }"
+                        class="font-semibold text-primary underline-offset-2 hover:underline"
+                        >{{ t('my_bills.title') }}</RouterLink
+                    >
+                </p>
             </section>
         </main>
     </PublicLayout>

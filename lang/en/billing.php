@@ -9,6 +9,7 @@ return [
     'answer_needed' => 'Write the answer given to the customer.',
     'bill_not_open' => 'Nothing is due on this bill of the customer.',
     'bill_written_off' => 'The bill was written off; nothing on it changes any more.',
+    'bills_not_found' => 'No bill was found with this meter number and mobile number together. Write the meter number as on your bill, and the mobile number your gas supplier has.',
     'blocker_billing_off' => 'Billing of this building is switched off on those days.',
     'blocker_no_schedule' => 'This building has no billing schedule for those days; set one first.',
     'blocker_not_supplied' => 'Your organization did not supply this building on those days.',
