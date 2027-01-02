@@ -1451,5 +1451,20 @@
     "message.field.invoice": "Invoice number",
     "message.field.amount": "Amount paid",
     "message.field.day": "Day of payment",
-    "message.field.receipt": "Receipt number"
+    "message.field.receipt": "Receipt number",
+    "navigation.payment_gateways": "Online payment accounts",
+    "gateway.intro": "What customers pay online goes straight to your organization's own account.",
+    "gateway.sandbox_only": "Only test (sandbox) accounts can be set up now; no real money is taken. Customers cannot pay online yet.",
+    "gateway.on": "In use",
+    "gateway.off": "Off",
+    "gateway.none": "Not set up",
+    "gateway.identifier.sslcommerz": "Store ID",
+    "gateway.identifier.bkash": "bKash merchant number",
+    "gateway.secret.store_password": "Store password",
+    "gateway.secret.app_key": "App key",
+    "gateway.secret.app_secret": "App secret",
+    "gateway.secret.username": "Username",
+    "gateway.secret.password": "Password",
+    "gateway.kept": "Saved and never shown. Write one only to change it.",
+    "gateway.use": "Use this account for online payments"
 }

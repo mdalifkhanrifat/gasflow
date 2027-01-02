@@ -1451,5 +1451,20 @@
     "message.field.invoice": "বিল নম্বর",
     "message.field.amount": "জমা টাকা",
     "message.field.day": "জমার তারিখ",
-    "message.field.receipt": "রসিদ নম্বর"
+    "message.field.receipt": "রসিদ নম্বর",
+    "navigation.payment_gateways": "অনলাইন payment-এর account",
+    "gateway.intro": "গ্রাহকের অনলাইন payment সরাসরি আপনার প্রতিষ্ঠানের নিজের account-এ যাবে।",
+    "gateway.sandbox_only": "এখন শুধু পরীক্ষার (sandbox) account বসানো যায়, আসল টাকা নেওয়া হয় না। গ্রাহকের অনলাইন payment এখনো চালু হয়নি।",
+    "gateway.on": "ব্যবহারে",
+    "gateway.off": "বন্ধ",
+    "gateway.none": "বসানো হয়নি",
+    "gateway.identifier.sslcommerz": "Store ID",
+    "gateway.identifier.bkash": "bKash merchant নম্বর",
+    "gateway.secret.store_password": "Store password",
+    "gateway.secret.app_key": "App key",
+    "gateway.secret.app_secret": "App secret",
+    "gateway.secret.username": "Username",
+    "gateway.secret.password": "Password",
+    "gateway.kept": "আগেরটা রাখা আছে, দেখানো হয় না। বদলাতে চাইলে তবেই লিখুন।",
+    "gateway.use": "অনলাইন payment-এ এই account ব্যবহার করুন"
 }

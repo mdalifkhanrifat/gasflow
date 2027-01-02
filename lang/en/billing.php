@@ -27,6 +27,7 @@ return [
     'dispute_open' => 'This invoice has an open dispute already; end that one first.',
     'installment_on_bill' => 'An installment is on an approved bill already; void that one first, or correct it with a credit note once it is issued.',
     'installment_partly_paid' => 'An installment is paid in part without a bill; take the rest first, or reverse that payment.',
+    'gateway_needed' => 'Give this; it is part of the account.',
     'installments_changed' => 'An installment on these bills changed since; calculate them again first.',
     'link_not_issued' => 'Only an issued invoice has a link for the customer.',
     'move_refused' => 'It cannot move to that status.',

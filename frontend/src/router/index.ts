@@ -449,6 +449,16 @@ const router = createRouter({
             },
         },
         {
+            // The accounts that take online payments (Phase 10D).
+            path: '/settings/payment-gateways',
+            name: 'payment-gateways',
+            component: () => import('@/pages/settings/PaymentGateways.vue'),
+            meta: {
+                navigationRoute: 'settings',
+                permission: ['payment_gateway.manage'],
+            },
+        },
+        {
             path: '/access',
             name: 'access',
             component: () => import('@/pages/access/Index.vue'),

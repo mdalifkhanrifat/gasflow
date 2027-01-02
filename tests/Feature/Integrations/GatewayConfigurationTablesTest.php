@@ -43,7 +43,7 @@ describe('lifecycle registration', function () {
             ->value('new_values'), true);
         expect(array_map(fn (string $column) => $values[$column], $secrets))->each->toBe('[redacted]');
     })->with([
-        'payment' => ['organization_payment_gateways', fn () => TestRecords::paymentGateway(['webhook_secret_encrypted' => 'eyJzZWNyZXQiOjF9']),
+        'payment' => ['organization_payment_gateways', fn () => TestRecords::paymentGateway(['webhook_secret_encrypted' => 'eyJpdiI6InNlY3JldCJ9']),
             ['credentials_encrypted', 'webhook_secret_encrypted']],
         'sms' => ['organization_sms_gateways', fn () => TestRecords::smsGateway(), ['credentials_encrypted']],
     ]);

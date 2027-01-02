@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { MessageSquareText, MonitorSmartphone, Trash2 } from '@lucide/vue';
+import {
+    CreditCard,
+    MessageSquareText,
+    MonitorSmartphone,
+    Trash2,
+} from '@lucide/vue';
 import { computed, onMounted, ref, useTemplateRef, watchEffect } from 'vue';
 import { readJson } from '@/api/client';
 import DashboardPanel from '@/components/app/dashboard/DashboardPanel.vue';
@@ -109,6 +114,12 @@ const links = computed(() =>
                 label: 'navigation.customer_messages',
                 icon: MessageSquareText,
                 permission: 'billing.view',
+            },
+            {
+                route: 'payment-gateways',
+                label: 'navigation.payment_gateways',
+                icon: CreditCard,
+                permission: 'payment_gateway.manage',
             },
             {
                 route: 'active-users',

@@ -78,6 +78,7 @@ use App\Http\Controllers\Organizations\OrganizationSettingsController;
 use App\Http\Controllers\Payments\CustomerAccountController;
 use App\Http\Controllers\Payments\PaymentAllocationController;
 use App\Http\Controllers\Payments\PaymentController;
+use App\Http\Controllers\Payments\PaymentGatewayController;
 use App\Http\Controllers\Payments\PaymentMethodController;
 use App\Http\Controllers\Payments\PaymentStatusController;
 use App\Http\Controllers\Payments\RefundController;
@@ -456,6 +457,8 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::get('tenancy/message-texts', [MessageTextController::class, 'index'])->name('api.tenancy.message-texts.index');
         Route::put('tenancy/message-texts/{event}/{channel}/{locale}', [MessageTextController::class, 'update'])->name('api.tenancy.message-texts.update');
         Route::delete('tenancy/message-texts/{event}/{channel}/{locale}', [MessageTextController::class, 'destroy'])->name('api.tenancy.message-texts.destroy');
+        Route::get('tenancy/payment-gateways', [PaymentGatewayController::class, 'index'])->name('api.tenancy.payment-gateways.index');
+        Route::put('tenancy/payment-gateways/{provider}', [PaymentGatewayController::class, 'update'])->name('api.tenancy.payment-gateways.update');
         Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');
         Route::get('tenancy/buildings', [BuildingContextController::class, 'index'])->name('api.tenancy.buildings.index');
         Route::put('tenancy/building', [BuildingContextController::class, 'update'])->name('api.tenancy.building.update');
