@@ -628,6 +628,13 @@ const router = createRouter({
             meta: { permission: ['ledger.close'] },
         },
         {
+            // Who changed what in the organization (Phase 11D).
+            path: '/history',
+            name: 'history',
+            component: () => import('@/pages/history/Index.vue'),
+            meta: { permission: ['audit.view'] },
+        },
+        {
             // Money reports: a building role sees its own buildings (Phase 11B).
             path: '/reports',
             name: 'reports',

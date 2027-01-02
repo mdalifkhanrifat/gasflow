@@ -10,10 +10,12 @@ export interface TimelineEntry {
     detail?: string;
     // One per changed field, for example.
     lines?: readonly string[];
+    // Further lines, folded under their heading.
+    more?: { title: string; lines: readonly string[] };
 }
 
-// What happened to a record, oldest first. RecordHistory.vue feeds it from
-// the status and data change logs.
+// What happened, in the order given: to a record (RecordHistory.vue) or in the
+// whole organization (pages/history).
 defineProps<{ entries: readonly TimelineEntry[] }>();
 const { locale } = useLocale();
 </script>
@@ -35,6 +37,16 @@ const { locale } = useLocale();
             <ul v-if="entry.lines?.length" class="grid gap-0.5 break-words">
                 <li v-for="line in entry.lines" :key="line">{{ line }}</li>
             </ul>
+            <details v-if="entry.more">
+                <summary class="cursor-pointer text-ink-muted">
+                    {{ entry.more.title }}
+                </summary>
+                <ul class="grid gap-0.5 break-words">
+                    <li v-for="line in entry.more.lines" :key="line">
+                        {{ line }}
+                    </li>
+                </ul>
+            </details>
         </li>
     </ol>
 </template>

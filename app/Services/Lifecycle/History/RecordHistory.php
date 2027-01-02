@@ -2,7 +2,6 @@
 
 namespace App\Services\Lifecycle\History;
 
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Query\Builder;
@@ -49,7 +48,7 @@ final class RecordHistory
             ->orderByRaw("h.source = 'status'")
             ->orderBy('h.id')
             ->paginate($perPage, page: $page)
-            ->through(fn (mixed $row): HistoryEntry => self::toEntry((array) $row));
+            ->through(fn (mixed $row): HistoryEntry => HistoryEntry::fromRow((array) $row));
     }
 
     private function dataChanges(string $entity, string $recordKey): Builder
@@ -90,66 +89,5 @@ final class RecordHistory
             ->selectRaw("'platform' as source, case when p.by_system then 'system' else 'platform' end as actor,
                 p.id, p.changed_at, p.operation, p.old_values, p.new_values, null::bigint as actor_user_id, p.reason")
             ->selectRaw(self::NO_DEVICE_OR_PLACE);
-    }
-
-    /**
-     * @param  array<string, mixed>  $row
-     */
-    private static function toEntry(array $row): HistoryEntry
-    {
-        $geoLat = self::text($row, 'geo_lat');
-        $geoLon = self::text($row, 'geo_lon');
-
-        return new HistoryEntry(
-            id: self::text($row, 'source').'-'.self::text($row, 'id'),
-            changedAt: CarbonImmutable::parse((string) self::text($row, 'changed_at')),
-            operation: (string) self::text($row, 'operation'),
-            changes: self::changes($row),
-            actor: (string) self::text($row, 'actor'),
-            actorName: self::text($row, 'actor_name'),
-            reason: self::text($row, 'reason'),
-            clientType: self::text($row, 'client_type'),
-            deviceKind: self::text($row, 'device_kind'),
-            ipCity: self::text($row, 'ip_city'),
-            ipCountry: self::text($row, 'ip_country'),
-            geoLat: $geoLat === null ? null : (float) $geoLat,
-            geoLon: $geoLon === null ? null : (float) $geoLon,
-        );
-    }
-
-    /**
-     * Old → new per changed column. An insert has no old values: it only says
-     * the record was created.
-     *
-     * @param  array<string, mixed>  $row
-     * @return list<array{column: string, old: mixed, new: mixed}>
-     */
-    private static function changes(array $row): array
-    {
-        /** @var array<string, mixed> $old */
-        $old = json_decode(self::text($row, 'old_values') ?? '[]', true);
-        /** @var array<string, mixed> $new */
-        $new = json_decode(self::text($row, 'new_values') ?? '[]', true);
-
-        $changes = [];
-        foreach ($old as $column => $value) {
-            // The data trail holds only changed columns (a secret reads "[redacted]"
-            // on both sides); the status trail always holds its three.
-            if ($row['source'] !== 'status' || $value !== ($new[$column] ?? null)) {
-                $changes[] = ['column' => $column, 'old' => $value, 'new' => $new[$column] ?? null];
-            }
-        }
-
-        return $changes;
-    }
-
-    /**
-     * @param  array<string, mixed>  $row
-     */
-    private static function text(array $row, string $column): ?string
-    {
-        $value = $row[$column] ?? null;
-
-        return is_scalar($value) ? (string) $value : null;
     }
 }

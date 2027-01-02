@@ -275,7 +275,13 @@ export const navigation = [
                 needsOrganization: true,
             },
             { label: 'navigation.integrations', icon: Plug },
-            { label: 'navigation.audit', icon: History },
+            {
+                label: 'navigation.audit',
+                icon: History,
+                route: 'history',
+                permission: ['audit.view'],
+                needsOrganization: true,
+            },
             {
                 label: 'navigation.recycle_bin',
                 icon: Trash2,

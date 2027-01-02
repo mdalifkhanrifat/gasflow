@@ -46,6 +46,7 @@ use App\Http\Controllers\Ledger\LedgerClosingController;
 use App\Http\Controllers\Ledger\LedgerEntryController;
 use App\Http\Controllers\Ledger\TrialBalanceController;
 use App\Http\Controllers\Lifecycle\HiddenRecordRestoreController;
+use App\Http\Controllers\Lifecycle\OrganizationHistoryController;
 use App\Http\Controllers\Lifecycle\RecordHistoryController;
 use App\Http\Controllers\Lifecycle\RecycleBinController;
 use App\Http\Controllers\Lifecycle\StatusCatalogueController;
@@ -240,6 +241,9 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
             Route::get('recycle-bin/{entity}', [RecycleBinController::class, 'show'])->name('api.recycle-bin.show');
             Route::post('recycle-bin/{entity}/{recordKey}/restore', [HiddenRecordRestoreController::class, 'store'])->name('api.recycle-bin.restore');
         });
+
+        // Who changed what in the whole organization: audit.view (Phase 11D).
+        Route::get('history', [OrganizationHistoryController::class, 'index'])->name('api.organization-history.index');
 
         // Who changed what in a record, for whoever may read it (D78-3).
         Route::get('history/{type}/{record}', [RecordHistoryController::class, 'index'])
