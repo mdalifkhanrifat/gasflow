@@ -70,10 +70,26 @@ export function useInvoiceText(
             line.unit === 'm3' ? 'm3' : null,
             locale.value,
         );
-    // The days, the corrected bill or the installment a line is about.
+    // The company since the line's first day by its name alone, a later one
+    // with its day.
+    const supplierText = (
+        from: string,
+        suppliers: NonNullable<InvoiceLine['suppliers']>,
+    ): string[] =>
+        suppliers.map((supplier) =>
+            supplier.from > from
+                ? t('invoice.supplier_since')
+                      .replace('{name}', supplier.name)
+                      .replace('{day}', formatDate(supplier.from, locale.value))
+                : supplier.name,
+        );
+    // The days with the gas company, the corrected bill or the installment a line is about.
     const lineNote = (line: InvoiceLine): string => {
         if (line.from && line.to) {
-            return dayRange(line.from, line.to, locale.value);
+            return [
+                dayRange(line.from, line.to, locale.value),
+                ...supplierText(line.from, line.suppliers ?? []),
+            ].join(' · ');
         }
         if (line.corrects) {
             const { invoice_no, starts_on, ends_on } = line.corrects;

@@ -48,6 +48,7 @@ class RecordSupplyChangeRequest extends FormRequest
         return [
             'effective_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:'.now($this->building()->timezone)->addDay()->toDateString()],
             'reason' => ['required', Rule::in(SupplyChange::REASONS)],
+            'supplier_name' => ['nullable', 'string', 'max:160'],
             'vendor' => ['nullable', 'string', 'max:26'],
             'agreement_reference' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:500'],

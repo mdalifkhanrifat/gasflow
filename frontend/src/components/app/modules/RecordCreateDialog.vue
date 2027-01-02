@@ -21,6 +21,8 @@ export interface RecordCreateDefinition {
         options?: readonly { value: string; label: string }[];
         // Options found as the user types, for a list too long to send whole.
         search?: (text: string) => Promise<readonly SearchOption[]>;
+        // Texts to choose from; another may be typed.
+        suggestions?: readonly string[];
         min?: number | string;
         step?: number;
         // Left empty, the field is not sent.
@@ -214,7 +216,22 @@ defineExpose({ open });
                     "
                     :autofocus="index === 0"
                     maxlength="120"
+                    :list="
+                        field.suggestions?.length
+                            ? `suggested-${field.name}`
+                            : undefined
+                    "
                 />
+                <datalist
+                    v-if="field.suggestions?.length"
+                    :id="`suggested-${field.name}`"
+                >
+                    <option
+                        v-for="text in field.suggestions"
+                        :key="text"
+                        :value="text"
+                    ></option>
+                </datalist>
             </FormField>
             <ul
                 v-if="otherErrors.length"

@@ -13,6 +13,8 @@ export interface SupplyChange {
     id: number;
     effective_on: string;
     reason: (typeof changeReasons)[number];
+    // The gas company since that day; null: the one before.
+    supplier_name: string | null;
     vendor: { public_id: string | null; name: string | null };
     notes: string | null;
     status: string;
@@ -38,7 +40,8 @@ export const changesUrl = (building: string): string =>
     `${buildingsUrl}/${building}/supply-changes`;
 
 // Asks the reading of every main meter given; vendors are those to choose
-// from, none for someone who may not change the vendor. The server lets a new
+// from, none for someone who may not change the vendor; suppliers the gas
+// companies named before. The server lets a new
 // vendor into the building in the same step.
 export function changeForm(
     { t }: Locale,
@@ -46,6 +49,7 @@ export function changeForm(
     today: string,
     meters: readonly Meter[],
     vendors: readonly { public_id: string; name: string }[],
+    suppliers: readonly string[],
 ): RecordCreateDefinition {
     return {
         label: t('supply_change.add'),
@@ -67,6 +71,13 @@ export function changeForm(
                     value: reason,
                     label: t(`supply_change.reason.${reason}`),
                 })),
+            },
+            {
+                name: 'supplier_name',
+                label: t('supply_change.supplier'),
+                hint: t('supply_change.supplier_hint'),
+                suggestions: suppliers,
+                optional: true,
             },
             ...(vendors.length
                 ? [
@@ -119,6 +130,7 @@ export function changeForm(
                 {
                     effective_on: values.effective_on,
                     reason: values.reason,
+                    supplier_name: values.supplier_name,
                     vendor: values.vendor,
                     agreement_reference: values.vendor
                         ? values.agreement_reference

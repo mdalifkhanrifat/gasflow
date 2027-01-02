@@ -39,6 +39,7 @@ const changesVendor = ref(false);
 // The building's main meters, once read for someone who records.
 const meters = ref<Meter[]>();
 const vendors = ref<{ public_id: string; name: string }[]>([]);
+const suppliers = ref<string[]>([]);
 const unread = ref(false);
 const url = changesUrl(props.building);
 
@@ -48,6 +49,9 @@ const source = serverTableSource(
     (meta) => {
         manages.value = meta.manages === true;
         decides.value = meta.decides === true;
+        suppliers.value = Array.isArray(meta.suppliers)
+            ? meta.suppliers.map(String)
+            : [];
         changesVendor.value = meta.changes_vendor === true;
     },
 );
@@ -88,6 +92,11 @@ const columns = computed<TableColumn<SupplyChange>[]>(() => [
         value: (row) => t(`supply_change.reason.${row.reason}`),
     },
     {
+        key: 'supplier_name',
+        label: t('supply_change.supplier'),
+        value: (row) => row.supplier_name ?? '',
+    },
+    {
         key: 'vendor',
         label: t('ownership.vendor'),
         value: (row) => row.vendor.name ?? '',
@@ -104,7 +113,14 @@ const columns = computed<TableColumn<SupplyChange>[]>(() => [
 
 const createRecord = computed(() =>
     manages.value && meters.value?.length
-        ? changeForm(language, url, today(), meters.value, vendors.value)
+        ? changeForm(
+              language,
+              url,
+              today(),
+              meters.value,
+              vendors.value,
+              suppliers.value,
+          )
         : undefined,
 );
 

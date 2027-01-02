@@ -104,6 +104,76 @@ describe('a bill in the preview', function () {
     });
 });
 
+describe('the gas company on a line', function () {
+    beforeEach(function () {
+        $this->rateId = $this->world->startBilling();
+        $mainId = TestRecords::meter($this->world->buildingId, ['meter_type' => 'main']);
+        $this->reading = 0;
+        $this->gasFrom = function (?string $company, string $day, string $status = 'verified') use ($mainId): void {
+            $id = TestRecords::supplyChange($this->rateId, $day, ['reason' => 'supply_exhausted', 'supplier_name' => $company]);
+            TestRecords::supplyChangeReading($id, $mainId, $this->reading += 10);
+            DB::table('supply_changes')->where('id', $id)->update(['status' => $status]);
+        };
+        $this->suppliers = function (bool $rowLevelSecurity = true): mixed {
+            $line = previewOf($this->world, $this->world->february([[$this->world->flat('A-1'), 20]]), $rowLevelSecurity)->assertOk()->json('data.bills.0.lines.0');
+
+            return $line['suppliers'] ?? null;
+        };
+    });
+
+    it('is the one named before the month, also after a change that names none', function (bool $rowLevelSecurity) {
+        // Arrange
+        ($this->gasFrom)('Omera', '2026-01-05');
+        ($this->gasFrom)('Bashundhara', '2026-01-20');
+        ($this->gasFrom)(null, '2026-01-25');
+
+        // Act
+        $suppliers = ($this->suppliers)($rowLevelSecurity);
+
+        // Assert
+        expect($suppliers)->toBe([['from' => '2026-02-01', 'name' => 'Bashundhara']]);
+    })->with('preview layers');
+
+    it('has each company since its day when the price stays the same', function () {
+        // Arrange
+        ($this->gasFrom)('Bashundhara', '2026-01-20');
+        ($this->gasFrom)('Omera', '2026-02-08');
+        ($this->gasFrom)('Omera', '2026-02-12');
+        ($this->gasFrom)('Beximco', '2026-02-16');
+
+        // Act
+        $suppliers = ($this->suppliers)();
+
+        // Assert
+        expect($suppliers)->toBe([['from' => '2026-02-01', 'name' => 'Bashundhara'], ['from' => '2026-02-08', 'name' => 'Omera'], ['from' => '2026-02-16', 'name' => 'Beximco']]);
+    });
+
+    it('leaves out a change nobody verified', function () {
+        // Arrange
+        ($this->gasFrom)('Omera', '2026-02-08', 'recorded');
+
+        // Act
+        $suppliers = ($this->suppliers)();
+
+        // Assert
+        expect($suppliers)->toBeNull();
+    });
+
+    it('stays on the bill that is written', function () {
+        // Arrange
+        ($this->gasFrom)('Bashundhara', '2026-01-20');
+        $periodId = $this->world->february([[$this->world->flat('A-1'), 20]]);
+        $this->world->signIn('organization.admin', $this->world->vendorId);
+
+        // Act
+        $this->postJson("{$this->world->url}/billing-cycles", ['reading_period_id' => $periodId])->assertCreated();
+
+        // Assert
+        $bill = $this->getJson("{$this->world->url}/invoices")->assertOk()->json('data.0.id');
+        $this->getJson("{$this->world->url}/invoices/{$bill}")->assertOk()->assertJsonPath('data.lines.0.suppliers.0.name', 'Bashundhara');
+    });
+});
+
 describe('a month supplied by two vendors', function () {
     beforeEach(function () {
         // The first supplies until the 14th at 30, the next from the 15th at 40.

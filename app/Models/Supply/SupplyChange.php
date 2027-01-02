@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $changed_at
  * @property Carbon $effective_on the first day with the new gas
  * @property string $reason one of REASONS
+ * @property string|null $supplier_name the company the gas came from since; empty when it stays the one before (V7.86)
  * @property int|null $recorded_by filled in by the database, as verified_by and verified_at
  * @property int|null $verified_by
  * @property Carbon|null $verified_at

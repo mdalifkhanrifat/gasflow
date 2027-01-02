@@ -29,6 +29,7 @@ const facts = computed(() => {
             formatDate(item.effective_on, locale.value, true),
         ],
         [t('meters.reason'), t(`supply_change.reason.${item.reason}`)],
+        [t('supply_change.supplier'), item.supplier_name],
         [t('ownership.vendor'), item.vendor.name],
         ...item.readings.map((taken) => [
             t('supply_change.reading_of').replace(

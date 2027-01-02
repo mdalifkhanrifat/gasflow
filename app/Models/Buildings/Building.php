@@ -160,6 +160,21 @@ class Building extends Model
         return $building;
     }
 
+    /**
+     * The gas companies named on its supply changes and on the receipts the
+     * request's organization may read.
+     *
+     * @return list<string>
+     */
+    public function gasSuppliers(): array
+    {
+        $receipts = $this->gasSupplyReceipts()->live()->toBase()->select('upstream_supplier_name as name');
+
+        /** @var list<string> */
+        return $this->supplyChanges()->live()->whereNotNull('supplier_name')->toBase()->select('supplier_name as name')
+            ->union($receipts)->orderBy('name')->pluck('name')->all();
+    }
+
     /** When something happened here on that day: now for today, noon for an earlier one. */
     public function momentOn(string $day): CarbonInterface
     {

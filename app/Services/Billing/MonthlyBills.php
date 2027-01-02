@@ -164,7 +164,8 @@ final readonly class MonthlyBills
               select shares.* from asked join shares on shares.vendor_organization_id = asked.vendor_id
             ), lines as (
               select p.id, p.building_vendor_assignment_id, 1 as part, p.segment_from::text as sort, 'gas_charge' as line_type, t.name as description,
-                     p.quantity, p.unit::text as unit, p.rate as unit_rate, p.amount as line_total, '{}'::jsonb as calculation_snapshot,
+                     p.quantity, p.unit::text as unit, p.rate as unit_rate, p.amount as line_total,
+                     jsonb_strip_nulls(jsonb_build_object('suppliers', nullif(gas_suppliers_between(p.building_vendor_assignment_id, p.segment_from, p.segment_to), '[]'))) as calculation_snapshot,
                      p.tariff_version_id, t.tariff_code, t.version_no, p.segment_from, p.segment_to, p.split_method, null::bigint as adjusts_invoice_line_id
                 from priced p join tariff_versions t on t.id = p.tariff_version_id
               union all

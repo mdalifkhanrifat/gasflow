@@ -41,6 +41,8 @@ export interface InvoiceLine {
     unit: string | null;
     rate: string;
     total: string;
+    // Whose gas it was, each since its first day on the line.
+    suppliers?: { name: string; from: string }[];
     // What a back-dated rate changed on this earlier bill.
     corrects?: { invoice_no: string; starts_on: string; ends_on: string };
     // A monthly part of an installation agreement.

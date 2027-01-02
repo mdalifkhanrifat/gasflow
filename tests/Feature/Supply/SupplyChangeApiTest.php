@@ -73,6 +73,29 @@ describe('recording a change', function () {
         ]]);
     })->with(['building.manager', 'organization.admin'])->with('supply change layers');
 
+    it('keeps the gas company and offers it the next time', function () {
+        // Arrange
+        $this->world->signIn('building.manager', $this->world->ownerId);
+
+        // Act
+        $response = recordChange(['supplier_name' => 'Bashundhara']);
+
+        // Assert
+        $response->assertCreated()->assertJsonPath('data.supplier_name', 'Bashundhara');
+        $this->getJson($this->url)->assertOk()->assertJsonPath('meta.suppliers', ['Bashundhara']);
+    });
+
+    it('needs no gas company', function () {
+        // Arrange
+        $this->world->signIn('building.manager', $this->world->ownerId);
+
+        // Act
+        $response = recordChange(['supplier_name' => '']);
+
+        // Assert
+        $response->assertCreated()->assertJsonPath('data.supplier_name', null);
+    });
+
     it('names the rate of that day', function () {
         // Act
         $id = recordedChange();

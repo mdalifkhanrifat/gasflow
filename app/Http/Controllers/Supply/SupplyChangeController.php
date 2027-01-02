@@ -29,6 +29,8 @@ class SupplyChangeController extends Controller
             ->additional(['meta' => [
                 'manages' => $manages,
                 'decides' => Gate::allows('decideSupplyChanges', $record),
+                // Companies written before, to choose from.
+                'suppliers' => $manages ? $record->gasSuppliers() : [],
                 'changes_vendor' => $manages && Gate::allows('manageOwnership', $record) && Gate::allows('create', BuildingAccessGrant::class),
             ]]);
     }

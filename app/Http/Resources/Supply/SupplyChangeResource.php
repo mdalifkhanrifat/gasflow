@@ -28,6 +28,7 @@ class SupplyChangeResource extends JsonResource
             'effective_on' => $this->effective_on->toDateString(),
             'reason' => $this->reason,
             'vendor' => ['public_id' => $this->assignment?->vendor_public_id, 'name' => $this->assignment?->vendor_name],
+            'supplier_name' => $this->supplier_name,
             'notes' => $this->notes,
             'status' => $this->status,
             'readings' => $this->readings->map(fn (SupplyChangeReading $taken): array => [

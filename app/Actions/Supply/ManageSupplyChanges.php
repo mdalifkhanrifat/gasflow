@@ -28,7 +28,7 @@ use Illuminate\Validation\ValidationException;
  * place. PostgreSQL holds the same rules; the checks here answer with field
  * errors. Who verifies and cancels, and the reason, only this class checks.
  *
- * @phpstan-type Change array{effective_on: string, reason: string, vendor?: string|null, agreement_reference?: string|null, notes?: string|null, readings: list<array{meter_id: int, reading: int|float|string}>}
+ * @phpstan-type Change array{effective_on: string, reason: string, supplier_name?: string|null, vendor?: string|null, agreement_reference?: string|null, notes?: string|null, readings: list<array{meter_id: int, reading: int|float|string}>}
  */
 final class ManageSupplyChanges
 {
@@ -69,7 +69,7 @@ final class ManageSupplyChanges
                 'building_id' => $building->id, 'vendor_organization_id' => $assignment->vendor_organization_id,
                 'building_vendor_assignment_id' => $assignment->id, 'tariff_version_id' => $this->rateOn($building, $day),
                 'changed_at' => Carbon::parse($day, $building->timezone)->min($now), 'effective_on' => $day,
-                'reason' => $details['reason'], 'notes' => $details['notes'] ?? null,
+                'reason' => $details['reason'], 'supplier_name' => $details['supplier_name'] ?? null, 'notes' => $details['notes'] ?? null,
             ])->save();
             foreach ($details['readings'] as $index => $taken) {
                 (new SupplyChangeReading)->forceFill([
