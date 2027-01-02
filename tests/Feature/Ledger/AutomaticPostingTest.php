@@ -200,3 +200,11 @@ it('gives a transaction a public id as the application does', function () {
     // Assert
     expect(Str::isUlid(strtoupper($id)))->toBeTrue()->and(Carbon::createFromId($id)->diffInMinutes(now(), true))->toBeLessThan(1);
 });
+
+it('keeps one plan for all the bills of a month (V7.77)', function () {
+    // Act
+    $settings = DB::scalar("select proconfig::text from pg_proc where proname = 'settle_ledger'");
+
+    // Assert: a CREATE OR REPLACE without it makes each bill three times slower
+    expect($settings)->toBe('{plan_cache_mode=force_generic_plan}');
+});
