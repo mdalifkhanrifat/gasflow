@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Models\Buildings\Building;
 use App\Models\User;
 use App\Services\Authorization\Permissions;
+use App\Services\Notifications\LoggedSms;
+use App\Services\Notifications\SmsSender;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +22,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Until organizations have an SMS account (Phase 10D).
+        $this->app->bind(SmsSender::class, LoggedSms::class);
     }
 
     /**

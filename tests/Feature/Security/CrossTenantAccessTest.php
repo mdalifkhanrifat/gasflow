@@ -206,6 +206,7 @@ const REVIEWED_API_ROUTES = [
     'GET|HEAD api/v1/buildings/{building}/tariffs/{tariff}/price-differences' => 'tariff.manage and tariff.approve, an own rate of that building (PriceDifferenceApiTest)',
     'GET|HEAD api/v1/buildings/{building}/billing-disputes' => 'billing.view in that building, by its owner or a vendor of it, which finds those on its own invoices only (BillCorrectionApiTest)',
     'POST api/v1/buildings/{building}/invoices/{invoice}/disputes' => 'billing.manage, by the vendor that billed it (BillCorrectionApiTest)',
+    'GET|HEAD api/v1/buildings/{building}/customer-messages' => 'billing.view in that building; only what the context organization sent (CustomerMessageTest)',
     'GET|HEAD api/v1/guest/invoice' => 'whoever has the link, its one bill only (GuestLinkApiTest)',
     'GET|HEAD api/v1/buildings/{building}/invoices/{invoice}/link' => 'billing.manage on a plan with guest links, by the vendor that billed it (GuestLinkApiTest)',
     'POST api/v1/buildings/{building}/invoices/{invoice}/link' => 'billing.manage on a plan with guest links, by the vendor that billed it (GuestLinkApiTest)',

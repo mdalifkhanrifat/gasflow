@@ -36,6 +36,7 @@ class OrganizationSettingsResource extends JsonResource
                 'name' => $this->resource->name,
                 'default_locale' => $this->resource->default_locale,
                 'location_tracking_policy' => $this->resource->location_tracking_policy,
+                'customer_messages' => $this->resource->customer_messages,
             ],
             'security' => [
                 'idle_session_minutes' => $this->idleSessionMinutes,

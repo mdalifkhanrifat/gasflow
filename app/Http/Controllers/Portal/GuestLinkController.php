@@ -29,8 +29,7 @@ class GuestLinkController extends Controller
     {
         [$link, $token] = $links->make($this->invoice($building, $invoice, $tenant));
 
-        // After the #, the browser sends the token to no server and no log keeps it.
-        return (new GuestLinkResource($link->load('author')))->additional(['meta' => ['url' => url('/bill').'#'.$token]])
+        return (new GuestLinkResource($link->load('author')))->additional(['meta' => ['url' => GuestLink::address($token)]])
             ->response()->setStatusCode(201);
     }
 

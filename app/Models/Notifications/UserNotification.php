@@ -3,6 +3,7 @@
 namespace App\Models\Notifications;
 
 use App\Models\Concerns\HasLifecycle;
+use App\Models\Notifications\Concerns\SentOnce;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -28,7 +29,7 @@ use Illuminate\Support\Carbon;
 #[Fillable(['user_id', 'building_id', 'channel', 'event_code', 'dedupe_key', 'notification_template_id', 'locale', 'subject', 'message'])]
 class UserNotification extends Model
 {
-    use HasLifecycle;
+    use HasLifecycle, SentOnce;
 
     /** @return array<string, string> */
     protected function casts(): array

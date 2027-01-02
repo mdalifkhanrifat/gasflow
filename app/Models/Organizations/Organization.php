@@ -34,6 +34,7 @@ use Illuminate\Support\Facades\DB;
  * @property Carbon|null $created_at
  * @property string $default_locale
  * @property string $location_tracking_policy off / optional / required
+ * @property list<string> $customer_messages what its customers are told, as event:channel (CustomerEvent)
  * @property string $status pending / active / suspended / closed (status_definitions)
  * @property bool $is_active
  * @property bool $is_deleted
@@ -41,6 +42,12 @@ use Illuminate\Support\Facades\DB;
 class Organization extends Model
 {
     use HasLifecycle, HasPublicId, SoftDeletes;
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['customer_messages' => 'array'];
+    }
 
     /** @return HasMany<OrganizationMembership, $this> */
     public function memberships(): HasMany

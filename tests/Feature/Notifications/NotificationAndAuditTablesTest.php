@@ -21,7 +21,7 @@ use Tests\Support\TestRecords;
 function notificationTemplate(array $overrides = []): int
 {
     return (int) DB::table('notification_templates')->insertGetId($overrides + [
-        'event_code' => 'invoice.issued', 'channel' => 'sms', 'locale' => 'bn',
+        'event_code' => 'test.event', 'channel' => 'sms', 'locale' => 'bn',
         'body' => 'আপনার {month} মাসের গ্যাস বিল ৳{amount}',
     ]);
 }
@@ -39,7 +39,7 @@ function notification(array $overrides = []): int
         ? [] : ['customer_id' => TestRecords::customer($organizationId)];
 
     return (int) DB::table('notifications')->insertGetId($overrides + $scope + $recipient + [
-        'channel' => 'sms', 'event_code' => 'invoice.issued', 'message' => 'Your bill is ready',
+        'channel' => 'sms', 'event_code' => 'test.event', 'message' => 'Your bill is ready',
     ]);
 }
 
@@ -61,7 +61,7 @@ function moveNotification(int $id, array $steps): void
 function auditLog(array $overrides = []): int
 {
     return (int) DB::table('audit_logs')->insertGetId($overrides + [
-        'action' => 'invoice.issued', 'subject_type' => 'invoice', 'subject_id' => 1,
+        'action' => 'test.event', 'subject_type' => 'invoice', 'subject_id' => 1,
     ]);
 }
 
@@ -250,7 +250,7 @@ describe('notifications', function () {
 
     it('belong to an organization or a building, never both or neither', function (Closure $scope) {
         // Arrange
-        $row = ['channel' => 'sms', 'event_code' => 'invoice.issued', 'message' => 'x', 'customer_id' => TestRecords::customer()] + $scope();
+        $row = ['channel' => 'sms', 'event_code' => 'test.event', 'message' => 'x', 'customer_id' => TestRecords::customer()] + $scope();
 
         // Act & Assert
         expect(fn () => DB::table('notifications')->insert($row))->toThrow(QueryException::class, 'ck_notifications_scope_xor');

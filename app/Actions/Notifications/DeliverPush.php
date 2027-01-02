@@ -11,6 +11,7 @@ use App\Models\Notifications\UserNotification;
 use App\Models\Organizations\Organization;
 use App\Models\User;
 use App\Services\Lifecycle\DatabaseContext;
+use App\Services\Notifications\LocalText;
 use App\Services\Notifications\PushGateway;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
@@ -25,9 +26,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class DeliverPush
 {
-    /** Statuses after which a message is not sent again. */
-    private const array DONE = ['sent', 'delivered', 'cancelled'];
-
     public function __construct(
         private readonly DatabaseContext $context,
         private readonly PushGateway $gateway,
@@ -94,20 +92,13 @@ final class DeliverPush
                 'building_id' => $buildingId, 'notification_template_id' => $template->id, 'locale' => $locale,
                 ...$template->render([
                     'building' => Building::query()->findOrFail($buildingId)->name,
-                    ...array_map(fn (string $day): string => $this->day($day, $locale), $days),
+                    ...array_map(fn (string $day): string => LocalText::day($day, $locale), $days),
                 ]),
             ],
         )->refresh();
 
-        if (in_array($notification->status, self::DONE, true)) {
-            return null;
-        }
-        // One left at sending was cut off: it may go again, the phone shows it once (its tag).
-        if ($notification->status === 'failed') {
-            $notification->transitionTo('queued');
-        }
-
-        return $notification->status === 'sending' ? $notification : $notification->transitionTo('sending');
+        // One cut off while sending may go again: the phone shows it once (its tag).
+        return $notification->startSending() ? $notification : null;
     }
 
     /**
@@ -127,12 +118,5 @@ final class DeliverPush
             ? ['status' => 'sent', 'sent_at' => Date::now(), 'error_message' => null]
             : ['status' => 'failed', 'error_message' => 'No phone took it: '.$outcomes->map(fn (PushOutcome $outcome): string => $outcome->value)->join(', ')],
         )->save();
-    }
-
-    /** A day in the recipient's language and digits, without the year. */
-    private function day(string $day, string $locale): string
-    {
-        // Not IntlDateFormatter: the image has no Bangla data for it.
-        return Date::parse($day)->settings(['locale' => $locale])->isoFormat('OD MMMM');
     }
 }

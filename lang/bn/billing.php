@@ -49,5 +49,6 @@ return [
     'reference_used' => 'এই লেনদেন নম্বর :payment নম্বর জমায় আগেই আছে।',
     'refund_above_advance' => 'এই টাকার মাত্র :left বিলে বসেনি বা ফেরত চাওয়া হয়নি।',
     'refund_before_payment' => 'ঐ দিনের পরে টাকাটা পাওয়া গেছে।',
+    'see_bill' => 'বিল দেখুন',
 
 ];

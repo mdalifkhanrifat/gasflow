@@ -49,5 +49,6 @@ return [
     'reference_used' => 'This transaction number is on payment :payment already.',
     'refund_above_advance' => 'Only :left of this payment is neither on a bill nor asked back.',
     'refund_before_payment' => 'The payment was received after that day.',
+    'see_bill' => 'See the bill',
 
 ];

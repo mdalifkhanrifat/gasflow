@@ -40,6 +40,15 @@ class GuestLink extends Model
     }
 
     /**
+     * Where its token opens the bill: after the #, which the browser sends to
+     * no server and no log keeps.
+     */
+    public static function address(string $token): string
+    {
+        return url('/bill').'#'.$token;
+    }
+
+    /**
      * Those that still open their bill.
      *
      * @param  Builder<static>  $query

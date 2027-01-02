@@ -111,6 +111,28 @@ describe('changing the defaults', function () {
         expect(storedSettings($this->organizationId))->toBe(['en', 'off']);
     });
 
+    it('chooses what customers are told', function () {
+        // Arrange
+        signInForSettings($this->organizationId, 'organization.admin');
+
+        // Act
+        $response = $this->putJson('/api/v1/tenancy/settings', $this->settings + ['customer_messages' => ['invoice.issued:email']]);
+
+        // Assert
+        $response->assertOk()->assertJsonPath('data.organization.customer_messages', ['invoice.issued:email']);
+    });
+
+    it('refuses a message it does not know', function () {
+        // Arrange
+        signInForSettings($this->organizationId, 'organization.admin');
+
+        // Act
+        $response = $this->putJson('/api/v1/tenancy/settings', $this->settings + ['customer_messages' => ['invoice.issued:letter']]);
+
+        // Assert
+        $response->assertJsonValidationErrors('customer_messages.0');
+    });
+
     it('leaves the profile as it is', function () {
         // Arrange
         signInForSettings($this->organizationId, 'organization.admin');

@@ -2,6 +2,8 @@
 
 namespace App\Models\Notifications;
 
+use App\Enums\Notifications\CustomerEvent;
+use App\Enums\Notifications\MessageChannel;
 use App\Enums\Notifications\PushEvent;
 use App\Models\Concerns\HasLifecycle;
 use Illuminate\Database\Eloquent\Model;
@@ -30,8 +32,21 @@ class NotificationTemplate extends Model
      */
     public static function forPush(PushEvent $event, string $locale, int $organizationId): self
     {
+        return self::inUse($event->value, 'push', $locale, $organizationId);
+    }
+
+    /**
+     * As forPush(), for a message to a customer.
+     */
+    public static function forCustomer(CustomerEvent $event, MessageChannel $channel, string $locale, int $organizationId): self
+    {
+        return self::inUse($event->value, $channel->value, $locale, $organizationId);
+    }
+
+    private static function inUse(string $event, string $channel, string $locale, int $organizationId): self
+    {
         return self::query()->active()
-            ->where(['event_code' => $event->value, 'channel' => 'push', 'locale' => $locale])
+            ->where(['event_code' => $event, 'channel' => $channel, 'locale' => $locale])
             ->where(fn ($query) => $query->whereNull('organization_id')->orWhere('organization_id', $organizationId))
             ->orderByRaw('organization_id is null')
             ->orderByDesc('version_no')

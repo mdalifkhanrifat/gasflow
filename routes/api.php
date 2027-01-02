@@ -67,6 +67,7 @@ use App\Http\Controllers\Metering\MeterTypeStatusController;
 use App\Http\Controllers\Metering\ReadingPeriodController;
 use App\Http\Controllers\Metering\ReadingPeriodMeterController;
 use App\Http\Controllers\Metering\ReadingPeriodStatusController;
+use App\Http\Controllers\Notifications\CustomerMessageController;
 use App\Http\Controllers\Notifications\DevicePushController;
 use App\Http\Controllers\Notifications\PushKeyController;
 use App\Http\Controllers\Organizations\OrganizationController;
@@ -334,6 +335,8 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::get('buildings/{building}/customers/{customer}/account', [CustomerAccountController::class, 'show'])->whereNumber('customer')->name('api.buildings.customers.account.show');
         Route::get('buildings/{building}/billing-disputes', [BillingDisputeController::class, 'index'])->name('api.buildings.billing-disputes.index');
         Route::post('buildings/{building}/invoices/{invoice}/disputes', [BillingDisputeController::class, 'store'])->name('api.buildings.invoices.disputes.store');
+        // What its vendor told the customers by SMS and email (Phase 10C).
+        Route::get('buildings/{building}/customer-messages', [CustomerMessageController::class, 'index'])->name('api.buildings.customer-messages.index');
         // The link that opens one bill without signing in (Phase 10A).
         Route::singleton('buildings.invoices.link', GuestLinkController::class)->creatable()->only(['show', 'store', 'destroy'])->names('api.buildings.invoices.link');
         // Installation costs paid in installments on those bills (Phase 8E): read as the invoices; drafted with

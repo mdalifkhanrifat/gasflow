@@ -2,6 +2,7 @@
 
 namespace App\Actions\Payments;
 
+use App\Actions\Notifications\TellCustomers;
 use App\Models\Billing\Invoice;
 use App\Models\Buildings\Building;
 use App\Models\Installations\InstallationAgreement;
@@ -29,7 +30,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class ManagePayments
 {
-    public function __construct(private readonly BillingSteps $steps, private readonly InvoiceSettlement $settlement, private readonly PaymentAllocations $allocations) {}
+    public function __construct(private readonly BillingSteps $steps, private readonly InvoiceSettlement $settlement, private readonly PaymentAllocations $allocations, private readonly TellCustomers $customers) {}
 
     /**
      * @param  Received  $received  validated by RecordPaymentRequest
@@ -56,6 +57,7 @@ final class ManagePayments
                 'method' => $received['method'], 'reference' => $received['reference'], 'notes' => $received['notes'],
                 'status' => 'succeeded', 'received_at' => $building->momentOn($received['received_on']),
             ])->save();
+            $this->customers->paymentReceived($vendor, $payment);
 
             if ($parts !== null) {
                 $this->settleInstallments($payment, $parts);

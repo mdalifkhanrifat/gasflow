@@ -228,3 +228,27 @@ describe('a write', function () {
         $response->assertNotFound();
     })->with('customer writes')->with('customer layers');
 });
+
+describe('the phone of a customer', function () {
+    it('is kept in one form', function (string $written) {
+        // Arrange
+        workOnCustomersAs('organization.admin', $this->organizationId);
+
+        // Act
+        $response = $this->postJson('/api/v1/customers', customerDetails(['phone' => $written]));
+
+        // Assert
+        $response->assertCreated()->assertJsonPath('data.phone', '01712345678');
+    })->with(['01712345678', '+880 1712-345678', '8801712345678', '০১৭১২৩৪৫৬৭৮']);
+
+    it('is a mobile number', function (string $written) {
+        // Arrange
+        workOnCustomersAs('organization.admin', $this->organizationId);
+
+        // Act
+        $response = $this->postJson('/api/v1/customers', customerDetails(['phone' => $written]));
+
+        // Assert
+        $response->assertJsonValidationErrors(['phone' => __('customers.phone_format')]);
+    })->with(['12345', '01212345678', '017123456789']);
+});

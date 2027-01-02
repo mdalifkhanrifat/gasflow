@@ -2,6 +2,7 @@
 
 namespace App\Actions\Billing;
 
+use App\Actions\Notifications\TellCustomers;
 use App\Models\Billing\BillingCycle;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\InvoiceLine;
@@ -28,7 +29,8 @@ use Illuminate\Validation\ValidationException;
  * The price differences on them go along (V7.65): tied to their line on
  * approval, applied on issue; and so do installments (V7.68), which a void
  * bill leaves free for the next one. Advances of the customers settle the
- * bills once they are issued, the oldest first (Phase 9D).
+ * bills once they are issued, the oldest first (Phase 9D), and each customer
+ * is told (Phase 10C).
  */
 final class MoveBills
 {
@@ -36,7 +38,7 @@ final class MoveBills
 
     private const string INVOICE = 'invoices';
 
-    public function __construct(private readonly BillingSteps $steps, private readonly PaymentAllocations $allocations) {}
+    public function __construct(private readonly BillingSteps $steps, private readonly PaymentAllocations $allocations, private readonly TellCustomers $customers) {}
 
     /**
      * @throws ValidationException when the cycle may not move there, or the reason is missing
@@ -56,7 +58,9 @@ final class MoveBills
             };
             $locked->transitionTo($status, $reason);
             if ($status === 'issued') {
-                $this->allocations->useAdvances($building, $vendor, array_values($this->standing($locked, $vendor)->get(['customer_id'])->map(fn (Invoice $bill): int => $bill->customer_id)->unique()->all()));
+                $bills = $this->standing($locked, $vendor)->get(['id', 'customer_id']);
+                $this->allocations->useAdvances($building, $vendor, array_values($bills->map(fn (Invoice $bill): int => $bill->customer_id)->unique()->all()));
+                $this->customers->billsIssued($vendor, $bills->map(fn (Invoice $bill): int => $bill->id));
             }
         });
     }
