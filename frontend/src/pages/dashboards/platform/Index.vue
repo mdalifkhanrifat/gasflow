@@ -27,7 +27,7 @@ import { useCan } from '@/composables/useCan';
 import { useLocale } from '@/composables/useLocale';
 import { useWorkspace } from '@/composables/useWorkspace';
 import AppShell from '@/layouts/AppShell.vue';
-import { formatMoney, formatNumber } from '@/lib/format';
+import { formatDate, formatMoney, formatNumber } from '@/lib/format';
 import CollectionsChart from './components/CollectionsChart.vue';
 import InvoiceStatusChart from './components/InvoiceStatusChart.vue';
 import RecentInvoices from './components/RecentInvoices.vue';
@@ -177,6 +177,23 @@ async function open(item: Waiting): Promise<void> {
                 :title="t('dashboard.nothing')"
             />
             <template v-else>
+                <RouterLink
+                    v-if="shown.platform?.license_ends"
+                    :to="{ name: 'license' }"
+                    role="alert"
+                    class="rounded-panel border border-warning bg-surface p-4 text-sm font-semibold underline"
+                >
+                    {{
+                        t('license.ends_soon').replace(
+                            '{day}',
+                            formatDate(
+                                shown.platform.license_ends,
+                                locale,
+                                true,
+                            ),
+                        )
+                    }}
+                </RouterLink>
                 <dl
                     class="grid grid-cols-1 gap-3.5 min-[25rem]:grid-cols-2"
                     :class="

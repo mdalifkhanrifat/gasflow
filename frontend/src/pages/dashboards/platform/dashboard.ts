@@ -50,5 +50,7 @@ export interface Dashboard {
         subscriptions: number;
         ending: number;
         unpaid: number;
+        // The day GasFlow stops, when its license ends within a month.
+        license_ends: string | null;
     } | null;
 }

@@ -4,6 +4,7 @@ namespace App\Actions\Organizations;
 
 use App\Actions\Tenancy\InviteMember;
 use App\Models\Organizations\Organization;
+use App\Services\Licensing\LicenseLimits;
 
 /**
  * The platform super admin creates an organization and invites its first
@@ -13,13 +14,14 @@ use App\Models\Organizations\Organization;
  */
 final class CreateOrganization
 {
-    public function __construct(private readonly InviteMember $invite) {}
+    public function __construct(private readonly InviteMember $invite, private readonly LicenseLimits $limits) {}
 
     /**
      * @param  array<string, mixed>  $profile  name, code, organization_type, email, phone (validated)
      */
     public function handle(array $profile, string $adminEmail, ?string $adminName): Organization
     {
+        $this->limits->ensureRoomFor('organizations');
         $organization = new Organization;
         $organization->forceFill([
             'name' => $profile['name'],

@@ -18,7 +18,7 @@ const PAGE_PERMISSIONS = [
     'building_access.view', 'building_access.grant', 'building_access.revoke',
     'building_membership.view', 'building_membership.assign',
     'platform_role.assign', 'platform.organization_switch', 'platform.two_factor_reset',
-    'platform.catalogue.manage',
+    'platform.catalogue.manage', 'platform.license.manage',
     'platform.subscription.manage', 'platform.subscription.view', 'subscription.view',
     'platform.organization_directory',
     'recycle_bin.view', 'recycle_bin.restore', 'audit.view',
@@ -71,7 +71,7 @@ describe('permission catalogue', function () {
         $seeded = DB::table('permissions')->orderBy('code')->pluck('code')->all();
 
         // Assert
-        expect($seeded)->toHaveCount(82)->toBe($expected);
+        expect($seeded)->toHaveCount(83)->toBe($expected);
     });
 
     it('describes every permission', function () {
@@ -146,7 +146,7 @@ describe('the role matrix (D62-3)', function () {
     })->with([
         'super admin' => ['platform.super_admin', [
             'organization.view', 'organization.create', 'role.view', 'platform_role.assign', 'platform.organization_switch', 'membership.view',
-            'platform.two_factor_reset', 'platform.catalogue.manage', 'platform.subscription.manage', 'platform.subscription.view',
+            'platform.two_factor_reset', 'platform.catalogue.manage', 'platform.license.manage', 'platform.subscription.manage', 'platform.subscription.view',
             'platform.organization_directory', 'recycle_bin.view', 'recycle_bin.restore', 'audit.view',
             'building.view', 'flat.view', 'setup.view', 'building_access.view', 'building_membership.view', 'customer.view',
             'occupancy.view', 'ownership.view', 'subscription.view', 'membership.assign_role',

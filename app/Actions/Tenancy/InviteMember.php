@@ -6,6 +6,7 @@ use App\Models\Organizations\Organization;
 use App\Models\Tenancy\OrganizationMembership;
 use App\Models\User;
 use App\Notifications\Tenancy\MembershipInvitation;
+use App\Services\Licensing\LicenseLimits;
 use App\Services\Lifecycle\DatabaseContext;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\App;
@@ -26,7 +27,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class InviteMember
 {
-    public function __construct(private readonly DatabaseContext $database) {}
+    public function __construct(private readonly DatabaseContext $database, private readonly LicenseLimits $limits) {}
 
     /**
      * @param  list<string>  $roleCodes  organization roles
@@ -80,6 +81,7 @@ final class InviteMember
 
     private function newInvitedUser(string $email, ?string $name): int
     {
+        $this->limits->ensureRoomFor('users');
         $user = new User;
         $user->forceFill([
             'name' => $name ?? Str::before($email, '@'),

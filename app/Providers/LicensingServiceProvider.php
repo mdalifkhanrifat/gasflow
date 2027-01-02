@@ -28,6 +28,7 @@ class LicensingServiceProvider extends ServiceProvider
         $this->app->singleton(LicenseState::class, fn (): LicenseState => new LicenseState(
             $this->app->make(LicenseVerifier::class),
             (string) config('licensing.license_file'),
+            mb_strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST)),
         ));
     }
 

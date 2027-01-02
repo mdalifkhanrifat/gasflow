@@ -87,7 +87,12 @@ export const navigation = [
                 route: 'saas-invoices',
                 permission: ['platform.subscription.view', 'subscription.view'],
             },
-            { label: 'navigation.licensing', icon: BadgeCheck },
+            {
+                label: 'navigation.licensing',
+                icon: BadgeCheck,
+                route: 'license',
+                permission: ['platform.license.manage'],
+            },
             {
                 label: 'navigation.users',
                 icon: Users,

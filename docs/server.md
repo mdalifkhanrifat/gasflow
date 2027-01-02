@@ -13,7 +13,12 @@ For whoever looks after the server. Everything runs in Docker from
 - An SMTP account for email.
 - An S3-compatible bucket at another company or place, for the copy of the
   backups. Create the bucket first, with a key that may read, write and delete.
-- A license file (`make license --domain=...` on the owner's machine).
+- The owner's own signing key, made once and never on the server:
+  `make license-keygen a="--id=k2027"`, then commit the public key it adds to
+  `resources/licensing/public-keys.json`. A server does not trust the
+  development key (`kdev-...`): without an own key no license works.
+- A license file for the server's domain, signed with that key
+  (`make license a="--key-id=k2027 --edition=hosted_saas --domain=gas.example.com --days=365 --output=..."`).
 
 ## First start
 
@@ -43,6 +48,11 @@ git pull && make prod-up
 It builds first, backs up, and only then stops the app to migrate. People see
 "offline" for about half a minute. When the backup fails, also when the place
 elsewhere cannot be reached, nothing is stopped or changed.
+
+The license ends one day: the platform's first page warns a month ahead. Sign a
+new one and install it on the page **License** (platform administrator), or with
+`make prod-license f=license.json`. Once it has ended, and after the days of
+grace, GasFlow only shows and changes nothing.
 
 ## Backups
 

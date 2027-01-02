@@ -31,9 +31,21 @@ final class TestLicense
      */
     public static function install(Application $app, array $overrides = [], bool $trusted = true): void
     {
+        file_put_contents(self::file(), self::document($overrides));
+        self::bind($app, $trusted);
+    }
+
+    /**
+     * The text of a license file, signed with the key of the tests.
+     *
+     * @param  array<string, mixed>  $overrides  payload fields
+     */
+    public static function document(array $overrides = []): string
+    {
         $today = CarbonImmutable::today();
 
         $payload = LicenseFixtures::payload([
+            'limits' => [],
             'license_no' => 'DEV-TEST',
             'licensee' => 'GasFlow tests',
             'edition' => 'development',
@@ -42,8 +54,7 @@ final class TestLicense
             ...$overrides,
         ]);
 
-        file_put_contents(self::file(), LicenseSigner::sign($payload, self::key()));
-        self::bind($app, $trusted);
+        return LicenseSigner::sign($payload, self::key());
     }
 
     /**
@@ -97,7 +108,7 @@ final class TestLicense
     {
         $keys = $trusted ? [self::KEY_ID => self::key()->publicKeyBase64()] : [];
 
-        $app->instance(LicenseState::class, new LicenseState(new LicenseVerifier($keys), self::file()));
+        $app->instance(LicenseState::class, new LicenseState(new LicenseVerifier($keys), self::file(), 'localhost'));
     }
 
     private static function key(): SigningKey

@@ -45,6 +45,7 @@ use App\Http\Controllers\Installations\InstallmentStatusController;
 use App\Http\Controllers\Ledger\LedgerClosingController;
 use App\Http\Controllers\Ledger\LedgerEntryController;
 use App\Http\Controllers\Ledger\TrialBalanceController;
+use App\Http\Controllers\Licensing\LicenseController;
 use App\Http\Controllers\Lifecycle\HiddenRecordRestoreController;
 use App\Http\Controllers\Lifecycle\OrganizationHistoryController;
 use App\Http\Controllers\Lifecycle\RecordHistoryController;
@@ -176,6 +177,10 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::get('organizations', [OrganizationController::class, 'index'])->name('api.organizations.index');
         Route::post('organizations', [OrganizationController::class, 'store'])->name('api.organizations.store');
         Route::put('organizations/{organization}', [OrganizationController::class, 'update'])->name('api.organizations.update');
+
+        // The license of this installation: platform.license.manage (Phase 11G).
+        Route::get('platform/license', [LicenseController::class, 'show'])->name('api.platform.license.show');
+        Route::put('platform/license', [LicenseController::class, 'update'])->name('api.platform.license.update');
 
         // The platform's organization directory: every organization, read through narrow lookups (D73-4).
         Route::get('platform/organizations', [OrganizationDirectoryController::class, 'index'])->name('api.platform.organizations.index');

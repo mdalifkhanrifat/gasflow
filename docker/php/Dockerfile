@@ -126,7 +126,9 @@ COPY --from=vendor /var/www/html/vendor ./vendor
 COPY . .
 COPY --from=assets /frontend/dist ./frontend/dist
 
-RUN rm -rf docker tests node_modules public/hot .env \
+# A development key (kdev-...) is never trusted on a server.
+RUN php -r '$f = "resources/licensing/public-keys.json"; file_put_contents($f, json_encode((object) array_filter(json_decode(file_get_contents($f), true), fn ($id) => ! str_starts_with($id, "kdev-"), ARRAY_FILTER_USE_KEY)));' \
+    && rm -rf docker tests node_modules public/hot .env \
     && composer dump-autoload --no-dev --classmap-authoritative --no-interaction \
     && rm /usr/bin/composer \
     && mkdir -p storage/app/private storage/app/attachments storage/app/license storage/app/geoip \

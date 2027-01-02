@@ -4,6 +4,7 @@ namespace App\Actions\Buildings;
 
 use App\Models\Buildings\Building;
 use App\Models\Buildings\Flat;
+use App\Services\Licensing\LicenseLimits;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -15,11 +16,14 @@ use Illuminate\Validation\ValidationException;
  */
 final class ManageFlats
 {
+    public function __construct(private readonly LicenseLimits $limits) {}
+
     /**
      * @param  array<string, mixed>  $details  validated by SaveFlatRequest
      */
     public function create(Building $building, array $details): Flat
     {
+        $this->limits->ensureRoomFor('flats');
         $flat = new Flat;
         $flat->forceFill([...$details, 'building_id' => $building->id])->save();
 

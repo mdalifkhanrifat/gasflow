@@ -482,6 +482,13 @@ const router = createRouter({
             component: () => import('@/pages/plans/Index.vue'),
         },
         {
+            // The license of this installation (Phase 11G).
+            path: '/license',
+            name: 'license',
+            component: () => import('@/pages/license/Index.vue'),
+            meta: { permission: ['platform.license.manage'] },
+        },
+        {
             // The meter type catalogue (D80): the platform's to change.
             path: '/meter-types',
             name: 'meter-types',

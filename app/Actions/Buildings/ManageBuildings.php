@@ -4,6 +4,7 @@ namespace App\Actions\Buildings;
 
 use App\Models\Buildings\Building;
 use App\Models\Organizations\Organization;
+use App\Services\Licensing\LicenseLimits;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -15,11 +16,14 @@ use Illuminate\Validation\ValidationException;
  */
 final class ManageBuildings
 {
+    public function __construct(private readonly LicenseLimits $limits) {}
+
     /**
      * @param  array<string, mixed>  $details  validated by SaveBuildingRequest
      */
     public function create(Organization $owner, array $details): Building
     {
+        $this->limits->ensureRoomFor('buildings');
         $building = new Building;
         $building->forceFill([...$details, 'tenant_organization_id' => $owner->id])->save();
 

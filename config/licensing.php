@@ -36,13 +36,13 @@ return [
     | §3: read-only mode). Everything else that is not GET/HEAD/OPTIONS gets 423.
     | Signing in and out (with the two-factor challenge), getting back into an
     | account (reset link, new password, verification email) and setting up
-    | two-factor (password confirmation, enrolment) are here; installing a new
-    | license joins them.
+    | two-factor (password confirmation, enrolment) are here, and installing a
+    | new license.
     */
 
     'locked_write_routes' => [
         'login.store', 'two-factor.login.store', 'logout', 'password.email', 'password.update', 'verification.send',
-        'password.confirm.store', 'two-factor.enable', 'two-factor.confirm',
+        'password.confirm.store', 'two-factor.enable', 'two-factor.confirm', 'api.platform.license.update',
     ],
 
 ];
