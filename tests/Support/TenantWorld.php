@@ -100,6 +100,9 @@ final class TenantWorld
         TestRecords::supplyChangeReading($supplyChangeId, $meterId, 5);
         TestRecords::gasSupplyReceipt($assignmentId);
 
+        // Before the bills: a month is not closed while one is not in the books (V7.76).
+        DB::table('ledger_closings')->insert(['organization_id' => $organizationId, 'month' => '2026-01-01']);
+
         // Billing.
         $cycleId = TestRecords::billingCycle(TestRecords::approvedReadingPeriod($buildingId, 10));
         $invoiceId = TestRecords::issuedInvoice($cycleId);
@@ -118,7 +121,6 @@ final class TenantWorld
 
         // Ledger.
         TestRecords::postedEntry($organizationId);
-        DB::table('ledger_closings')->insert(['organization_id' => $organizationId, 'month' => '2026-01-01']);
 
         // Notifications, audit and integrations.
         DB::table('notification_templates')->insert([

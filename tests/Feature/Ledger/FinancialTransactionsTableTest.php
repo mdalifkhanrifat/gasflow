@@ -331,3 +331,28 @@ describe('a transaction agrees with what it names (D49)', function () {
         'reversal' => ['reversal', 'ck_fin_tx_reversal'],
     ]);
 });
+
+describe('the posting of a bill by itself (V7.76)', function () {
+    it('is in the building of the bill without access to it any more', function () {
+        // Arrange
+        $invoice = DB::table('invoices')->find(TestRecords::issuedInvoice());
+
+        // Act
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+
+        // Assert
+        expect(DB::scalar('select organization_can_access_building(?, ?)', [$invoice->gas_vendor_organization_id, $invoice->building_id]))->toBeFalse()
+            ->and(DB::table('financial_journals')->where('source_type', 'invoice')->where('source_id', $invoice->id)->value('building_id'))->toBe($invoice->building_id);
+    });
+
+    it('refuses a bill with tax, which has no account', function () {
+        // Arrange
+        $invoiceId = TestRecords::invoice(null, ['subtotal' => 3000, 'tax_total' => 150, 'total' => 3150]);
+        TestRecords::gasChargeLine($invoiceId);
+        DB::table('invoice_lines')->insert(['invoice_id' => $invoiceId, 'line_type' => 'tax', 'description' => 'VAT', 'line_total' => 150]);
+        TestRecords::moveInvoice($invoiceId, ['approved', 'issued']);
+
+        // Act & Assert
+        expect(fn () => DB::statement('SET CONSTRAINTS ALL IMMEDIATE'))->toThrow(QueryException::class, 'has 3150.00 of debit and 3000.00 of credit in the books');
+    });
+});

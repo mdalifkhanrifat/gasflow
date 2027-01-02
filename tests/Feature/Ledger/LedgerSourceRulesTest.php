@@ -52,12 +52,18 @@ beforeEach(function () {
         }
         DB::table('financial_journals')->where('id', $journalId)->update(['status' => 'posted', 'posted_at' => now()]);
         TestRecords::financialTransaction($journalId, ['transaction_type' => $head->transaction_type, 'customer_id' => $head->customer_id, 'invoice_id' => $head->invoice_id, 'payment_id' => $head->payment_id, ...$transaction]);
-        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        // Not ALL: the ledger would post the other sources by itself (V7.76).
+        DB::statement('SET CONSTRAINTS ct_journal_balance_on_header, ct_journal_balance_on_lines, ct_posted_journal_requires_transaction, ct_transaction_journal_exists_once IMMEDIATE');
         DB::statement('SET CONSTRAINTS ALL DEFERRED');
 
         return $journalId;
     };
-    $this->close = fn (string $month): bool => DB::table('ledger_closings')->insert(['organization_id' => $this->world->vendorId, 'month' => $month]);
+    // Closes a month in a transaction of its own: what came before is posted.
+    $this->close = function (string $month): void {
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        DB::statement('SET CONSTRAINTS ALL DEFERRED');
+        DB::table('ledger_closings')->insert(['organization_id' => $this->world->vendorId, 'month' => $month]);
+    };
 });
 
 describe('an entry', function () {
@@ -188,7 +194,7 @@ describe('a reversal', function () {
             DB::table('financial_journals')->where('id', $id)->update(['status' => 'posted', 'posted_at' => now()]);
             $original = DB::table('financial_transactions')->where('journal_id', $this->journalId)->first();
             TestRecords::financialTransaction($id, ['transaction_type' => 'reversal', 'reversal_of_transaction_id' => $original->id, 'customer_id' => $original->customer_id, 'payment_id' => $original->payment_id]);
-            DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+            DB::statement('SET CONSTRAINTS ct_journal_balance_on_header, ct_journal_balance_on_lines, ct_posted_journal_requires_transaction, ct_reversal_mirrors_original IMMEDIATE');
 
             return $id;
         };
@@ -245,8 +251,8 @@ describe('a closed month', function () {
         // Arrange
         $month = now('Asia/Dhaka')->startOfMonth()->subMonthNoOverflow();
         $day = $month->addDays(9)->toDateString();
-        $paymentId = ($this->pay)(50, ['received_on' => $day]);
         ($this->close)($month->toDateString());
+        $paymentId = ($this->pay)(50, ['received_on' => $day]);
         $refused = rescue(fn () => DB::transaction(fn () => ($this->post)('payment', $paymentId, ['journal_date' => $day])), fn (Throwable $e) => $e->getMessage(), report: false);
 
         // Act

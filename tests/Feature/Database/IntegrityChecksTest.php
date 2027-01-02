@@ -15,6 +15,13 @@ use Tests\Support\IntegrityChecks;
 
 const INTEGRITY_WRITERS = ['end_placements_after_grant', 'expire_idle_access_sessions'];
 
+/**
+ * Not a check: it writes the journal of a source as whoever wrote the source
+ * (V7.76). As gasflow_integrity it would pass row-level security and the
+ * rules of validate_journal_source(); what it misses ledger_gaps() lists.
+ */
+const CALLER_WRITERS = ['settle_ledger_of_source'];
+
 describe('integrity checks', function () {
     it('runs every trigger function that reads another table as the integrity role', function () {
         // Arrange
@@ -24,6 +31,7 @@ describe('integrity checks', function () {
         $wrong = DB::table('pg_proc')
             ->whereRaw("pronamespace = 'public'::regnamespace")
             ->whereIn('proname', $checks)
+            ->whereNotIn('proname', CALLER_WRITERS)
             ->where(fn ($query) => $query
                 ->whereRaw("proowner <> 'gasflow_integrity'::regrole")
                 ->orWhere('prosecdef', false)
