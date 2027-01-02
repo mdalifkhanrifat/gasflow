@@ -11,7 +11,7 @@ const { isDark, setPreference } = useTheme();
 
 <template>
     <div class="flex min-h-dvh flex-col bg-background">
-        <header class="border-b border-line bg-surface">
+        <header class="border-b border-line bg-surface print:hidden">
             <div
                 class="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6"
             >
@@ -38,7 +38,7 @@ const { isDark, setPreference } = useTheme();
             </div>
         </header>
         <slot />
-        <footer class="border-t border-line bg-surface">
+        <footer class="border-t border-line bg-surface print:hidden">
             <div
                 class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-footer text-ink-muted sm:px-6"
             >

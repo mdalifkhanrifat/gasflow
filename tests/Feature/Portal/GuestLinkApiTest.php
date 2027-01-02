@@ -21,7 +21,7 @@ beforeEach(function () {
         $this->world->startBilling();
         $cycleId = TestRecords::billingCycle(TestRecords::approvedReadingPeriod($this->world->buildingId, 2), ['billing_mode' => 'authorized_meter_billing']);
         $this->invoiceId = TestRecords::issuedInvoice($cycleId, [
-            'billing_mode' => 'authorized_meter_billing', 'gas_vendor_organization_id' => $this->world->vendorId, 'invoice_no' => $features === ['module.billing'] ? 'V/B/202602/0002' : 'V/B/202602/0001',
+            'billing_mode' => 'authorized_meter_billing', 'gas_vendor_organization_id' => $this->world->vendorId, 'invoice_no' => 'V/B/202602/000'.(1 + DB::table('invoices')->count()),
         ]);
         $this->invoice = "{$this->world->url}/invoices/".DB::table('invoices')->where('id', $this->invoiceId)->value('public_id');
     };
@@ -122,6 +122,21 @@ describe('making a link', function () {
 });
 
 describe('the link of a bill', function () {
+    it('is offered on a plan with guest links', function (array $features, bool $offered) {
+        // Arrange
+        ($this->inWorld)($features);
+        ($this->signIn)();
+
+        // Act
+        $response = $this->getJson($this->invoice);
+
+        // Assert
+        $response->assertOk()->assertJsonPath('meta.links', $offered);
+    })->with([
+        'with' => [['module.billing', 'payments.online_gateway', 'portal.guest_magic_link'], true],
+        'without' => [['module.billing'], false],
+    ]);
+
     it('is shown without its address', function () {
         // Arrange
         ($this->signIn)();

@@ -75,6 +75,12 @@ export interface Invoice extends Measured {
     disputes?: Dispute[];
 }
 
+// What a bill shows on paper, and to a customer with a link to it.
+export type PrintedInvoice = Omit<
+    Invoice,
+    'id' | 'billing_cycle_id' | 'customer_id' | 'credit_notes' | 'disputes'
+>;
+
 // Corrections of an issued bill (Phase 8C); in the lists of a building they
 // name their bill. People are null to who may not see them.
 type Person = { id: string; name: string } | null;

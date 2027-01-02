@@ -39,6 +39,7 @@ class GuestInvoiceResource extends JsonResource
             'credited' => $balance['credited'],
             'paid' => $balance['paid'],
             'due' => $this->status === 'written_off' ? '0.00' : $balance['due'],
+            'written_off' => $this->when($this->status === 'written_off', $balance['due']),
             'status' => $this->shownStatus(),
             'issued_at' => $this->issued_at?->toIso8601String(),
             'due_at' => $this->due_at?->toIso8601String(),

@@ -135,8 +135,9 @@ async function request(
 export async function readJson(
     path: string,
     signal?: AbortSignal,
+    headers?: HeadersInit,
 ): Promise<unknown> {
-    const response = await request(path, { signal });
+    const response = await request(path, { signal, headers });
     return await response.json();
 }
 

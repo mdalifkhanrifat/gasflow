@@ -1389,5 +1389,21 @@
     "ledger.kind.payment_allocation": "Payment put on a bill or installment",
     "ledger.kind.refund": "Refund",
     "ledger.reversed": "{kind}, taken back",
-    "ledger.entry_number": "Number"
+    "ledger.entry_number": "Number",
+    "customer_link.title": "Link for the customer",
+    "customer_link.hint": "Whoever has the link sees this bill for 30 days, without signing in. Send it to the customer only.",
+    "customer_link.make": "Make a link",
+    "customer_link.renew": "Make a new link",
+    "customer_link.revoke": "End the link",
+    "customer_link.revoked": "The link no longer opens the bill",
+    "customer_link.address": "Address of the link",
+    "customer_link.copy": "Copy link",
+    "customer_link.copied": "Link copied",
+    "customer_link.copy_by_hand": "The browser did not copy it. The link is selected; copy it yourself.",
+    "customer_link.once": "Copy it now: the address is not shown again. A new link ends this one.",
+    "customer_link.until": "The link works until {day}.",
+    "customer_link.opened": "Opened on {days} day(s), last on {day}.",
+    "customer_link.not_opened": "Not opened yet.",
+    "customer_link.closed": "This link does not work any more",
+    "customer_link.ask_again": "It has ended, or was copied only in part. Ask your gas supplier for a new one."
 }

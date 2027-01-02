@@ -1338,7 +1338,10 @@ make a building's bills: `cycles/Create.vue` shows what a reading period would
 be billed and makes the bills, `cycles/Show.vue` is one month with its steps
 (`meta.manages` calculates, `meta.decides` approves, issues, locks, sends back
 and cancels), `invoices/Show.vue` is one bill as it is printed
-(`.invoice-sheet`). `UnbilledMeters.vue` names the meters without a bill and
+(`invoices/InvoiceSheet.vue`, `.invoice-sheet`), and `invoices/GuestLink.vue` on
+it makes, copies and ends the customer's link (`meta.links`).
+`pages/public/Bill.vue` (`/bill#token`, Phase 10B) shows the same sheet to
+whoever has the link, without signing in. `UnbilledMeters.vue` names the meters without a bill and
 why, `BillingIntro.vue` is the tabs on top and `billing.ts` holds the types.
 `invoices/Corrections.vue` (Phase 8C) is what happened to an issued bill:
 credit notes and disputes with their steps, never printed; `corrections.ts`

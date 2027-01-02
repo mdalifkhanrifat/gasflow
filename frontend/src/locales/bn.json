@@ -1389,5 +1389,21 @@
     "ledger.kind.payment_allocation": "বিলে বা কিস্তিতে বসানো টাকা",
     "ledger.kind.refund": "টাকা ফেরত",
     "ledger.reversed": "{kind}, বাতিল",
-    "ledger.entry_number": "নম্বর"
+    "ledger.entry_number": "নম্বর",
+    "customer_link.title": "গ্রাহকের জন্য link",
+    "customer_link.hint": "Link যার কাছে থাকবে, সে ৩০ দিন login ছাড়াই এই বিল দেখতে পাবে। শুধু গ্রাহককে পাঠান।",
+    "customer_link.make": "Link বানান",
+    "customer_link.renew": "নতুন link বানান",
+    "customer_link.revoke": "Link বন্ধ করুন",
+    "customer_link.revoked": "Link দিয়ে আর বিল খুলবে না",
+    "customer_link.address": "Link-এর ঠিকানা",
+    "customer_link.copy": "Link copy করুন",
+    "customer_link.copied": "Link copy হয়েছে",
+    "customer_link.copy_by_hand": "Browser নিজে copy করতে পারেনি। Link বাছাই করা আছে, নিজে copy করুন।",
+    "customer_link.once": "এখনই copy করুন, ঠিকানাটা আর দেখানো হবে না। নতুন link বানালে এটা বন্ধ হবে।",
+    "customer_link.until": "Link চলবে {day} পর্যন্ত।",
+    "customer_link.opened": "{days} দিন খোলা হয়েছে, শেষবার {day}।",
+    "customer_link.not_opened": "এখনো খোলা হয়নি।",
+    "customer_link.closed": "এই link আর কাজ করে না",
+    "customer_link.ask_again": "মেয়াদ শেষ হয়েছে, বা পুরোটা copy হয়নি। আপনার গ্যাস সরবরাহকারীর কাছে নতুন link চান।"
 }
