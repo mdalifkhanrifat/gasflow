@@ -13,7 +13,7 @@ use Tests\Support\IntegrityChecks;
  * idle sweep expires access sessions (D74, V7.38).
  */
 
-const INTEGRITY_WRITERS = ['end_placements_after_grant', 'expire_idle_access_sessions'];
+const INTEGRITY_WRITERS = ['end_placements_after_grant', 'expire_idle_access_sessions', 'open_guest_link'];
 
 /**
  * Not a check: it writes the journal of a source as whoever wrote the source
@@ -76,7 +76,7 @@ describe('integrity checks', function () {
         expect($checks)->not->toContain('end_placements_after_grant');
     });
 
-    it('lets the integrity role change only the status and end of a building membership and an access session besides locks', function () {
+    it('lets the integrity role change only the status and end of a building membership and an access session and the uses of a guest link besides locks', function () {
         // Act
         $columns = array_map(fn ($row) => $row->col, DB::select(<<<'SQL'
             SELECT c.relname || '.' || a.attname AS col
@@ -90,7 +90,7 @@ describe('integrity checks', function () {
         // Assert
         expect($columns)->toBe([
             'access_sessions.end_reason', 'access_sessions.ended_at', 'access_sessions.status',
-            'building_memberships.status', 'building_memberships.valid_to',
+            'building_memberships.status', 'building_memberships.valid_to', 'guest_access_links.last_used_at', 'guest_access_links.use_count',
         ]);
     });
 
@@ -209,7 +209,7 @@ describe('integrity lookups (D59, D61, D62, D63, D73)', function () {
 });
 
 describe('integrity tasks (D74)', function () {
-    it('are the idle session sweep', function () {
+    it('are the idle session sweep and the opening of a guest link', function () {
         // Act
         $tasks = DB::table('pg_proc')
             ->whereRaw("proowner = 'gasflow_integrity'::regrole and prorettype <> 'trigger'::regtype and provolatile = 'v'")
@@ -217,7 +217,7 @@ describe('integrity tasks (D74)', function () {
             ->pluck('proname');
 
         // Assert
-        expect($tasks->all())->toBe(['expire_idle_access_sessions']);
+        expect($tasks->all())->toBe(['expire_idle_access_sessions', 'open_guest_link']);
     });
 });
 

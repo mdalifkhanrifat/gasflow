@@ -206,7 +206,9 @@ describe('writing as a tenant', function () {
         $this->ownBuilding = TestRecords::building($this->own);
         $this->otherBuilding = TestRecords::building($this->other);
         $this->otherMeter = TestRecords::meter($this->otherBuilding);
-        $this->otherInvoice = TestRecords::issuedInvoice();
+        $this->otherEvent = (int) DB::table('integration_outbox')->insertGetId([
+            'organization_id' => $this->other, 'event_uuid' => (string) Str::uuid(), 'aggregate_type' => 'invoice', 'aggregate_id' => 1, 'event_type' => 'issued', 'payload' => '{}',
+        ]);
         actAsAdminOf($this->own);
     });
 
@@ -234,9 +236,9 @@ describe('writing as a tenant', function () {
         // Metering writes are guarded before row-level security since V7.52, so its tables no longer show the policies here.
         // So are billing schedules since V7.61 and invoices with their lines since V7.62, credit notes and disputes since V7.64.
         'building scope' => ['portal_access_policies', fn ($test) => DB::table('portal_access_policies')->insert(['building_id' => $test->otherBuilding])],
-        // Nor do payments and refunds since V7.71.
-        'parent scope' => ['guest_access_links', fn ($test) => DB::table('guest_access_links')->insert([
-            'invoice_id' => $test->otherInvoice, 'token_hash' => hash('sha256', 'other'), 'expires_at' => now()->addDay(),
+        // Nor do payments and refunds since V7.71, nor guest links since V7.78.
+        'parent scope' => ['integration_delivery_attempts', fn ($test) => DB::table('integration_delivery_attempts')->insert([
+            'outbox_id' => $test->otherEvent, 'provider_code' => 'sms_generic', 'status' => 'failed',
         ])],
     ]);
 

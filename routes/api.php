@@ -80,6 +80,8 @@ use App\Http\Controllers\Payments\PaymentMethodController;
 use App\Http\Controllers\Payments\PaymentStatusController;
 use App\Http\Controllers\Payments\RefundController;
 use App\Http\Controllers\Payments\RefundStatusController;
+use App\Http\Controllers\Portal\GuestInvoiceController;
+use App\Http\Controllers\Portal\GuestLinkController;
 use App\Http\Controllers\Reconciliation\ReconciliationController;
 use App\Http\Controllers\Reconciliation\ReconciliationDecisionController;
 use App\Http\Controllers\Subscriptions\FeatureController;
@@ -131,6 +133,9 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::get('invitations/{membership}', [InvitationController::class, 'show'])->name('api.invitations.show');
         Route::put('invitations/{membership}', [InvitationController::class, 'update'])->name('api.invitations.update');
     });
+
+    // The bill of a link, for whoever has it (Phase 10A).
+    Route::get('guest/invoice', [GuestInvoiceController::class, 'show'])->middleware('throttle:30,1')->name('api.guest.invoice.show');
 
     Route::middleware('auth')->group(function (): void {
         Route::get('me', [CurrentUserController::class, 'show'])->name('api.me.show');
@@ -329,6 +334,8 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::get('buildings/{building}/customers/{customer}/account', [CustomerAccountController::class, 'show'])->whereNumber('customer')->name('api.buildings.customers.account.show');
         Route::get('buildings/{building}/billing-disputes', [BillingDisputeController::class, 'index'])->name('api.buildings.billing-disputes.index');
         Route::post('buildings/{building}/invoices/{invoice}/disputes', [BillingDisputeController::class, 'store'])->name('api.buildings.invoices.disputes.store');
+        // The link that opens one bill without signing in (Phase 10A).
+        Route::singleton('buildings.invoices.link', GuestLinkController::class)->creatable()->only(['show', 'store', 'destroy'])->names('api.buildings.invoices.link');
         // Installation costs paid in installments on those bills (Phase 8E): read as the invoices; drafted with
         // billing.manage by the vendor that collects them, moved on with the permission of each step.
         Route::get('buildings/{building}/installation-agreements', [InstallationAgreementController::class, 'index'])->name('api.buildings.installation-agreements.index');

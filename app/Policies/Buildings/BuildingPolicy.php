@@ -347,6 +347,15 @@ final class BuildingPolicy
     }
 
     /**
+     * Give a customer a link to their bill: as managing the bills, on a plan
+     * with guest links (V7.78).
+     */
+    public function linkBills(User $user, Building $building): bool
+    {
+        return $this->entitlements->allows('portal.guest_magic_link', $building) && $this->manageBilling($user, $building);
+    }
+
+    /**
      * Approved there; each further move has its own permission (MoveBills).
      */
     public function decideBilling(User $user, Building $building): bool
