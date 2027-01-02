@@ -20,6 +20,9 @@ Schedule::command('identity:expire-idle-sessions')->everyFiveMinutes()->onOneSer
 
 // Everything else is background work a locked installation does not do (design 09 §3).
 Schedule::when(fn (): bool => app(LicenseState::class)->allowsOperation())->group(function (): void {
+    // Access to a building counts until its last day; this ends the grant and its placements after it.
+    Schedule::command('tenancy:expire-access-grants')->hourly()->onOneServer()->withoutOverlapping();
+
     // Reminders about unpaid bills, at an hour people are awake. A missed day is made up for the next.
     Schedule::command('notifications:remind-customers')->dailyAt('10:00')->timezone('Asia/Dhaka')->onOneServer()->withoutOverlapping();
 

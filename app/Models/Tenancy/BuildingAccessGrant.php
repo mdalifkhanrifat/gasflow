@@ -7,6 +7,7 @@ use App\Models\Concerns\HasLifecycle;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Another organization's access to a building (design 01 §4.1): the owner
@@ -46,5 +47,14 @@ class BuildingAccessGrant extends Model
     protected function casts(): array
     {
         return ['valid_from' => 'date', 'valid_to' => 'date'];
+    }
+
+    /**
+     * Marks those whose last day has passed expired, in every organization
+     * (an integrity task, V7.83).
+     */
+    public static function expireEnded(): int
+    {
+        return (int) DB::scalar('select expire_building_access_grants()');
     }
 }
