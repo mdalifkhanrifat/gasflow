@@ -44,7 +44,9 @@ describe('reading the texts', function () {
 
         // Assert
         expect(array_map(fn (array $text): string => "{$text['event']} {$text['channel']} {$text['locale']}", $texts))->toBe([
+            'invoice.due_soon sms bn', 'invoice.due_soon sms en', 'invoice.due_soon email bn', 'invoice.due_soon email en',
             'invoice.issued sms bn', 'invoice.issued sms en', 'invoice.issued email bn', 'invoice.issued email en',
+            'invoice.overdue sms bn', 'invoice.overdue sms en', 'invoice.overdue email bn', 'invoice.overdue email en',
             'payment.received sms bn', 'payment.received sms en', 'payment.received email bn', 'payment.received email en',
         ]);
     });
@@ -102,7 +104,7 @@ describe('wording a text', function () {
     it('goes back to the platform\'s text', function () {
         // Arrange
         ($this->signIn)($this->organizationId);
-        $platforms = $this->getJson($this->url)->json('data.1.body');
+        $platforms = $this->getJson($this->url)->json('data.5.body');
         $this->putJson($this->sms, ['body' => 'Mine'])->assertOk();
 
         // Act
@@ -133,7 +135,7 @@ describe('wording a text', function () {
         ($this->signIn)(TestRecords::organization());
 
         // Act
-        $text = $this->getJson($this->url)->json('data.1');
+        $text = $this->getJson($this->url)->json('data.5');
 
         // Assert
         expect([$text['own'], $text['body'] === 'Mine'])->toBe([false, false]);

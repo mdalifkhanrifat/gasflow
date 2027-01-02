@@ -12,6 +12,8 @@ use App\Jobs\Notifications\SendCustomerMessage;
 use App\Notifications\Customers\CustomerEmail;
 use App\Services\Notifications\LoggedSms;
 use App\Services\Notifications\SmsSender;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\QueryException;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\DB;
@@ -60,6 +62,25 @@ beforeEach(function () {
         }
 
         return (int) DB::table('invoices')->where('building_id', $this->world->buildingId)->value('id');
+    };
+    // Issued ten days ago (or as given) and due in so many days, as the sweep will find it; gives its id.
+    $this->owe = function (int $dueInDays, array $settings = ['invoice.due_soon:sms', 'invoice.overdue:sms'], int $issuedDaysAgo = 10) use ($periodId): int {
+        ($this->settings)($settings);
+        $this->world->signIn('organization.admin', $this->world->vendorId);
+        $cycle = "{$this->world->url}/billing-cycles/".$this->postJson("{$this->world->url}/billing-cycles", ['reading_period_id' => $periodId])->assertCreated()->json('data.id');
+        $this->putJson("{$cycle}/status", ['status' => 'approved'])->assertOk();
+        DB::statement('RESET ROLE');
+        $day = fn (int $days) => now('Asia/Dhaka')->addDays($days);
+        DB::table('invoices')->update(['status' => 'issued', 'issued_at' => $day(-$issuedDaysAgo)->startOfDay()->utc(), 'due_at' => $day($dueInDays)->endOfDay()->startOfSecond()->utc()]);
+
+        return (int) DB::table('invoices')->value('id');
+    };
+    // The daily sweep and its messages, as the scheduler and the worker run them: nobody is signed in.
+    $this->remind = function (): void {
+        nextRequest();
+        setDatabaseContext(['user_id' => '', 'organization_id' => '']);
+        useAppRole();
+        $this->artisan('notifications:remind-customers')->assertSuccessful();
     };
     $this->pay = fn (float $amount) => $this->postJson("{$this->world->url}/payments", [
         'customer_id' => DB::table('invoices')->value('customer_id'), 'amount' => $amount, 'method' => 'cash', 'received_on' => now('Asia/Dhaka')->toDateString(),
@@ -184,6 +205,122 @@ describe('a received payment', function () {
         // Assert
         expect($this->sms->sent[0][1])->toStartWith('City Gas: we received BDT 1,000 on ');
         Notification::assertSentOnDemandTimes(CustomerEmail::class, 1);
+    });
+});
+
+describe('a reminder', function () {
+    it('tells of a bill that is due soon or overdue', function (int $dueInDays, string $event, string $start) {
+        // Arrange
+        ($this->owe)($dueInDays);
+
+        // Act
+        ($this->remind)();
+
+        // Assert
+        expect($this->sms->sent[0][1] ?? null)->toStartWith($start)
+            ->and(array_column(($this->messages)(), 'event_code'))->toBe([$event]);
+    })->with([
+        'three days before' => [3, 'invoice.due_soon', 'City Gas: BDT 3,000 is still due on your gas bill of February 2026. Pay by '],
+        'on the last day' => [0, 'invoice.due_soon', 'City Gas: BDT 3,000 is still due'],
+        'the day after' => [-1, 'invoice.overdue', 'City Gas: BDT 3,000 on your gas bill of February 2026 was due on '],
+        'six days after' => [-6, 'invoice.overdue', 'City Gas: BDT 3,000 on your gas bill'],
+    ]);
+
+    it('is not sent', function (int $dueInDays, array $settings, int $issuedDaysAgo) {
+        // Arrange
+        ($this->owe)($dueInDays, $settings, $issuedDaysAgo);
+
+        // Act
+        ($this->remind)();
+
+        // Assert
+        expect(($this->messages)())->toBe([]);
+    })->with([
+        'four days before' => [4, ['invoice.due_soon:sms'], 10],
+        'of a bill overdue for more than a week' => [-8, ['invoice.overdue:sms'], 20],
+        'of a bill just issued' => [2, ['invoice.due_soon:sms'], 0],
+        'until it is switched on' => [1, ['invoice.issued:sms', 'invoice.overdue:sms'], 10],
+    ]);
+
+    it('is sent once, however often the sweep runs', function () {
+        // Arrange
+        ($this->owe)(2);
+        ($this->remind)();
+
+        // Act
+        ($this->remind)();
+
+        // Assert
+        expect($this->sms->sent)->toHaveCount(1);
+    });
+
+    it('is tried again the next day when it failed', function () {
+        // Arrange
+        ($this->owe)(2);
+        $this->sms->down = true;
+        rescue(fn () => ($this->remind)(), report: false);
+        DB::statement('RESET ROLE');
+        $failed = DB::table('notifications')->where('event_code', 'invoice.due_soon')->value('status');
+        $this->sms->down = false;
+
+        // Act
+        ($this->remind)();
+
+        // Assert
+        expect([$failed, ($this->messages)()[0]->status])->toBe(['failed', 'sent']);
+    });
+
+    it('names what is left of a partly paid bill', function () {
+        // Arrange
+        $invoiceId = ($this->owe)(2);
+        TestRecords::payInvoice($invoiceId, 1000);
+
+        // Act
+        ($this->remind)();
+
+        // Assert
+        expect($this->sms->sent[0][1])->toContain('BDT 2,000');
+    });
+
+    it('is not sent of a bill paid while it waited', function () {
+        // Arrange
+        Queue::fake();
+        $invoiceId = ($this->owe)(2);
+        ($this->remind)();
+        DB::statement('RESET ROLE');
+        TestRecords::payInvoice($invoiceId, 3000);
+        $job = Queue::pushed(SendCustomerMessage::class)->sole();
+        useAppRole();
+
+        // Act
+        $this->app->call([$job, 'handle']);
+
+        // Assert
+        expect($this->sms->sent)->toBe([]);
+    });
+
+    it('comes by email without a link, and leaves the one the customer has', function () {
+        // Arrange
+        ($this->issue)();
+        DB::statement('RESET ROLE');
+        ($this->settings)(['invoice.overdue:email']);
+        DB::table('invoices')->update(['due_at' => now()->subHour()]);
+
+        // Act
+        ($this->remind)();
+
+        // Assert
+        DB::statement('RESET ROLE');
+        Notification::assertSentOnDemand(CustomerEmail::class, fn (CustomerEmail $email, array $channels, AnonymousNotifiable $to): bool => $email->toMail($to)->subject === 'Your gas bill of February 2026 is overdue' && $email->toMail($to)->actionUrl === null);
+        expect(DB::table('guest_access_links')->pluck('status')->all())->toBe(['active']);
+    });
+
+    it('goes out every day at ten in Dhaka', function () {
+        // Act
+        $event = collect(app(Schedule::class)->events())->sole(fn (Event $event): bool => str_contains((string) $event->command, 'notifications:remind-customers'));
+
+        // Assert
+        expect([$event->expression, $event->timezone])->toBe(['0 10 * * *', 'Asia/Dhaka']);
     });
 });
 

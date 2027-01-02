@@ -31,6 +31,23 @@ final class TellCustomers
     }
 
     /**
+     * Reminds of the bills due soon or overdue, in every organization that
+     * switched it on.
+     *
+     * @return int how many messages are on their way
+     */
+    public function billsUnpaid(): int
+    {
+        /** @var list<object{invoice_id: int, organization_id: int, event: string, channel: string}> $due */
+        $due = DB::select('select invoice_id, organization_id, event, channel from customer_reminders_due()');
+        foreach ($due as $message) {
+            Bus::dispatch(new SendCustomerMessage(CustomerEvent::from($message->event), MessageChannel::from($message->channel), $message->invoice_id, $message->organization_id, null));
+        }
+
+        return count($due);
+    }
+
+    /**
      * @param  iterable<int>  $recordIds
      */
     private function tell(Organization $vendor, CustomerEvent $event, iterable $recordIds): void

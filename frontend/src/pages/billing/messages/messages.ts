@@ -1,5 +1,10 @@
 // The messages to customers about their bills and payments (Phase 10C).
-export const messageEvents = ['invoice.issued', 'payment.received'] as const;
+export const messageEvents = [
+    'invoice.issued',
+    'invoice.due_soon',
+    'invoice.overdue',
+    'payment.received',
+] as const;
 export const messageChannels = ['sms', 'email'] as const;
 export type MessageEvent = (typeof messageEvents)[number];
 export type MessageChannel = (typeof messageChannels)[number];
@@ -49,10 +54,13 @@ export const messageTextsUrl = '/api/v1/tenancy/message-texts';
 export const messageTextUrl = (text: MessageText): string =>
     `${messageTextsUrl}/${text.event}/${text.channel}/${text.locale}`;
 
-export const eventLabel = (event: MessageEvent) =>
-    event === 'invoice.issued'
-        ? 'message.event.invoice_issued'
-        : 'message.event.payment_received';
+const eventLabels = {
+    'invoice.issued': 'message.event.invoice_issued',
+    'invoice.due_soon': 'message.event.invoice_due_soon',
+    'invoice.overdue': 'message.event.invoice_overdue',
+    'payment.received': 'message.event.payment_received',
+} as const;
+export const eventLabel = (event: MessageEvent) => eventLabels[event];
 
 // The text with its samples in place, as strtr() fills it on the server.
 export function filled(text: string, samples: MessageText['samples']): string {

@@ -24,10 +24,11 @@ use Throwable;
 
 /**
  * Sends a customer one message about a bill or a payment and keeps it in
- * notifications. Works as who issued or recorded it, in the organization
- * that collects it. No transaction waits for the provider. An email about a
- * bill carries a link to it where the plan has links; the link's token is
- * kept nowhere, so each try makes a new one.
+ * notifications. Works as who issued or recorded it, a reminder as nobody,
+ * in the organization that collects it. No transaction waits for the provider. The email about an
+ * issued bill carries a link to it where the plan has links; the link's
+ * token is kept nowhere, so each try makes a new one. A reminder has none: a
+ * new link would end the one the customer has.
  */
 final class DeliverCustomerMessage
 {
@@ -40,7 +41,7 @@ final class DeliverCustomerMessage
     /**
      * @throws Throwable when it was not sent and trying later may help
      */
-    public function handle(CustomerEvent $event, MessageChannel $channel, int $recordId, int $organizationId, int $actorId): void
+    public function handle(CustomerEvent $event, MessageChannel $channel, int $recordId, int $organizationId, ?int $actorId): void
     {
         $as = ['user_id' => $actorId, 'organization_id' => $organizationId];
         $prepared = $this->context->temporarily($as, fn (): ?array => $this->prepare($event, $channel, $recordId, $organizationId));
@@ -69,12 +70,12 @@ final class DeliverCustomerMessage
      */
     private function prepare(CustomerEvent $event, MessageChannel $channel, int $recordId, int $organizationId): ?array
     {
-        $about = $event === CustomerEvent::BillIssued ? ['invoice_id' => $recordId, 'payment_id' => null] : ['invoice_id' => null, 'payment_id' => $recordId];
+        $about = $event->aboutBill() ? ['invoice_id' => $recordId, 'payment_id' => null] : ['invoice_id' => null, 'payment_id' => $recordId];
         /** @var object{customer_id: int, phone: string|null, email: string|null, locale: string}|null $contact */
         $contact = DB::selectOne('select customer_id, phone, email, locale from customer_contact(?, ?)', array_values($about));
         $recipient = $channel === MessageChannel::Sms ? $contact?->phone : $contact?->email;
-        $record = $event === CustomerEvent::BillIssued
-            ? Invoice::query()->with('cycle')->whereNotIn('status', ['draft', 'approved', 'void', 'written_off'])->find($recordId)
+        $record = $event->aboutBill()
+            ? Invoice::query()->with('cycle')->whereKey($recordId)->get()->first(fn (Invoice $invoice): bool => $event->appliesTo($invoice))
             : Payment::query()->names()->where('status', 'succeeded')->find($recordId);
         if ($contact === null || $recipient === null || $record === null) {
             return null;
@@ -97,7 +98,7 @@ final class DeliverCustomerMessage
             return null;
         }
 
-        return [$message, $vendor, $record instanceof Invoice && $channel === MessageChannel::Email ? $this->link($record) : null];
+        return [$message, $vendor, $record instanceof Invoice && $event === CustomerEvent::BillIssued && $channel === MessageChannel::Email ? $this->link($record) : null];
     }
 
     /** @return array<string, string> the placeholders of a bill's messages */

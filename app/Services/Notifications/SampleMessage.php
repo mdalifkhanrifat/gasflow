@@ -17,7 +17,7 @@ final class SampleMessage
         $customer = ['vendor' => $vendor, 'customer' => $locale === 'bn' ? 'রহিমা বেগম' : 'Rahima Begum'];
 
         return match ($event) {
-            CustomerEvent::BillIssued => [
+            CustomerEvent::BillIssued, CustomerEvent::BillDueSoon, CustomerEvent::BillOverdue => [
                 ...$customer,
                 'month' => LocalText::month('2026-12-31', $locale),
                 'due' => LocalText::amount('1250.00', $locale),

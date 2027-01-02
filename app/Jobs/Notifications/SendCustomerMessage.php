@@ -23,14 +23,14 @@ final class SendCustomerMessage implements ShouldQueue
 
     /**
      * @param  int  $recordId  the invoice or payment the event is about
-     * @param  int  $actorId  who issued or recorded it
+     * @param  int|null  $actorId  who issued or recorded it; nobody for a reminder
      */
     public function __construct(
         public readonly CustomerEvent $event,
         public readonly MessageChannel $channel,
         public readonly int $recordId,
         public readonly int $organizationId,
-        public readonly int $actorId,
+        public readonly ?int $actorId,
     ) {}
 
     /** @return list<int> seconds before the second and the third try */

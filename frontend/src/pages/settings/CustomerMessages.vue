@@ -163,6 +163,9 @@ async function reset(text: MessageText): Promise<void> {
                                     </label>
                                 </div>
                             </div>
+                            <p class="text-xs text-ink-muted">
+                                {{ t('message.reminders') }}
+                            </p>
                             <div v-if="changes">
                                 <button
                                     type="submit"
