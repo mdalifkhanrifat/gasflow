@@ -32,8 +32,10 @@ final class MoneyReports
     {
         /** @var list<ReportBuilding> */
         return DB::select(<<<'SQL'
+            -- Materialized: permission is asked once a building, not once a ledger line.
+            with x as materialized (select distinct building_id as id from financial_journal_lines where organization_id = ?)
             select x.id, b.public_id, b.name
-              from (select distinct building_id as id from financial_journal_lines where organization_id = ?) x
+              from x
               left join buildings b on b.id = x.id
              where app_current_user_has_permission('billing.view', x.id)
              order by b.name, x.id

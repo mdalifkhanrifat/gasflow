@@ -7,7 +7,9 @@ use App\Models\User;
 use App\Services\Authorization\Permissions;
 use App\Services\Notifications\LoggedSms;
 use App\Services\Notifications\SmsSender;
+use App\Services\Sessions\SharedSessionManager;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -24,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Until organizations have an SMS account (Phase 10D).
         $this->app->bind(SmsSender::class, LoggedSms::class);
+        $this->app->singleton('session', fn (Application $app): SharedSessionManager => new SharedSessionManager($app));
     }
 
     /**
