@@ -628,6 +628,22 @@ const router = createRouter({
             meta: { permission: ['ledger.close'] },
         },
         {
+            // Money reports: a building role sees its own buildings (Phase 11B).
+            path: '/reports',
+            name: 'reports',
+            component: () => import('@/pages/reports/CashBook.vue'),
+            meta: { permission: ['billing.view'] },
+        },
+        {
+            path: '/reports/arrears',
+            name: 'report-arrears',
+            component: () => import('@/pages/reports/Arrears.vue'),
+            meta: {
+                navigationRoute: 'reports',
+                permission: ['billing.view'],
+            },
+        },
+        {
             path: '/ledger/:month/:account',
             name: 'ledger-account',
             component: () => import('@/pages/ledger/Account.vue'),

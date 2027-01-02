@@ -31,3 +31,12 @@ export interface TrialBalance {
         gaps: number;
     };
 }
+
+// What an entry was written for.
+export type LedgerKind =
+    | 'invoice'
+    | 'invoice_write_off'
+    | 'credit_note'
+    | 'payment'
+    | 'payment_allocation'
+    | 'refund';

@@ -31,6 +31,10 @@ function downloadFile(filename: string, blob: Blob): void {
 }
 
 function escapeCell(value: string): string {
-    const safe = /^[\s]*[=+@-]/.test(value) ? "'" + value : value;
+    // A spreadsheet must not run a cell as a formula; a number below zero is none.
+    const safe =
+        /^[\s]*[=+@-]/.test(value) && !/^-\d+(\.\d+)?$/.test(value)
+            ? "'" + value
+            : value;
     return '"' + safe.replaceAll('"', '""') + '"';
 }

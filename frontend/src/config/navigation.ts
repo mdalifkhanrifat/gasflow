@@ -267,7 +267,13 @@ export const navigation = [
         label: 'navigation.insights',
         icon: ChartColumn,
         items: [
-            { label: 'navigation.reports', icon: FileChartColumn },
+            {
+                label: 'navigation.reports',
+                icon: FileChartColumn,
+                route: 'reports',
+                permission: ['billing.view'],
+                needsOrganization: true,
+            },
             { label: 'navigation.integrations', icon: Plug },
             { label: 'navigation.audit', icon: History },
             {

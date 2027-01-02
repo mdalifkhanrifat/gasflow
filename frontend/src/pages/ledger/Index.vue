@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LockKeyhole, Printer } from '@lucide/vue';
+import { Download, LockKeyhole, Printer } from '@lucide/vue';
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { readJson } from '@/api/client';
@@ -11,6 +11,7 @@ import UiBadge from '@/components/ui/UiBadge.vue';
 import { useLocale } from '@/composables/useLocale';
 import { useRecordWrite } from '@/composables/useRecordWrite';
 import AppShell from '@/layouts/AppShell.vue';
+import { downloadCsv } from '@/lib/downloadCsv';
 import { formatMoney, formatMonth, formatNumber } from '@/lib/format';
 import type { LedgerAccount, TrialBalance } from './ledger';
 
@@ -96,6 +97,31 @@ async function close(next: string): Promise<void> {
     }
 }
 const print = (): void => window.print();
+// Opening and closing are debit less credit: below zero is a credit balance.
+function download(): void {
+    const shown = books.value?.data;
+    if (shown) {
+        downloadCsv(`trial-balance-${shown.month}.csv`, [
+            [t('ledger.code'), ...columns.value.map((column) => column.label)],
+            ...shown.accounts.map((account) => [
+                account.code,
+                t(`ledger.accounts.${account.purpose}`),
+                account.opening,
+                account.debit,
+                account.credit,
+                account.closing,
+            ]),
+            [
+                '',
+                t('ledger.total'),
+                '',
+                (Number(total('debit')) / 100).toFixed(2),
+                (Number(total('credit')) / 100).toFixed(2),
+                '',
+            ],
+        ]);
+    }
+}
 </script>
 
 <template>
@@ -132,6 +158,10 @@ const print = (): void => window.print();
                     </option>
                 </NativeSelect>
                 <div class="ms-auto flex flex-wrap gap-2">
+                    <button type="button" class="ui-button" @click="download">
+                        <Download />
+                        {{ t('module.export') }}
+                    </button>
                     <button type="button" class="ui-button" @click="print">
                         <Printer />
                         {{ t('invoice.print') }}

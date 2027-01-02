@@ -7,20 +7,14 @@ import type { TableColumn } from '@/components/app/tables/columns';
 import { useLocale } from '@/composables/useLocale';
 import { formatMonth } from '@/lib/format';
 import { serverTableSource } from '@/lib/tableQuery';
-import type { LedgerAccount } from './ledger';
+import type { LedgerAccount, LedgerKind } from './ledger';
 
 // The entries of one account in a month, the latest first (ledger.close);
 // each opens the bill or payment it was written for.
 interface Entry {
     id: number;
     day: string;
-    kind:
-        | 'invoice'
-        | 'invoice_write_off'
-        | 'credit_note'
-        | 'payment'
-        | 'payment_allocation'
-        | 'refund';
+    kind: LedgerKind;
     reversed: boolean;
     number: string | null;
     customer: string | null;

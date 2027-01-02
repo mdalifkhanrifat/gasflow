@@ -88,6 +88,8 @@ use App\Http\Controllers\Portal\GuestInvoiceController;
 use App\Http\Controllers\Portal\GuestLinkController;
 use App\Http\Controllers\Reconciliation\ReconciliationController;
 use App\Http\Controllers\Reconciliation\ReconciliationDecisionController;
+use App\Http\Controllers\Reports\ArrearsController;
+use App\Http\Controllers\Reports\CashBookController;
 use App\Http\Controllers\Subscriptions\FeatureController;
 use App\Http\Controllers\Subscriptions\PlanController;
 use App\Http\Controllers\Subscriptions\PlanStatusController;
@@ -454,6 +456,9 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::get('ledger/trial-balance', [TrialBalanceController::class, 'show'])->name('api.ledger.trial-balance.show');
         Route::get('ledger/accounts/{account}/entries', [LedgerEntryController::class, 'index'])->name('api.ledger.accounts.entries.index');
         Route::post('ledger/closings', [LedgerClosingController::class, 'store'])->name('api.ledger.closings.store');
+        // Money reports (Phase 11B): billing.view, a building role sees its own buildings.
+        Route::get('reports/cash-book', [CashBookController::class, 'show'])->name('api.reports.cash-book.show');
+        Route::get('reports/arrears', [ArrearsController::class, 'show'])->name('api.reports.arrears.show');
         // The Settings page (D73-7): the organization's defaults and the security rules.
         Route::get('tenancy/settings', [OrganizationSettingsController::class, 'show'])->name('api.tenancy.settings.show');
         Route::put('tenancy/settings', [OrganizationSettingsController::class, 'update'])->name('api.tenancy.settings.update');
