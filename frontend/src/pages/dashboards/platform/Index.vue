@@ -3,285 +3,299 @@ import {
     Activity,
     AlarmClock,
     ArrowLeftRight,
-    ArrowRight,
     Banknote,
     Building,
     Building2,
+    CircleCheck,
+    ClipboardCheck,
+    FileText,
+    Flag,
     Gauge,
     Package,
-    Plus,
+    Undo2,
+    WalletCards,
 } from '@lucide/vue';
-import { ref, useTemplateRef, watchEffect } from 'vue';
+import { computed, ref, watch, watchEffect } from 'vue';
+import { useRouter } from 'vue-router';
+import { readJson } from '@/api/client';
 import DashboardPanel from '@/components/app/dashboard/DashboardPanel.vue';
 import StatCard from '@/components/app/dashboard/StatCard.vue';
+import StatePanel from '@/components/app/feedback/StatePanel.vue';
 import PageHeading from '@/components/app/PageHeading.vue';
-import FormDialog from '@/components/app/forms/FormDialog.vue';
-import FormField from '@/components/app/forms/FormField.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
-import UiInput from '@/components/ui/UiInput.vue';
+import { useCan } from '@/composables/useCan';
 import { useLocale } from '@/composables/useLocale';
-import { useToast } from '@/composables/useToast';
+import { useWorkspace } from '@/composables/useWorkspace';
 import AppShell from '@/layouts/AppShell.vue';
 import { formatMoney, formatNumber } from '@/lib/format';
 import CollectionsChart from './components/CollectionsChart.vue';
 import InvoiceStatusChart from './components/InvoiceStatusChart.vue';
 import RecentInvoices from './components/RecentInvoices.vue';
+import type { Dashboard, Waiting } from './dashboard';
 
+// The first page after signing in (Phase 11C): the organization's money, its
+// bills and what waits for somebody, as far as the user reads them.
 const { locale, t } = useLocale();
-const { notify } = useToast();
+const { organization, chooseBuilding } = useWorkspace();
+const { can } = useCan();
+const router = useRouter();
 watchEffect(() => {
-    document.title = t('dashboard.title') + ' - GasFlow';
+    document.title = t('navigation.dashboard') + ' - GasFlow';
 });
 
-const cycleDialog = useTemplateRef('cycleDialog');
-const cycleMonth = ref('2026-11');
+const shown = ref<Dashboard>();
+const state = ref<'loading' | 'error' | 'ready'>('loading');
+async function load(): Promise<void> {
+    const asked = organization.value?.id;
+    try {
+        const answer = (await readJson('/api/v1/dashboard')) as {
+            data: Dashboard;
+        };
+        // Another organization may be chosen meanwhile.
+        if (asked === organization.value?.id) {
+            shown.value = answer.data;
+            state.value = 'ready';
+        }
+    } catch {
+        state.value = 'error';
+    }
+}
+watch(() => organization.value?.id, load, { immediate: true });
 
-const metrics = [
-    {
-        label: 'dashboard.organizations',
-        value: 18,
-        note: 'dashboard.organizations_note',
-        icon: Building2,
-        money: false,
-    },
-    {
-        label: 'dashboard.buildings',
-        value: 42,
-        note: 'dashboard.buildings_note',
-        icon: Building,
-        money: false,
-    },
-    {
-        label: 'dashboard.meters',
-        value: 1284,
-        note: 'dashboard.meters_note',
-        icon: Gauge,
-        money: false,
-    },
-    {
-        label: 'dashboard.monthly_collected',
-        value: 842000,
-        note: 'dashboard.collected_note',
-        icon: Banknote,
-        money: true,
-    },
-] as const;
-
-const pipeline = [
-    { label: 'dashboard.submitted', value: 1240, total: 1284 },
-    { label: 'dashboard.approved', value: 1198 },
-    { label: 'dashboard.reconciliation', value: 38, total: 42 },
-    { label: 'dashboard.billing_ready', value: 36 },
-    { label: 'dashboard.issued', value: 1102 },
-] as const;
-
-const attention = [
-    {
-        label: 'dashboard.attention_reconcile',
-        detail: 'dashboard.attention_reconcile_detail',
-        icon: ArrowLeftRight,
-    },
-    {
-        label: 'dashboard.attention_readings',
-        detail: 'dashboard.attention_readings_detail',
-        icon: Activity,
-    },
-    {
-        label: 'dashboard.attention_overdue',
-        detail: 'dashboard.attention_overdue_detail',
-        icon: AlarmClock,
-    },
-    {
-        label: 'dashboard.attention_renewal',
-        detail: 'dashboard.attention_renewal_detail',
-        icon: Package,
-    },
-] as const;
-
-function savePreview(): void {
-    cycleDialog.value?.close();
-    notify(t('dashboard.cycle_preview_saved'));
+const number = (value: number): string => formatNumber(value, locale.value);
+const money = (value: string): string =>
+    formatMoney(Number(value), locale.value);
+const cards = computed(() => {
+    const data = shown.value;
+    return [
+        ...(data?.money
+            ? [
+                  {
+                      label: t('dashboard.monthly_collected'),
+                      value: money(data.money.collected),
+                      icon: Banknote,
+                  },
+                  {
+                      label: t('dashboard.due_total'),
+                      value: money(data.money.due),
+                      icon: WalletCards,
+                  },
+                  {
+                      label: t('dashboard.overdue_total'),
+                      value: money(data.money.overdue),
+                      icon: AlarmClock,
+                  },
+              ]
+            : []),
+        ...(data?.places
+            ? [
+                  {
+                      label: t('dashboard.buildings'),
+                      value: number(data.places.buildings),
+                      icon: Building,
+                  },
+                  {
+                      label: t('dashboard.meters'),
+                      value: number(data.places.meters),
+                      icon: Gauge,
+                  },
+              ]
+            : []),
+        ...(data?.platform
+            ? [
+                  {
+                      label: t('dashboard.organizations'),
+                      value: number(data.platform.organizations),
+                      icon: Building2,
+                  },
+                  {
+                      label: t('dashboard.subscriptions'),
+                      value: number(data.platform.subscriptions),
+                      icon: Package,
+                  },
+                  {
+                      label: t('dashboard.subscriptions_ending'),
+                      value: number(data.platform.ending),
+                      icon: AlarmClock,
+                  },
+                  {
+                      label: t('dashboard.saas_unpaid'),
+                      value: number(data.platform.unpaid),
+                      icon: FileText,
+                  },
+              ]
+            : []),
+    ];
+});
+// Where each kind is looked after, and its picture.
+const kinds = {
+    overdue: ['building-invoices', AlarmClock],
+    readings_late: ['building-readings', Activity],
+    readings_review: ['building-readings', ClipboardCheck],
+    supply_changes: ['building-supply-changes', ArrowLeftRight],
+    bills: ['building-billing-cycles', FileText],
+    disputes: ['building-disputes', Flag],
+    refunds: ['building-refunds', Undo2],
+} as const;
+// A role held in a building only counts once that building is chosen.
+async function open(item: Waiting): Promise<void> {
+    const building = item.building.id;
+    const to = router.resolve({
+        name: kinds[item.kind][0],
+        params: { building },
+    });
+    if (!can(to.meta.permission)) {
+        await chooseBuilding(building);
+    }
+    await router.push(to);
 }
 </script>
 
 <template>
     <AppShell :page-label="t('navigation.dashboard')">
         <div class="grid gap-3.5">
-            <PageHeading :title="t('dashboard.title')">
-                <button
-                    type="button"
-                    class="ui-button ui-button-primary self-center"
-                    @click="cycleDialog?.open()"
-                >
-                    <Plus />{{ t('dashboard.create_cycle') }}
+            <PageHeading
+                :title="organization?.name ?? t('navigation.dashboard')"
+            />
+            <StatePanel
+                v-if="state === 'loading'"
+                state="loading"
+                :title="t('module.loading')"
+            />
+            <StatePanel
+                v-else-if="state === 'error' || !shown"
+                state="error"
+                :title="t('module.load_failed')"
+            >
+                <button type="button" class="ui-button" @click="load">
+                    {{ t('module.retry') }}
                 </button>
-            </PageHeading>
-            <p
-                role="note"
-                class="rounded-control border border-warning bg-surface px-3 py-2 text-sm text-ink"
-            >
-                {{ t('dashboard.preview') }}
-            </p>
-
-            <dl
-                class="grid grid-cols-1 gap-3.5 min-[25rem]:grid-cols-2 xl:grid-cols-4"
-            >
-                <StatCard
-                    v-for="metric in metrics"
-                    :key="metric.label"
-                    :label="t(metric.label)"
-                    :value="
-                        metric.money
-                            ? formatMoney(metric.value, locale)
-                            : formatNumber(metric.value, locale)
+            </StatePanel>
+            <StatePanel
+                v-else-if="!cards.length"
+                state="empty"
+                :title="t('dashboard.nothing')"
+            />
+            <template v-else>
+                <dl
+                    class="grid grid-cols-1 gap-3.5 min-[25rem]:grid-cols-2"
+                    :class="
+                        cards.length > 4 ? 'xl:grid-cols-5' : 'xl:grid-cols-4'
                     "
-                    :note="t(metric.note)"
-                    :icon="metric.icon"
-                />
-            </dl>
-
-            <div
-                class="grid min-w-0 gap-3.5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]"
-            >
-                <DashboardPanel
-                    :title="t('dashboard.collections_title')"
-                    :subtitle="t('dashboard.collections_subtitle')"
                 >
-                    <template #action
-                        ><span class="ui-button">{{
-                            (2026).toLocaleString(locale, {
-                                useGrouping: false,
-                            })
-                        }}</span></template
-                    >
-                    <CollectionsChart />
-                </DashboardPanel>
+                    <StatCard
+                        v-for="card in cards"
+                        :key="card.label"
+                        :label="card.label"
+                        :value="card.value"
+                        :icon="card.icon"
+                    />
+                </dl>
 
                 <DashboardPanel
-                    :title="t('dashboard.invoice_status_title')"
-                    :subtitle="t('dashboard.invoice_status_subtitle')"
-                >
-                    <template #action
-                        ><RouterLink
-                            :to="{ name: 'customer-invoices' }"
-                            class="ui-button"
-                            >{{ t('dashboard.view_invoices') }}
-                            <ArrowRight /></RouterLink
-                    ></template>
-                    <InvoiceStatusChart />
-                </DashboardPanel>
-            </div>
-
-            <DashboardPanel
-                :title="t('dashboard.pipeline_title')"
-                :subtitle="t('dashboard.pipeline_subtitle')"
-            >
-                <template #action
-                    ><UiBadge tone="info">{{
-                        t('dashboard.cycle_october')
-                    }}</UiBadge></template
-                >
-                <ol class="flex flex-wrap gap-2 px-4 pb-4">
-                    <li
-                        v-for="(step, index) in pipeline"
-                        :key="step.label"
-                        class="flex flex-wrap items-center gap-1.5 rounded-control border border-line bg-surface-muted px-2.5 py-2 text-xs text-ink-muted"
-                    >
-                        <span
-                            aria-hidden="true"
-                            class="grid size-4 place-items-center rounded-full border border-line text-chart-label"
-                            >{{ formatNumber(index + 1, locale) }}</span
-                        >
-                        {{ t(step.label) }}
-                        <strong class="text-ink tabular-nums"
-                            >{{ formatNumber(step.value, locale)
-                            }}<template v-if="'total' in step">
-                                /
-                                {{ formatNumber(step.total, locale) }}</template
-                            ></strong
-                        >
-                    </li>
-                </ol>
-            </DashboardPanel>
-
-            <div
-                class="grid min-w-0 items-start gap-3.5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]"
-            >
-                <DashboardPanel
-                    id="recent-invoices"
-                    class="scroll-mt-20"
-                    :title="t('dashboard.recent')"
-                    :subtitle="t('dashboard.recent_subtitle')"
-                >
-                    <RecentInvoices />
-                </DashboardPanel>
-
-                <DashboardPanel
+                    v-if="shown.attention"
                     :title="t('dashboard.attention_title')"
                     :subtitle="t('dashboard.attention_subtitle')"
                 >
                     <template #action
-                        ><UiBadge tone="warning">{{
-                            t('dashboard.attention_count')
-                        }}</UiBadge></template
+                        ><UiBadge
+                            :tone="
+                                shown.attention.total ? 'warning' : 'success'
+                            "
+                            >{{
+                                t('dashboard.attention_count').replace(
+                                    '{count}',
+                                    number(shown.attention.total),
+                                )
+                            }}</UiBadge
+                        ></template
                     >
-                    <ul class="grid gap-3 px-4 pb-4">
+                    <ul
+                        v-if="shown.attention.items.length"
+                        class="grid gap-3 px-4 pb-4 sm:grid-cols-2 xl:grid-cols-4"
+                    >
                         <li
-                            v-for="item in attention"
-                            :key="item.label"
+                            v-for="item in shown.attention.items"
+                            :key="item.kind + item.building.id"
                             class="flex items-start gap-2.5"
                         >
                             <span
                                 class="grid size-7 shrink-0 place-items-center rounded-control bg-primary-soft text-primary"
-                                ><component :is="item.icon"
+                                ><component :is="kinds[item.kind][1]"
                             /></span>
-                            <div>
-                                <p class="text-xs font-semibold text-ink">
-                                    {{ t(item.label) }}
-                                </p>
+                            <div class="min-w-0">
+                                <RouterLink
+                                    :to="{
+                                        name: kinds[item.kind][0],
+                                        params: { building: item.building.id },
+                                    }"
+                                    class="text-xs font-semibold text-ink underline"
+                                    @click.prevent="open(item)"
+                                    >{{
+                                        t(
+                                            `dashboard.waiting.${item.kind}`,
+                                        ).replace('{count}', number(item.count))
+                                    }}</RouterLink
+                                >
                                 <p class="text-xs text-ink-muted">
-                                    {{ t(item.detail) }}
+                                    {{ item.building.name }}
                                 </p>
                             </div>
                         </li>
                     </ul>
-                </DashboardPanel>
-            </div>
-        </div>
-
-        <FormDialog
-            ref="cycleDialog"
-            title-id="cycle-title"
-            :title="t('dashboard.create_cycle')"
-            :description="t('dashboard.cycle_preview')"
-        >
-            <form class="grid gap-4" @submit.prevent="savePreview">
-                <FormField
-                    v-slot="{ control }"
-                    :label="t('dashboard.billing_month')"
-                    required
-                >
-                    <UiInput
-                        v-bind="control"
-                        v-model="cycleMonth"
-                        autofocus
-                        type="month"
-                        class="w-full"
-                    />
-                </FormField>
-                <div class="flex flex-wrap justify-end gap-2">
-                    <button
-                        type="button"
-                        class="ui-button"
-                        @click="cycleDialog?.close()"
+                    <p
+                        v-else
+                        class="flex items-center gap-2 px-4 pb-4 text-sm text-ink-muted"
                     >
-                        {{ t('dashboard.cancel') }}
-                    </button>
-                    <button type="submit" class="ui-button ui-button-primary">
-                        {{ t('dashboard.save_preview') }}
-                    </button>
-                </div>
-            </form>
-        </FormDialog>
+                        <CircleCheck class="size-4 text-success" />
+                        {{ t('dashboard.attention_none') }}
+                    </p>
+                </DashboardPanel>
+
+                <template v-if="shown.money">
+                    <div
+                        class="grid min-w-0 gap-3.5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]"
+                    >
+                        <DashboardPanel
+                            :title="t('dashboard.collections_title')"
+                            :subtitle="t('dashboard.collections_subtitle')"
+                        >
+                            <template #action
+                                ><RouterLink
+                                    v-if="can('billing.view')"
+                                    :to="{ name: 'reports' }"
+                                    class="ui-button"
+                                    >{{ t('report.cash_book') }}</RouterLink
+                                ></template
+                            >
+                            <CollectionsChart :months="shown.money.months" />
+                        </DashboardPanel>
+                        <DashboardPanel
+                            :title="t('dashboard.invoice_status_title')"
+                        >
+                            <template #action
+                                ><RouterLink
+                                    v-if="can('billing.view')"
+                                    :to="{ name: 'report-arrears' }"
+                                    class="ui-button"
+                                    >{{ t('report.arrears') }}</RouterLink
+                                ></template
+                            >
+                            <InvoiceStatusChart
+                                :statuses="shown.money.statuses"
+                            />
+                        </DashboardPanel>
+                    </div>
+                    <DashboardPanel
+                        v-if="shown.money.recent.length"
+                        id="recent-invoices"
+                        class="scroll-mt-20"
+                        :title="t('dashboard.recent')"
+                    >
+                        <RecentInvoices :bills="shown.money.recent" />
+                    </DashboardPanel>
+                </template>
+            </template>
+        </div>
     </AppShell>
 </template>

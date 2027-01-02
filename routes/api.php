@@ -90,6 +90,7 @@ use App\Http\Controllers\Reconciliation\ReconciliationController;
 use App\Http\Controllers\Reconciliation\ReconciliationDecisionController;
 use App\Http\Controllers\Reports\ArrearsController;
 use App\Http\Controllers\Reports\CashBookController;
+use App\Http\Controllers\Reports\DashboardController;
 use App\Http\Controllers\Subscriptions\FeatureController;
 use App\Http\Controllers\Subscriptions\PlanController;
 use App\Http\Controllers\Subscriptions\PlanStatusController;
@@ -456,6 +457,8 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         Route::get('ledger/trial-balance', [TrialBalanceController::class, 'show'])->name('api.ledger.trial-balance.show');
         Route::get('ledger/accounts/{account}/entries', [LedgerEntryController::class, 'index'])->name('api.ledger.accounts.entries.index');
         Route::post('ledger/closings', [LedgerClosingController::class, 'store'])->name('api.ledger.closings.store');
+        // The first page after signing in: each part as far as the user reads it (Phase 11C).
+        Route::get('dashboard', [DashboardController::class, 'show'])->name('api.dashboard.show');
         // Money reports (Phase 11B): billing.view, a building role sees its own buildings.
         Route::get('reports/cash-book', [CashBookController::class, 'show'])->name('api.reports.cash-book.show');
         Route::get('reports/arrears', [ArrearsController::class, 'show'])->name('api.reports.arrears.show');

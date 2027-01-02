@@ -1,16 +1,32 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useLocale } from '@/composables/useLocale';
 import { useStatusCatalogue } from '@/composables/useStatusCatalogue';
 import { formatNumber } from '@/lib/format';
+import type { BillStatus } from '../dashboard';
 
+const props = defineProps<{ statuses: Record<BillStatus, number> }>();
 const { locale, t } = useLocale();
 const { statusLabel } = useStatusCatalogue();
-const statuses = [
-    { code: 'paid', value: 47, color: 'bg-chart-primary' },
-    { code: 'partially_paid', value: 26, color: 'bg-chart-success' },
-    { code: 'overdue', value: 17, color: 'bg-chart-warning' },
-    { code: 'draft', value: 10, color: 'bg-chart-neutral' },
+const colors = [
+    ['paid', 'success'],
+    ['partially_paid', 'primary'],
+    ['issued', 'neutral'],
+    ['overdue', 'warning'],
 ] as const;
+const total = computed(() =>
+    Object.values(props.statuses).reduce((sum, count) => sum + count, 0),
+);
+// Each status its share of the ring, one after another.
+const ring = computed(() => {
+    let from = 0;
+    const parts = colors.map(([status, color]) => {
+        const start = from;
+        from += (props.statuses[status] / (total.value || 1)) * 100;
+        return `var(--chart-${color}) ${start}% ${from}%`;
+    });
+    return `conic-gradient(${parts.join(', ')}, var(--chart-neutral) ${from}%)`;
+});
 </script>
 
 <template>
@@ -18,13 +34,14 @@ const statuses = [
         class="flex flex-wrap items-center justify-center gap-x-6 gap-y-4 px-4 pt-5 pb-7"
     >
         <div
-            class="invoice-status-chart grid size-34 shrink-0 place-items-center rounded-full p-5"
+            class="grid size-34 shrink-0 place-items-center rounded-full p-5"
+            :style="{ background: ring }"
         >
             <div
                 class="grid size-full place-content-center rounded-full bg-surface text-center"
             >
                 <strong class="text-xl font-bold text-ink">{{
-                    formatNumber(1284, locale)
+                    formatNumber(total, locale)
                 }}</strong>
                 <span class="text-xs text-ink-muted">{{
                     t('dashboard.invoices')
@@ -33,21 +50,19 @@ const statuses = [
         </div>
         <ul class="grid min-w-32 gap-2.5 text-xs text-ink-muted">
             <li
-                v-for="status in statuses"
-                :key="status.code"
+                v-for="[status, color] in colors"
+                :key="status"
                 class="flex items-center gap-2"
             >
                 <i
-                    :class="status.color"
+                    :style="{ background: `var(--chart-${color})` }"
                     class="size-2 rounded-full"
                     aria-hidden="true"
                 ></i>
-                <span class="grow">{{
-                    statusLabel('invoices', status.code)
-                }}</span>
-                <b class="text-ink"
-                    >{{ formatNumber(status.value, locale) }}%</b
-                >
+                <span class="grow">{{ statusLabel('invoices', status) }}</span>
+                <b class="text-ink">{{
+                    formatNumber(statuses[status], locale)
+                }}</b>
             </li>
         </ul>
     </div>

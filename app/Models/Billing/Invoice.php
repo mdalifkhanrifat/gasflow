@@ -83,6 +83,25 @@ class Invoice extends Model
             ->where('gas_vendor_organization_id', $organizationId);
     }
 
+    /**
+     * Those the organization bills in any of these buildings.
+     *
+     * @param  Builder<static>  $query
+     * @param  list<int>  $buildingIds
+     */
+    #[Scope]
+    protected function billedIn(Builder $query, array $buildingIds, int $organizationId): void
+    {
+        $query->live()->whereIn('building_id', $buildingIds)->where('billing_mode', BillingSetting::VENDOR_BILLING)
+            ->where('gas_vendor_organization_id', $organizationId);
+    }
+
+    /** @return BelongsTo<Building, $this> */
+    public function building(): BelongsTo
+    {
+        return $this->belongsTo(Building::class);
+    }
+
     /** @return BelongsTo<BillingCycle, $this> */
     public function cycle(): BelongsTo
     {

@@ -275,6 +275,7 @@ const REVIEWED_API_ROUTES = [
     'GET|HEAD api/v1/ledger/trial-balance' => 'ledger.close, the books of the context organization only, no identifier taken (LedgerApiTest)',
     'GET|HEAD api/v1/ledger/accounts/{account}/entries' => 'ledger.close, a ready-made account by name in the books of the context organization only (LedgerApiTest)',
     'POST api/v1/ledger/closings' => 'ledger.close, the context organization only, no identifier taken (LedgerApiTest)',
+    'GET|HEAD api/v1/dashboard' => 'the context organization only, each part by its permission per building, no identifier taken (DashboardTest)',
     'GET|HEAD api/v1/reports/cash-book' => 'billing.view in any building, the ledger of the context organization only, another building is a 404 (MoneyReportsTest)',
     'GET|HEAD api/v1/reports/arrears' => 'billing.view in any building, bills of the context organization only, another building is a 404 (MoneyReportsTest)',
     'GET|HEAD api/v1/tenancy/settings' => 'organization.view, defaults of the context organization and the security rules (OrganizationSettingsTest)',

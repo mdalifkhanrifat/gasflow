@@ -4,8 +4,9 @@ import StatusBadge from '@/components/app/StatusBadge.vue';
 import DataTable from '@/components/app/tables/DataTable.vue';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate, formatMoney } from '@/lib/format';
-import { sampleInvoices } from './sampleInvoices';
+import type { RecentBill } from '../dashboard';
 
+defineProps<{ bills: RecentBill[] }>();
 const { locale, t } = useLocale();
 const columns = computed(() => [
     { label: t('dashboard.invoice') },
@@ -20,24 +21,31 @@ const columns = computed(() => [
     <DataTable
         :label="t('dashboard.recent')"
         :columns="columns"
-        :rows="sampleInvoices"
-        :row-key="(row) => row.number"
+        :rows="bills"
+        :row-key="(row) => row.id"
     >
         <template #default="{ row }">
             <th scope="row" class="text-start font-semibold whitespace-nowrap">
-                {{ row.number }}
+                <RouterLink
+                    :to="{
+                        name: 'building-invoice',
+                        params: { building: row.building.id, invoice: row.id },
+                    }"
+                    class="underline"
+                    >{{ row.number }}</RouterLink
+                >
             </th>
             <td class="whitespace-nowrap">
                 {{ row.customer
                 }}<span class="mt-0.5 block text-ink-muted">{{
-                    row.building + ' · ' + row.flat
+                    [row.building.name, row.flat].filter(Boolean).join(' · ')
                 }}</span>
             </td>
             <td class="text-end whitespace-nowrap tabular-nums">
-                {{ formatMoney(row.total, locale) }}
+                {{ formatMoney(Number(row.total), locale) }}
             </td>
             <td class="whitespace-nowrap">
-                {{ formatDate(row.due, locale) }}
+                {{ row.due_at ? formatDate(row.due_at, locale) : '–' }}
             </td>
             <td class="whitespace-nowrap">
                 <StatusBadge entity="invoices" :value="row.status" compact />
