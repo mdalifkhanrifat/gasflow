@@ -13,9 +13,11 @@
 /storage/*.key
 /storage/pail
 /vendor
+/backups
 .env
 .env.backup
 .env.production
+.env.restored
 .phpactor.json
 .phpunit.result.cache
 Homestead.json

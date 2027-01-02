@@ -19,6 +19,10 @@ storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
 storage/pail
+# Uploaded photos, the license and the GeoIP file live in a volume, never in an image.
+storage/app/*
+storage/inertia-devtools
+backups
 database/*.sqlite
 .phpunit.cache
 resources/js/actions

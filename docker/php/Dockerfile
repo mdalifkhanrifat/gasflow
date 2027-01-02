@@ -6,6 +6,7 @@
 #   node   - development tools for the standalone Vue app
 #   assets - builds the production frontend bundle
 #   prod   - optimized image with the code, vendor and built assets baked in
+#   web    - nginx with the public files and the built frontend
 
 ARG PHP_VERSION=8.5
 ARG NODE_VERSION=26
@@ -128,8 +129,18 @@ COPY --from=assets /frontend/dist ./frontend/dist
 RUN rm -rf docker tests node_modules public/hot .env \
     && composer dump-autoload --no-dev --classmap-authoritative --no-interaction \
     && rm /usr/bin/composer \
-    && mkdir -p storage/framework/cache storage/framework/sessions \
+    && mkdir -p storage/app/private storage/app/attachments storage/app/license storage/app/geoip \
+        storage/framework/cache storage/framework/sessions \
         storage/framework/views storage/logs bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache
 
 USER www-data
+
+# ---------------------------------------------------------------------------
+FROM nginx:1.30-alpine AS web
+
+COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY docker/nginx/snippets /etc/nginx/snippets
+COPY docker/nginx/prod /etc/nginx/prod
+COPY public /var/www/html/public
+COPY --from=assets /frontend/dist /var/www/html/frontend/dist

@@ -1,0 +1,223 @@
+# GasFlow on a server (docs/server.md). Everything is in the images; the data is in
+# the volumes and the backups in BACKUP_DIR. Only Caddy listens to the outside.
+# Use it through make (prod-up, prod-ps, ...), which names the files.
+
+name: ${PROD_PROJECT:-gasflow-prod}
+
+x-service: &service
+    restart: unless-stopped
+    logging:
+        driver: json-file
+        options:
+            max-size: 10m
+            max-file: '5'
+
+x-php: &php
+    <<: *service
+    image: gasflow-php:prod
+    build:
+        context: .
+        dockerfile: docker/php/Dockerfile
+        target: prod
+    env_file: .env
+    # What only the database, the migrations and the backup need.
+    environment: &without-secrets
+        DB_SUPERUSER_PASSWORD: ''
+        DB_OWNER_PASSWORD: ''
+        DB_MIGRATION_PASSWORD: ''
+        BACKUP_PASSPHRASE: ''
+        BACKUP_S3_KEY: ''
+        BACKUP_S3_SECRET: ''
+    volumes:
+        - storage:/var/www/html/storage/app
+    depends_on: &backing-services
+        postgres:
+            condition: service_healthy
+        redis:
+            condition: service_healthy
+
+services:
+    caddy:
+        <<: *service
+        image: caddy:2-alpine
+        environment:
+            SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env}
+        ports:
+            - '${HTTP_PORT:-80}:80'
+            - '${HTTPS_PORT:-443}:443'
+        volumes:
+            - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+            - caddy-data:/data
+        depends_on:
+            nginx:
+                condition: service_healthy
+
+    nginx:
+        <<: *service
+        image: gasflow-web:prod
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+            target: web
+        depends_on:
+            app:
+                condition: service_healthy
+        healthcheck:
+            test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1/nginx-health']
+            interval: 15s
+            timeout: 3s
+            retries: 3
+
+    app:
+        <<: *php
+        command: ['sh', '-c', 'php artisan optimize --except=views && exec php-fpm']
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'SCRIPT_NAME=/fpm-ping SCRIPT_FILENAME=/fpm-ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q pong',
+                ]
+            interval: 15s
+            timeout: 3s
+            start_period: 30s
+            retries: 3
+
+    queue-default:
+        <<: *php
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                '--queue=default',
+                '--sleep=1',
+                '--tries=3',
+                '--max-time=3600',
+            ]
+        stop_grace_period: 60s
+
+    queue-critical:
+        <<: *php
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                '--queue=critical',
+                '--sleep=1',
+                '--tries=1',
+                '--max-time=3600',
+            ]
+        stop_grace_period: 60s
+
+    scheduler:
+        <<: *php
+        command: ['php', 'artisan', 'schedule:work']
+
+    # Run by make prod-up; the only one with the owner's password.
+    migrate:
+        <<: *php
+        profiles: [tools]
+        restart: 'no'
+        environment:
+            <<: *without-secrets
+            DB_MIGRATION_PASSWORD: ${DB_OWNER_PASSWORD:?set DB_OWNER_PASSWORD in .env}
+        command:
+            - sh
+            - -c
+            - >-
+                php artisan migrate --database=pgsql_migrations --force
+                && php artisan audit:change-log-partitions
+
+    postgres:
+        <<: *service
+        image: postgres:18.7-alpine
+        command: ['postgres', '-c', 'jit=off']
+        environment:
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: ${DB_SUPERUSER_PASSWORD:?set DB_SUPERUSER_PASSWORD in .env}
+            POSTGRES_DB: postgres
+            GASFLOW_DB: ${DB_DATABASE:-gasflow}
+            GASFLOW_TEST_DB: ${DB_TEST_DATABASE:-gasflow_testing}
+            GASFLOW_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?set DB_OWNER_PASSWORD in .env}
+            GASFLOW_APP_PASSWORD: ${DB_APP_PASSWORD:?set DB_APP_PASSWORD in .env}
+        shm_size: 256m
+        volumes:
+            - postgres-data:/var/lib/postgresql
+            - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+        healthcheck:
+            # Over TCP: while it is being set up it answers on the socket only.
+            test:
+                [
+                    'CMD-SHELL',
+                    'pg_isready -h 127.0.0.1 -U postgres -d ${DB_DATABASE:-gasflow}',
+                ]
+            interval: 10s
+            timeout: 3s
+            start_period: 30s
+            retries: 5
+
+    redis:
+        <<: *service
+        image: redis:8-alpine
+        command:
+            - redis-server
+            - --requirepass
+            - ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+            - --appendonly
+            - 'yes'
+            - --maxmemory-policy
+            - noeviction
+        environment:
+            REDISCLI_AUTH: ${REDIS_PASSWORD}
+        volumes:
+            - redis-data:/data
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 10s
+            timeout: 3s
+            retries: 5
+
+    # Every night; unhealthy when the last good one is more than 26 hours old.
+    backup:
+        <<: *service
+        image: gasflow-backup:prod
+        build:
+            context: .
+            dockerfile: docker/backup/Dockerfile
+        init: true
+        environment:
+            TZ: BDT-6
+            PGHOST: postgres
+            PGUSER: postgres
+            PGPASSWORD: ${DB_SUPERUSER_PASSWORD}
+            PGDATABASE: ${DB_DATABASE:-gasflow}
+            BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?set BACKUP_PASSPHRASE in .env}
+            BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+            BACKUP_OFFSITE: ${BACKUP_OFFSITE:-}
+            AWS_ACCESS_KEY_ID: ${BACKUP_S3_KEY:-}
+            AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET:-}
+        volumes:
+            - ${BACKUP_DIR:-/var/backups/gasflow}:/backups
+            - storage:/source/storage
+            - ./.env:/source/env:ro
+        depends_on:
+            postgres:
+                condition: service_healthy
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'find /backups/last-success -mmin -1560 | grep -q .',
+                ]
+            interval: 5m
+            start_period: 10s
+            start_interval: 2s
+            timeout: 5s
+            retries: 1
+
+volumes:
+    caddy-data:
+    postgres-data:
+    redis-data:
+    storage:

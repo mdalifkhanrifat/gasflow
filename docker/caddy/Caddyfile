@@ -1,0 +1,6 @@
+# HTTPS for the site: the certificate is fetched and renewed by itself. HTTP is
+# sent on to HTTPS.
+{$SITE_ADDRESS} {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy nginx:80
+}

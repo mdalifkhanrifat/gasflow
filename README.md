@@ -228,15 +228,13 @@ app. Configure the host to serve `index.html` for client routes and to
 proxy `/api` and `/sanctum` to Laravel on the same origin. The API handles
 session cookies and CSRF for first-party browsers.
 
-### Production image
+### Production
 
-The same Dockerfile has a `prod` target. That image includes the code, the
-production Composer dependencies and the built frontend assets. It has no
-Composer, tests or development settings:
-
-```bash
-docker build -f docker/php/Dockerfile --target prod -t gasflow-php:prod .
-```
+[docs/server.md](docs/server.md): the first start of a server, new versions, the
+nightly backup, and putting a backup back. `compose.prod.yaml` runs the `prod`
+and `web` targets of the same Dockerfile: the code, the production Composer
+dependencies and the built frontend, without Composer, tests, development
+settings or anything from `storage/app`.
 
 ## Quality checks
 

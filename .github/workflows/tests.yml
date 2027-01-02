@@ -53,3 +53,33 @@ jobs:
       - name: Show service logs
         if: failure()
         run: docker compose --profile dev logs --no-color
+
+  # A server from nothing (docs/server.md): build, migrate, back up and put it back.
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start a server
+        run: |
+          make prod-env d=localhost
+          sed -i "s|^BACKUP_DIR=.*|BACKUP_DIR=$RUNNER_TEMP/backups|" .env
+          make prod-up
+
+      - name: Open the site
+        run: curl -fsSk https://localhost/up -o /dev/null
+
+      - name: Check and restore the backup
+        run: |
+          make backup-check
+          echo RESTORE | make prod-restore
+          curl -fsSk https://localhost/up -o /dev/null
+
+      - name: Show service logs
+        if: failure()
+        run: docker compose -f compose.prod.yaml logs --no-color

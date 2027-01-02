@@ -30,7 +30,7 @@ gasflow/
 │   ├── migrations/            all migrations, in dependency order (see "Database")
 │   ├── factories/<Domain>/    model factories (found automatically)
 │   └── seeders/
-├── docker/                    images and service config (php, nginx, postgres)
+├── docker/                    images and service config (php, nginx, postgres; server only: caddy, backup, nginx/prod)
 ├── docs/                      developer documentation (this file)
 ├── frontend/                  independently built Vue application
 ├── resources/
@@ -42,6 +42,7 @@ gasflow/
 ├── storage/                   runtime files (license, GeoIP database, logs); git-ignored
 ├── tests/                     see "Tests"
 ├── compose.yaml, Makefile     Docker stack and shortcuts (README)
+├── compose.prod.yaml          the stack of a server (docs/server.md)
 └── .github/workflows/         CI on the same Docker stack
 ```
 
