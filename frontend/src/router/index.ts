@@ -439,6 +439,16 @@ const router = createRouter({
             meta: { permission: ['organization.view'] },
         },
         {
+            // What the organization tells its customers, and how (Phase 10C-2).
+            path: '/settings/customer-messages',
+            name: 'message-settings',
+            component: () => import('@/pages/settings/CustomerMessages.vue'),
+            meta: {
+                navigationRoute: 'settings',
+                permission: ['organization.view'],
+            },
+        },
+        {
             path: '/access',
             name: 'access',
             component: () => import('@/pages/access/Index.vue'),
@@ -565,6 +575,16 @@ const router = createRouter({
             },
         },
         {
+            path: '/buildings/:building/customer-messages',
+            name: 'building-customer-messages',
+            component: () => import('@/pages/billing/messages/Index.vue'),
+            props: true,
+            meta: {
+                navigationRoute: 'customer-messages',
+                permission: ['billing.view'],
+            },
+        },
+        {
             path: '/buildings/:building/customers/:customer/account',
             name: 'building-customer-account',
             component: () => import('@/pages/billing/accounts/Show.vue'),
@@ -672,6 +692,22 @@ const router = createRouter({
                 return building.value
                     ? {
                           name: 'building-payments',
+                          params: { building: building.value.id },
+                          query: to.query,
+                      }
+                    : { name: 'buildings' };
+            },
+        },
+        {
+            path: '/billing/customer-messages',
+            name: 'customer-messages',
+            component: () => import('@/pages/billing/messages/Index.vue'),
+            meta: { permission: ['billing.view'], feature: 'module.billing' },
+            beforeEnter: (to) => {
+                const { building } = useWorkspace();
+                return building.value
+                    ? {
+                          name: 'building-customer-messages',
                           params: { building: building.value.id },
                           query: to.query,
                       }

@@ -15,6 +15,7 @@ use App\Models\Portal\GuestLink;
 use App\Notifications\Customers\CustomerEmail;
 use App\Services\Lifecycle\DatabaseContext;
 use App\Services\Notifications\LocalText;
+use App\Services\Notifications\LoggedSms;
 use App\Services\Notifications\SmsSender;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +59,9 @@ final class DeliverCustomerMessage
 
             throw $exception;
         }
-        $this->context->temporarily($as, fn () => $message->forceFill(['status' => 'sent', 'sent_at' => Date::now(), 'provider_reference' => $reference, 'error_message' => null])->save());
+        // Written to the log only, it reached nobody: it does not count as sent.
+        $went = $reference === LoggedSms::REFERENCE ? ['status' => 'cancelled'] : ['status' => 'sent', 'sent_at' => Date::now()];
+        $this->context->temporarily($as, fn () => $message->forceFill([...$went, 'provider_reference' => $reference, 'error_message' => null])->save());
     }
 
     /**

@@ -69,6 +69,7 @@ use App\Http\Controllers\Metering\ReadingPeriodMeterController;
 use App\Http\Controllers\Metering\ReadingPeriodStatusController;
 use App\Http\Controllers\Notifications\CustomerMessageController;
 use App\Http\Controllers\Notifications\DevicePushController;
+use App\Http\Controllers\Notifications\MessageTextController;
 use App\Http\Controllers\Notifications\PushKeyController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationDirectoryBuildingController;
@@ -452,6 +453,9 @@ Route::group(['prefix' => 'v1', 'middleware' => 'web'], function (): void {
         // The Settings page (D73-7): the organization's defaults and the security rules.
         Route::get('tenancy/settings', [OrganizationSettingsController::class, 'show'])->name('api.tenancy.settings.show');
         Route::put('tenancy/settings', [OrganizationSettingsController::class, 'update'])->name('api.tenancy.settings.update');
+        Route::get('tenancy/message-texts', [MessageTextController::class, 'index'])->name('api.tenancy.message-texts.index');
+        Route::put('tenancy/message-texts/{event}/{channel}/{locale}', [MessageTextController::class, 'update'])->name('api.tenancy.message-texts.update');
+        Route::delete('tenancy/message-texts/{event}/{channel}/{locale}', [MessageTextController::class, 'destroy'])->name('api.tenancy.message-texts.destroy');
         Route::put('tenancy/organization', [OrganizationContextController::class, 'update'])->name('api.tenancy.organization.update');
         Route::get('tenancy/buildings', [BuildingContextController::class, 'index'])->name('api.tenancy.buildings.index');
         Route::put('tenancy/building', [BuildingContextController::class, 'update'])->name('api.tenancy.building.update');

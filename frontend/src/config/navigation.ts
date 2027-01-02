@@ -254,7 +254,13 @@ export const navigation = [
                 icon: Globe,
                 feature: 'portal.guest_magic_link',
             },
-            { label: 'navigation.notifications', icon: Bell },
+            {
+                label: 'navigation.customer_messages',
+                icon: Bell,
+                route: 'customer-messages',
+                permission: ['billing.view'],
+                needsOrganization: true,
+            },
         ],
     },
     {

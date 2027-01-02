@@ -10,6 +10,7 @@ use App\Enums\Notifications\CustomerEvent;
 use App\Enums\Notifications\MessageChannel;
 use App\Jobs\Notifications\SendCustomerMessage;
 use App\Notifications\Customers\CustomerEmail;
+use App\Services\Notifications\LoggedSms;
 use App\Services\Notifications\SmsSender;
 use Illuminate\Database\QueryException;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -71,6 +72,32 @@ beforeEach(function () {
 });
 
 describe('an issued bill', function () {
+    it('does not count an SMS as sent without an SMS account', function () {
+        // Arrange
+        $this->app->bind(SmsSender::class, LoggedSms::class);
+
+        // Act
+        ($this->issue)();
+
+        // Assert
+        $sms = collect(($this->messages)())->firstWhere('channel', 'sms');
+        expect([$sms->status, $sms->sent_at, $sms->provider_reference])->toBe(['cancelled', null, LoggedSms::REFERENCE]);
+    });
+
+    it('is told in the vendor\'s own words', function () {
+        // Arrange
+        DB::table('notification_templates')->insert([
+            'organization_id' => $this->world->vendorId, 'event_code' => 'invoice.issued', 'channel' => 'sms', 'locale' => 'en', 'body' => '{customer}: {due} of {total}',
+        ]);
+
+        // Act
+        ($this->issue)();
+
+        // Assert
+        $customer = DB::table('invoices')->value('customer_name_snapshot');
+        expect($this->sms->sent)->toBe([['01712345678', "{$customer}: 3,000 of 3,000"]]);
+    });
+
     it('is told by SMS, in the language of the customer', function (string $locale, string $text) {
         // Arrange
         ($this->customer)(['preferred_locale' => $locale]);

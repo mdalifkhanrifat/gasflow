@@ -36,6 +36,8 @@ export interface TableColumn<Row> {
     statusEntity?: string;
     // Date columns of a history that spans years show the year too.
     includeYear?: boolean;
+    // Long text goes on over several lines; the others stay on one.
+    wrap?: boolean;
 }
 
 export interface CellFormatting {

@@ -6,12 +6,15 @@ use App\Enums\Notifications\CustomerEvent;
 use App\Enums\Notifications\MessageChannel;
 use App\Enums\Notifications\PushEvent;
 use App\Models\Concerns\HasLifecycle;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * The text of a notification per event, channel and language, with
- * placeholders in braces. Read-only for the app until Phase 10 (V7.59).
+ * placeholders in braces. The app writes only an organization's own texts to customers
+ * (WordCustomerMessage, V7.80).
  *
  * @property int $id
  * @property int|null $organization_id empty for the platform's own
@@ -43,14 +46,36 @@ class NotificationTemplate extends Model
         return self::inUse($event->value, $channel->value, $locale, $organizationId);
     }
 
+    /**
+     * The ones in use for messages to the customers of an organization.
+     *
+     * @return Collection<int, self>
+     */
+    public static function toCustomers(int $organizationId): Collection
+    {
+        return self::ownFirst($organizationId)
+            ->whereIn('event_code', array_column(CustomerEvent::cases(), 'value'))
+            ->whereIn('channel', array_column(MessageChannel::cases(), 'value'))
+            ->get()
+            ->unique(fn (self $template): string => "{$template->event_code}:{$template->channel}:{$template->locale}")
+            ->sortBy([['event_code', 'asc'], ['channel', 'desc'], ['locale', 'asc']])
+            ->values();
+    }
+
     private static function inUse(string $event, string $channel, string $locale, int $organizationId): self
     {
-        return self::query()->active()
+        return self::ownFirst($organizationId)
             ->where(['event_code' => $event, 'channel' => $channel, 'locale' => $locale])
+            ->firstOrFail();
+    }
+
+    /** @return Builder<self> the organization's before the platform's, the newest version first */
+    private static function ownFirst(int $organizationId): Builder
+    {
+        return self::query()->active()
             ->where(fn ($query) => $query->whereNull('organization_id')->orWhere('organization_id', $organizationId))
             ->orderByRaw('organization_id is null')
-            ->orderByDesc('version_no')
-            ->firstOrFail();
+            ->orderByDesc('version_no');
     }
 
     /**
@@ -64,6 +89,7 @@ class NotificationTemplate extends Model
             $pairs['{'.$name.'}'] = $value;
         }
 
-        return ['subject' => strtr((string) $this->subject, $pairs), 'message' => strtr($this->body, $pairs)];
+        // A long name must not make the subject longer than its column.
+        return ['subject' => mb_substr(strtr((string) $this->subject, $pairs), 0, 180), 'message' => strtr($this->body, $pairs)];
     }
 }

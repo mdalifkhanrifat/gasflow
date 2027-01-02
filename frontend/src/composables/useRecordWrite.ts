@@ -4,7 +4,7 @@ import { useLocale } from '@/composables/useLocale';
 import { useToast } from '@/composables/useToast';
 
 export interface RecordWriteOptions {
-    method?: 'POST' | 'PUT';
+    method?: 'POST' | 'PUT' | 'DELETE';
     // Gets a refusal with field errors back to show beside a form's fields,
     // instead of the toast.
     onInvalid?: (error: ApiValidationError) => void;

@@ -430,11 +430,15 @@ function removeRecord(row: Row): void {
                                 v-else
                                 role="cell"
                                 :data-label="column.label"
-                                class="whitespace-nowrap"
-                                :class="{
-                                    'text-end tabular-nums':
-                                        isNumericColumn(column),
-                                }"
+                                :class="[
+                                    column.wrap
+                                        ? 'min-w-64 wrap-anywhere whitespace-normal'
+                                        : 'whitespace-nowrap',
+                                    {
+                                        'text-end tabular-nums':
+                                            isNumericColumn(column),
+                                    },
+                                ]"
                             >
                                 <StatusBadge
                                     v-if="column.type === 'status'"

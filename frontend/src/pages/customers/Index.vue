@@ -85,12 +85,14 @@ function customerFields(row?: Customer): RecordCreateDefinition['fields'] {
         {
             name: 'phone',
             label: t('customers.phone'),
+            hint: t('customers.phone_hint'),
             defaultValue: row?.phone ?? '',
             optional: true,
         },
         {
             name: 'email',
             label: t('customers.email'),
+            hint: t('customers.email_hint'),
             type: 'email',
             defaultValue: row?.email ?? '',
             optional: true,

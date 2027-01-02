@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MonitorSmartphone, Trash2 } from '@lucide/vue';
+import { MessageSquareText, MonitorSmartphone, Trash2 } from '@lucide/vue';
 import { computed, onMounted, ref, useTemplateRef, watchEffect } from 'vue';
 import { readJson } from '@/api/client';
 import DashboardPanel from '@/components/app/dashboard/DashboardPanel.vue';
@@ -104,6 +104,12 @@ const rules = computed(() => {
 const links = computed(() =>
     (
         [
+            {
+                route: 'message-settings',
+                label: 'navigation.customer_messages',
+                icon: MessageSquareText,
+                permission: 'billing.view',
+            },
             {
                 route: 'active-users',
                 label: 'navigation.active_users',
