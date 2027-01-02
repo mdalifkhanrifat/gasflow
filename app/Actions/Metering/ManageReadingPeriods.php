@@ -6,7 +6,9 @@ use App\Actions\Notifications\AnnounceReadings;
 use App\Models\Buildings\Building;
 use App\Models\Metering\ReadingPeriod;
 use App\Services\Lifecycle\StatusRegistry;
+use App\Services\Notifications\LocalText;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -127,10 +129,10 @@ final class ManageReadingPeriods
     {
         $progress = $period->progress();
         if ($progress['undecided'] > 0) {
-            throw ValidationException::withMessages(['status' => trans_choice('metering.period_undecided', $progress['undecided'])]);
+            throw ValidationException::withMessages(['status' => self::count('metering.period_undecided', $progress['undecided'])]);
         }
         if ($progress['missing'] > 0 && $reason === null) {
-            throw ValidationException::withMessages(['reason' => trans_choice('metering.period_missing_reason', $progress['missing'])]);
+            throw ValidationException::withMessages(['reason' => self::count('metering.period_missing_reason', $progress['missing'])]);
         }
     }
 
@@ -144,5 +146,10 @@ final class ManageReadingPeriods
     private function today(Building $building): string
     {
         return now($building->timezone)->toDateString();
+    }
+
+    private static function count(string $message, int $number): string
+    {
+        return trans_choice($message, $number, ['count' => LocalText::number($number, App::currentLocale())]);
     }
 }

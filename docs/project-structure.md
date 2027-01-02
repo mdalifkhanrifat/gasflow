@@ -1573,6 +1573,11 @@ tests/
   and may write with and without an organization context; and the
   cross-tenant sweep of the API (under row-level security and by the
   application alone) with the list of reviewed routes.
+- Who reads the trail (V7.85, `000193`): `audit_logs`, `data_change_logs` and
+  `status_change_logs` of an organization need `audit.view` there; without it a
+  member gets only their own entries, and no error, so a page on them checks the
+  permission itself. The five licence tables are read by the platform and written
+  by nobody yet (`RowLevelSecurity::LICENCE_POLICIES`).
 - A package action that saves the user before anyone is signed in (Fortify's
   recovery code, password reset) runs as that user, else row-level security
   silently changes no row; check in the test that the row really changed.

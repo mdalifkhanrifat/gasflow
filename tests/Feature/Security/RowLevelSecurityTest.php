@@ -105,7 +105,7 @@ describe('the policies', function () {
 });
 
 describe('the tables', function () {
-    it('are exactly the design\'s, the ones D52 and D59 added and the plan catalogue (D75)', function () {
+    it('are exactly the design\'s, the ones D52 and D59 added, the plan catalogue (D75) and the licences (V7.85)', function () {
         // Act
         $tables = DB::table('pg_class')
             ->whereRaw("relnamespace = 'public'::regnamespace and relrowsecurity")

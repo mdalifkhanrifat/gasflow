@@ -5,7 +5,7 @@ namespace App\Services\Notifications;
 use Illuminate\Support\Facades\Date;
 
 /**
- * Days and amounts in the language and digits of a message's reader.
+ * Days, numbers and amounts in the language and digits of a message's reader.
  */
 final class LocalText
 {
@@ -30,8 +30,16 @@ final class LocalText
      */
     public static function amount(string $amount, string $locale): string
     {
-        $text = str_replace('.00', '', number_format((float) $amount, 2));
+        return self::digits(str_replace('.00', '', number_format((float) $amount, 2)), $locale);
+    }
 
+    public static function number(int $number, string $locale): string
+    {
+        return self::digits(number_format($number), $locale);
+    }
+
+    private static function digits(string $text, string $locale): string
+    {
         return $locale === 'bn' ? strtr($text, array_combine(range('0', '9'), mb_str_split(self::BANGLA_DIGITS))) : $text;
     }
 

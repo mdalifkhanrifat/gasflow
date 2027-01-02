@@ -116,13 +116,27 @@ final class RowLevelSecurity
     ];
 
     /**
-     * Every table under row-level security, the shared catalogue included.
+     * V7.85: the licences, read by the platform and written by nobody until
+     * Phase 11G. Not a tenant's rows either.
+     *
+     * @var array<string, string>
+     */
+    public const array LICENCE_POLICIES = [
+        'installation_licenses' => 'installation_licenses_scope',
+        'license_activations' => 'license_activations_scope',
+        'license_check_ins' => 'license_check_ins_scope',
+        'license_signing_keys' => 'license_signing_keys_scope',
+        'licenses' => 'licenses_scope',
+    ];
+
+    /**
+     * Every table under row-level security, those without a tenant included.
      *
      * @return array<string, string>
      */
     public static function allPolicies(): array
     {
-        $policies = [...self::policies(), ...self::CATALOGUE_POLICIES];
+        $policies = [...self::policies(), ...self::CATALOGUE_POLICIES, ...self::LICENCE_POLICIES];
         ksort($policies);
 
         return $policies;

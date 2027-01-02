@@ -268,6 +268,22 @@ describe('moving a period', function () {
         $response->assertUnprocessable()->assertJsonValidationErrors(['status' => trans_choice('metering.period_undecided', 1)]);
     });
 
+    it('counts the waiting readings in the digits of the reader', function () {
+        // Arrange
+        $periodId = TestRecords::readingPeriod($this->buildingId);
+        foreach (['M-1', 'M-2', 'M-3'] as $meter) {
+            TestRecords::meterReading($periodId, placedMeter($this->buildingId, $meter));
+        }
+        periodThrough($periodId, ['collecting', 'review']);
+        workOnPeriodsAs('organization.admin', $this->organizationId);
+
+        // Act
+        $response = test()->putJson("{$this->url}/{$periodId}/status", ['status' => 'approved'], ['Accept-Language' => 'bn']);
+
+        // Assert
+        $response->assertUnprocessable()->assertJsonValidationErrors(['status' => '৩টি রিডিং এখনো সিদ্ধান্তের অপেক্ষায়।']);
+    });
+
     it('is approved without a meter only for a reason, which is kept', function () {
         // Arrange
         $periodId = TestRecords::readingPeriod($this->buildingId);
