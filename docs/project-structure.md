@@ -1355,6 +1355,10 @@ same before a rate is approved. `installations/` (Phase 8E,
 lists what customers pay in installments; `AgreementSheet.vue` shows one with
 its parts and starts it, `installations.ts` holds the calls and the forms.
 
+An issued bill also prints three times on one A4 page, for the owner, the
+customer and the collector: `invoices/InvoiceCopies.vue` (on paper only). What
+the sheet and the copies say comes from `invoices/invoiceText.ts`.
+
 The messages to customers (Phase 10C-2): `pages/billing/messages/Index.vue`
 (`/buildings/:building/customer-messages`) lists what was sent, and
 `pages/settings/CustomerMessages.vue` (`/settings/customer-messages`) switches

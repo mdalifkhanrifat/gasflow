@@ -17,6 +17,7 @@ import { usePaymentForm } from '../payments/payments';
 import { type Invoice, invoicesUrl } from '../billing';
 import Corrections from './Corrections.vue';
 import GuestLink from './GuestLink.vue';
+import InvoiceCopies from './InvoiceCopies.vue';
 import InvoiceSheet from './InvoiceSheet.vue';
 
 // One bill with its lines, as it is printed (billing.view). Whoever decides
@@ -111,7 +112,13 @@ const voidable = computed(
 );
 const money = (value: string): string =>
     formatMoney(Number(value), locale.value, bill.value?.currency);
-const print = (): void => window.print();
+// Three copies on one page, or the sheet alone.
+const copies = ref(false);
+async function print(three: boolean): Promise<void> {
+    copies.value = three;
+    await nextTick();
+    window.print();
+}
 
 async function startEnd(status: 'void' | 'written_off'): Promise<void> {
     reasonForm.value = {
@@ -205,9 +212,18 @@ async function startEnd(status: 'void' | 'written_off'): Promise<void> {
                         {{ t('invoice.write_off') }}
                     </button>
                     <button
+                        v-if="issued"
+                        type="button"
+                        class="ui-button"
+                        @click="print(true)"
+                    >
+                        <Printer />
+                        {{ t('invoice.print_copies') }}
+                    </button>
+                    <button
                         type="button"
                         class="ui-button ui-button-primary"
-                        @click="print"
+                        @click="print(false)"
                     >
                         <Printer />
                         {{ t('invoice.print') }}
@@ -216,6 +232,13 @@ async function startEnd(status: 'void' | 'written_off'): Promise<void> {
             </div>
 
             <InvoiceSheet
+                :class="{ 'print:hidden': copies }"
+                :bill="bill"
+                :building="record?.name"
+                :timezone="record?.timezone"
+            />
+            <InvoiceCopies
+                v-if="copies"
                 :bill="bill"
                 :building="record?.name"
                 :timezone="record?.timezone"

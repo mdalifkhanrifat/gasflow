@@ -3,14 +3,9 @@ import { computed } from 'vue';
 import StatusBadge from '@/components/app/StatusBadge.vue';
 import DataTable from '@/components/app/tables/DataTable.vue';
 import { useLocale } from '@/composables/useLocale';
-import { formatDate, formatMoney, formatNumber } from '@/lib/format';
-import { dayIn } from '../../meters/meters';
-import {
-    amountUsed,
-    dayRange,
-    type InvoiceLine,
-    type PrintedInvoice,
-} from '../billing';
+import { formatNumber } from '@/lib/format';
+import type { PrintedInvoice } from '../billing';
+import { useInvoiceText } from './invoiceText';
 
 // One bill as it is printed: for who reads the building's bills, and for
 // the customer who opens it with a link (without the building's name).
@@ -23,56 +18,8 @@ const props = withDefaults(
     { building: undefined, timezone: 'Asia/Dhaka' },
 );
 const { t, locale } = useLocale();
-
-const taken = computed(() =>
-    (
-        [
-            ['invoice.credited', props.bill.credited],
-            ['account.paid', props.bill.paid],
-            ['invoice.written_off', props.bill.written_off],
-        ] as const
-    ).filter(([, amount]) => Number(amount ?? 0) > 0),
-);
-const money = (value: string): string =>
-    formatMoney(Number(value), locale.value, props.bill.currency);
-// A moment as its day at the building.
-const day = (moment: string | null): string =>
-    moment
-        ? formatDate(dayIn(props.timezone, moment), locale.value, true)
-        : '–';
-
-const dates = computed(() => [
-    [
-        t('module.period'),
-        dayRange(props.bill.starts_on, props.bill.ends_on, locale.value),
-    ],
-    [t('invoice.issue_date'), day(props.bill.issued_at)],
-    [t('dashboard.due'), day(props.bill.due_at)],
-]);
-const reading = computed(() => [
-    [t('meters.number'), props.bill.meter_number ?? '–'],
-    ...(
-        [
-            ['readings.previous', props.bill.previous_reading],
-            ['readings.current', props.bill.current_reading],
-        ] as const
-    ).map(([label, value]) => [
-        t(label),
-        value === null ? '–' : formatNumber(Number(value), locale.value),
-    ]),
-    [
-        t('invoice.used'),
-        amountUsed(props.bill.consumption, props.bill.unit, locale.value),
-    ],
-]);
-const installmentText = (
-    part: NonNullable<InvoiceLine['installment']>,
-): string =>
-    t('installation.line')
-        .replace('{no}', formatNumber(part.no, locale.value))
-        .replace('{of}', formatNumber(part.of, locale.value))
-        .replace('{day}', formatDate(part.due_on, locale.value, true))
-        .replace('{agreement}', part.agreement_no);
+const { money, taken, dates, reading, quantity, lineNote } =
+    useInvoiceText(props);
 const columns = computed(() => [
     { label: t('invoice.charge') },
     { label: t('invoice.quantity'), align: 'end' as const },
@@ -168,45 +115,13 @@ const columns = computed(() => [
                         <th scope="row" class="text-start font-medium">
                             {{ line.description }}
                             <span
-                                v-if="line.from && line.to"
-                                class="block text-xs font-normal text-ink-muted"
-                                >{{
-                                    dayRange(line.from, line.to, locale)
-                                }}</span
-                            >
-                            <span
-                                v-else-if="line.corrects"
+                                v-if="lineNote(line)"
                                 class="block text-xs font-normal wrap-anywhere text-ink-muted"
-                                >{{
-                                    t('difference.corrects')
-                                        .replace(
-                                            '{invoice}',
-                                            line.corrects.invoice_no,
-                                        )
-                                        .replace(
-                                            '{days}',
-                                            dayRange(
-                                                line.corrects.starts_on,
-                                                line.corrects.ends_on,
-                                                locale,
-                                            ),
-                                        )
-                                }}</span
-                            >
-                            <span
-                                v-else-if="line.installment"
-                                class="block text-xs font-normal wrap-anywhere text-ink-muted"
-                                >{{ installmentText(line.installment) }}</span
+                                >{{ lineNote(line) }}</span
                             >
                         </th>
                         <td class="text-end whitespace-nowrap tabular-nums">
-                            {{
-                                amountUsed(
-                                    line.quantity,
-                                    line.unit === 'm3' ? 'm3' : null,
-                                    locale,
-                                )
-                            }}
+                            {{ quantity(line) }}
                         </td>
                         <td class="text-end whitespace-nowrap tabular-nums">
                             {{ formatNumber(Number(line.rate), locale, 4) }}
